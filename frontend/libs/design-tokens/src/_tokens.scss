@@ -1,0 +1,130 @@
+// =============================================================================
+// Phòng Tốt Chat — design tokens (PROMPT mục 7). NGUỒN DUY NHẤT của mã màu.
+// Mọi file .scss khác chỉ dùng var(--pt-*) (stylelint chặn mã hex ngoài thư mục này).
+// Dùng: `@use 'tokens';` một lần trong styles.scss của app (includePaths = libs/design-tokens/src).
+// =============================================================================
+
+// Font: Montserrat (tiêu đề, logo) — nạp qua <link> Google Fonts trong index.html.
+// Nội dung: Helvetica Neue, Helvetica, Arial, sans-serif (font hệ thống, không cần tải).
+
+:root {
+  // ---------------------------------------------------------------- Thương hiệu
+  --pt-teal: #2ac6c5;
+  --pt-teal-dark: #0b6b6a; // chữ trên nền teal nhạt
+  --pt-teal-link: #1a8f8e; // link
+  --pt-teal-logo: #1fa9a8; // logo chữ "Phòng tốt" trên web
+  --pt-teal-50: #e3f7f7; // bong bóng của mình, avatar/nhãn chủ nhà, thẻ icon
+  --pt-teal-25: #eefafa; // dòng hội thoại đang chọn, banner ngữ cảnh
+  --pt-teal-25-alt: #f0fbfb;
+  --pt-teal-sidebar-sub: #9fe3e2; // "for Work · Quản trị"
+
+  --pt-navy: #00597f; // sidebar admin, chip lọc admin đang chọn
+  --pt-navy-dark: #003d57;
+  --pt-navy-dark-2: #004563;
+  --pt-navy-muted-text: #d6ecf2; // mục menu sidebar không chọn
+
+  // ---------------------------------------------------------------- Chữ & nền
+  --pt-ink: #1f2328;
+  --pt-muted: #5b6470;
+  --pt-muted-2: #4b5563;
+  --pt-border: #e4e7eb;
+  --pt-divider: #f0f1f3;
+  --pt-surface: #fff;
+  --pt-on-accent: #fff; // chữ/icon trên nền teal, navy, overlay
+  --pt-bg: #f5f6f8;
+  --pt-bg-chat: #f8f9fa;
+  --pt-input: #f3f4f6;
+  --pt-chip-date: #e9ebef;
+  --pt-online: #16a34a;
+  --pt-placeholder-stripe: #eceef1; // ô ảnh chưa tải (sọc)
+
+  // ---------------------------------------------------------------- Nhãn vai trò
+  --pt-tag-customer-bg: #dbeafe;
+  --pt-tag-customer-fg: #1e40af;
+  --pt-tag-broker-bg: #e3f7f7; // mobile / web
+  --pt-tag-broker-fg: #0b6b6a;
+  --pt-tag-broker-admin-bg: #fef3c7; // admin
+  --pt-tag-broker-admin-fg: #92400e;
+  --pt-tag-host-bg: #e3f7f7;
+  --pt-tag-host-fg: #0b6b6a;
+  --pt-tag-support-bg: #e6f0f5;
+  --pt-tag-support-fg: #2ac6c5;
+  --pt-avatar-indigo-bg: #e0e7ff; // avatar khách (mobile)
+  --pt-avatar-indigo-fg: #3730a3;
+
+  // ---------------------------------------------------------------- Trạng thái
+  --pt-danger-bg: #fef2f2;
+  --pt-danger-border: #fca5a5;
+  --pt-danger-fg: #991b1b;
+  --pt-danger-strong: #dc2626; // badge "Bị gắn cờ" ở sidebar
+  --pt-flag-badge-bg: #fecaca;
+  --pt-flag-badge-fg: #7f1d1d;
+  --pt-pending-bg: #fef3c7;
+  --pt-pending-fg: #92400e;
+
+  // ---------------------------------------------------------------- Lớp phủ
+  --pt-overlay-55: rgb(31 35 40 / 55%); // ô "+3" trên lưới ảnh
+  --pt-overlay-45: rgb(15 23 42 / 45%); // nền modal
+  --pt-overlay-play: rgb(31 35 40 / 70%); // nút play video
+  --pt-overlay-viewer: rgb(0 0 0 / 85%); // nền xem ảnh / video cỡ lớn
+  --pt-overlay-btn: rgb(255 255 255 / 16%); // nút trên nền xem ảnh
+  --pt-overlay-btn-hover: rgb(255 255 255 / 28%);
+  --pt-highlight: rgb(250 204 21 / 28%); // tô sáng tin gốc khi bấm trích dẫn trả lời
+  --pt-shadow-card: 0 1px 2px rgb(16 24 40 / 6%);
+  --pt-shadow-modal: 0 24px 48px rgb(16 24 40 / 18%);
+  --pt-focus-ring: 0 0 0 3px rgb(42 198 197 / 35%);
+
+  // ---------------------------------------------------------------- Typography
+  --pt-font-heading: 'Montserrat', 'Helvetica Neue', helvetica, arial, sans-serif;
+  --pt-font-body: 'Helvetica Neue', helvetica, arial, sans-serif;
+  --pt-fs-h1: 26px;
+  --pt-fs-h1-web: 22px;
+  --pt-fs-name: 15px;
+  --pt-fs-name-sm: 14px;
+  --pt-fs-body: 14px;
+  --pt-fs-sub: 13px;
+  --pt-fs-caption: 12px;
+  --pt-fs-time: 11px;
+  --pt-fs-tag: 11px;
+  --pt-lh-body: 1.45;
+  --pt-fw-regular: 400;
+  --pt-fw-medium: 500;
+  --pt-fw-semibold: 600;
+  --pt-fw-bold: 700;
+
+  // ---------------------------------------------------------------- Bo góc
+  --pt-radius-card: 14px;
+  --pt-radius-panel: 16px;
+  --pt-radius-button: 10px;
+  --pt-radius-button-lg: 12px;
+  --pt-radius-input: 12px;
+  --pt-radius-chip: 18px;
+  --pt-radius-tag: 6px;
+  --pt-radius-pill: 999px;
+  --pt-radius-bubble-other: 16px 16px 16px 4px;
+  --pt-radius-bubble-mine: 16px 16px 4px 16px;
+
+  // ---------------------------------------------------------------- Khoảng cách
+  --pt-space-1: 4px;
+  --pt-space-2: 8px;
+  --pt-space-3: 12px;
+  --pt-space-4: 16px;
+  --pt-space-5: 20px;
+  --pt-space-6: 24px;
+  --pt-space-8: 32px;
+
+  // ---------------------------------------------------------------- Kích thước
+  --pt-touch: 44px; // vùng chạm tối thiểu
+  --pt-avatar-list-mobile: 52px;
+  --pt-avatar-list-web: 44px;
+  --pt-avatar-header: 40px;
+  --pt-avatar-msg: 32px;
+  --pt-chip-height: 36px;
+  --pt-quick-chip-height: 32px;
+  --pt-badge: 20px;
+  --pt-web-header: 64px;
+  --pt-web-list-col: 360px;
+  --pt-web-side-col: 320px;
+  --pt-web-max: 1360px;
+  --pt-admin-sidebar: 220px;
+}

@@ -1,0 +1,112 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 2
+trim_trailing_whitespace = true
+
+[*.{cs,csx}]
+indent_size = 4
+# LF (không phải CRLF): khớp .gitattributes (eol=lf) và runner Linux của CI — nếu để crlf thì
+# `dotnet format --verify-no-changes` trên CI báo ENDOFLINE cho mọi file .cs (devops-engineer, 19/11/2026).
+end_of_line = lf
+
+# ---- Style ----
+csharp_style_namespace_declarations = file_scoped:error
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_var_elsewhere = true:suggestion
+csharp_prefer_braces = when_multiline:suggestion
+csharp_using_directive_placement = outside_namespace:warning
+dotnet_sort_system_directives_first = true
+csharp_style_expression_bodied_methods = when_on_single_line:silent
+csharp_style_prefer_primary_constructors = true:suggestion
+dotnet_style_readonly_field = true:warning
+dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
+
+# ---- Naming ----
+# private fields: _camelCase
+dotnet_naming_rule.private_fields_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_underscore.style = underscore_camel
+dotnet_naming_rule.private_fields_underscore.severity = warning
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_symbols.private_fields.required_modifiers =
+dotnet_naming_style.underscore_camel.capitalization = camel_case
+dotnet_naming_style.underscore_camel.required_prefix = _
+
+# private const / static readonly: PascalCase (đặt trước để ưu tiên)
+dotnet_naming_rule.private_constants.symbols = private_constants
+dotnet_naming_rule.private_constants.style = pascal
+dotnet_naming_rule.private_constants.severity = warning
+dotnet_naming_symbols.private_constants.applicable_kinds = field
+dotnet_naming_symbols.private_constants.applicable_accessibilities = private
+dotnet_naming_symbols.private_constants.required_modifiers = const
+dotnet_naming_style.pascal.capitalization = pascal_case
+
+# async methods: hậu tố Async
+dotnet_naming_rule.async_methods_end_in_async.symbols = async_methods
+dotnet_naming_rule.async_methods_end_in_async.style = end_in_async
+dotnet_naming_rule.async_methods_end_in_async.severity = warning
+dotnet_naming_symbols.async_methods.applicable_kinds = method
+dotnet_naming_symbols.async_methods.required_modifiers = async
+dotnet_naming_style.end_in_async.capitalization = pascal_case
+dotnet_naming_style.end_in_async.required_suffix = Async
+
+# ---- Analyzer severities ----
+# ASP.NET Core không có SynchronizationContext -> không cần ConfigureAwait(false)
+dotnet_diagnostic.CA2007.severity = none
+dotnet_diagnostic.MA0004.severity = none
+# Bắt buộc LoggerMessage cho log hiệu năng cao
+dotnet_diagnostic.CA1848.severity = warning
+# Tên file khớp tên type: mỗi use case 1 file có nhiều type (Command/Validator/Handler) -> tắt
+dotnet_diagnostic.MA0048.severity = none
+# Chuỗi tiếng Việt cố định, không bản địa hóa resource
+dotnet_diagnostic.CA1303.severity = none
+# Rule trùng lặp/không phù hợp
+dotnet_diagnostic.CA1062.severity = none
+# Result<T>.Ok/Fail là factory chuẩn
+dotnet_diagnostic.CA1000.severity = none
+dotnet_diagnostic.MA0051.severity = suggestion
+dotnet_diagnostic.CA1716.severity = none
+dotnet_diagnostic.CA1711.severity = none
+dotnet_diagnostic.CA1724.severity = none
+dotnet_diagnostic.CA1819.severity = none
+dotnet_diagnostic.CA1056.severity = none
+dotnet_diagnostic.CA1054.severity = none
+dotnet_diagnostic.CA1055.severity = none
+dotnet_diagnostic.S1135.severity = suggestion
+dotnet_diagnostic.S125.severity = suggestion
+dotnet_diagnostic.S3267.severity = suggestion
+dotnet_diagnostic.IDE0005.severity = warning
+dotnet_diagnostic.IDE0161.severity = error
+
+[backend/tests/**.cs]
+# Test: tên method dạng Given_When_Then, không cần hậu tố Async; cho phép _ trong tên
+dotnet_naming_rule.async_methods_end_in_async.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA2234.severity = none
+dotnet_diagnostic.CA1001.severity = none
+dotnet_diagnostic.CA2000.severity = none
+dotnet_diagnostic.MA0006.severity = none
+dotnet_diagnostic.MA0002.severity = none
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.S2699.severity = none
+
+[**/Migrations/**.cs]
+generated_code = true
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.IDE0161.severity = none
+
+[*.{json,yml,yaml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[backend/src/PhongTot.Chat.Repository/Entities/**.cs]
+# EF Core gán giá trị qua private setter bằng reflection
+dotnet_diagnostic.S1144.severity = none

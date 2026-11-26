@@ -1,0 +1,68 @@
+{
+  "name": "phongtot-chat-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "ng": "ng",
+    "start:chat-web": "ng serve chat-web",
+    "start:admin": "ng serve admin --port 4300",
+    "build": "ng build chat-web && ng build chat-web --configuration production,element && ng build admin",
+    "build:chat-web": "ng build chat-web",
+    "build:element": "ng build chat-web --configuration production,element",
+    "build:admin": "ng build admin",
+    "build:host": "ng build chat-web --output-path dist/release/chat-web && ng build admin --base-href /admin/ --output-path dist/release/admin",
+    "build:host:dev": "ng build chat-web --configuration development && ng build admin --configuration development --base-href /admin/",
+    "lint": "ng lint",
+    "lint:styles": "stylelint \"**/*.scss\"",
+    "stylelint": "stylelint \"**/*.scss\"",
+    "test": "vitest run && vitest run --root libs/pt-bridge",
+    "test:core": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "format": "prettier --write \"**/*.{ts,html,scss,json}\"",
+    "format:check": "prettier --check \"**/*.{ts,html,scss,json}\"",
+    "gen:api": "node scripts/gen-api.mjs"
+  },
+  "dependencies": {
+    "@angular/cdk": "^20.2.4",
+    "@angular/common": "^20.3.1",
+    "@angular/compiler": "^20.3.1",
+    "@angular/core": "^20.3.1",
+    "@angular/elements": "^20.3.1",
+    "@angular/forms": "^20.3.1",
+    "@angular/platform-browser": "^20.3.1",
+    "@angular/router": "^20.3.1",
+    "@microsoft/signalr": "^9.0.6",
+    "dexie": "^4.0.11",
+    "rxjs": "~7.8.2",
+    "tslib": "^2.8.1",
+    "tus-js-client": "^4.3.1"
+  },
+  "devDependencies": {
+    "@angular-eslint/builder": "^20.3.0",
+    "@angular/build": "^20.3.2",
+    "@angular/cli": "^20.3.2",
+    "@angular/compiler-cli": "^20.3.1",
+    "@eslint/js": "^9.35.0",
+    "@vitest/coverage-v8": "^3.2.4",
+    "angular-eslint": "^20.3.0",
+    "eslint": "^9.35.0",
+    "jsdom": "^26.1.0",
+    "nswag": "^14.6.0",
+    "prettier": "^3.6.2",
+    "stylelint": "^16.24.0",
+    "stylelint-config-standard-scss": "^15.0.1",
+    "typescript": "~5.9.2",
+    "typescript-eslint": "^8.44.0",
+    "vitest": "^3.2.4"
+  },
+  "allowScripts": {
+    "esbuild@0.28.1": true,
+    "lmdb@3.4.2": true,
+    "msgpackr-extract@3.0.7": true,
+    "@parcel/watcher@2.6.0": true
+  }
+}

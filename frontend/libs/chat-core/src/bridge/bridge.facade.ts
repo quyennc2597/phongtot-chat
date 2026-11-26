@@ -1,0 +1,186 @@
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import {
+  isInWebView,
+  onNativeMessage,
+  postToNative,
+  pt,
+  type ChooseImageResult,
+  type DownloadRequest,
+  type DownloadResult,
+  type NativeToWeb,
+} from '@phongtot/pt-bridge';
+import { CHAT_CONFIG } from '../config/chat-config';
+
+/** Lệnh "mở chat" do native gửi (`chat:open`). */
+export interface ChatOpenRequest {
+  conversationId?: string;
+  roomId?: string;
+  targetUserId?: string;
+}
+
+/** Tiến trình tải file phía native (theo id = attachmentId dạng chuỗi). */
+export interface NativeFileState {
+  percent: number;
+  localPath: string | null;
+  error: string | null;
+}
+
+declare global {
+  interface Window {
+    /** Trang phongtot.com (web) có thể cung cấp sẵn phiên đăng nhập. */
+    PhongTotSession?: { getToken(): Promise<string> | string };
+  }
+}
+
+/**
+ * Bọc `@phongtot/pt-bridge` cho Angular: một nơi duy nhất nói chuyện với native.
+ * - Trong WebView: dùng message bridge (`auth:token`, `nav:*`, `file:*`...).
+ * - Web thường: pt-bridge tự fallback (input file, geolocation, <a download>, mở trang phòng).
+ * Token KHÔNG lưu localStorage — pt-bridge giữ trong bộ nhớ.
+ */
+@Injectable({ providedIn: 'root' })
+export class BridgeFacade {
+  private readonly config = inject(CHAT_CONFIG);
+
+  /** true khi chạy trong WebView react-native-webview. */
+  readonly inWebView = signal<boolean>(isInWebView());
+  /** Lệnh mở chat mới nhất từ native (container lắng nghe bằng effect). */
+  readonly chatOpenRequest = signal<ChatOpenRequest | null>(null);
+  /** Trạng thái tải file từ native. */
+  readonly fileStates = signal<Readonly<Record<string, NativeFileState>>>({});
+  /** App vừa quay lại foreground (để container gọi /sync). */
+  readonly foregroundTick = signal(0);
+
+  constructor() {
+    pt.configure({
+      webAppType: this.config.appKey === 'admin' ? 'customer' : this.config.appKey,
+      webTokenProvider: () => this.getWebSessionToken(),
+    });
+    const off = onNativeMessage((msg) => this.handleNative(msg), [
+      'chat:open',
+      'file:progress',
+      'file:done',
+      'file:error',
+      'app:foreground',
+    ]);
+    inject(DestroyRef).onDestroy(off);
+  }
+
+  /** Token mới nhất (WebView: `auth:token`; web: phiên Phòng Tốt). */
+  getToken(forceRefresh = false): Promise<string> {
+    return pt.getToken({ forceRefresh });
+  }
+
+  /** Báo native token hết hạn (native đăng nhập lại / cấp token mới). */
+  notifyAuthExpired(): void {
+    postToNative({ type: 'auth:expired' });
+  }
+
+  /**
+   * Chọn ảnh/video. Trong WebView native tự upload (gắn `conversationId` vào `media:pick`) và trả attachment;
+   * web thường trả File để chat-core tự resize/upload.
+   */
+  chooseImage(conversationId: string, max: number, kind: 'image' | 'video' = 'image'): Promise<ChooseImageResult> {
+    return pt.chooseImage({
+      conversationId,
+      max,
+      kind,
+      accept: kind === 'image' ? 'image/jpeg,image/png,image/webp,image/heic' : 'video/mp4,video/quicktime',
+    });
+  }
+
+  getLocation(): Promise<{ lat: number; lng: number; accuracy: number }> {
+    return pt.getLocation();
+  }
+
+  openRoom(roomId: string, buildingId?: string | null): void {
+    pt.openRoom(roomId, buildingId ?? undefined);
+  }
+
+  openDeposit(depositId: string): void {
+    pt.openDeposit(depositId);
+  }
+
+  call(phone: string): void {
+    pt.call(phone);
+  }
+
+  back(): boolean {
+    return pt.back();
+  }
+
+  setUnreadBadge(count: number): void {
+    pt.setUnreadBadge(count);
+  }
+
+  downloadFile(req: DownloadRequest, refreshUrl: () => Promise<string>): Promise<DownloadResult> {
+    this.patchFile(req.id, { percent: 0, localPath: null, error: null });
+    return pt.downloadFile(req, {
+      refreshUrl,
+      onProgress: (percent) => this.patchFile(req.id, { percent }),
+    });
+  }
+
+  openFile(id: string, localPath: string, mime: string): void {
+    pt.openFile({ id, localPath, mime });
+  }
+
+  shareFile(id: string, localPath: string, mime: string): Promise<boolean> {
+    return pt.shareFile({ id, localPath, mime });
+  }
+
+  /** Native đã xử lý xong lệnh chat:open. */
+  consumeChatOpen(): void {
+    this.chatOpenRequest.set(null);
+  }
+
+  private handleNative(msg: NativeToWeb): void {
+    switch (msg.type) {
+      case 'chat:open':
+        this.chatOpenRequest.set({ conversationId: msg.conversationId, roomId: msg.roomId, targetUserId: msg.targetUserId });
+        break;
+      case 'file:progress':
+        this.patchFile(msg.id, { percent: msg.percent });
+        break;
+      case 'file:done':
+        this.patchFile(msg.id, { percent: 100, localPath: msg.localPath });
+        break;
+      case 'file:error':
+        this.patchFile(msg.id, { error: msg.reason });
+        break;
+      case 'app:foreground':
+        this.foregroundTick.update((n) => n + 1);
+        break;
+      default:
+        break;
+    }
+  }
+
+  private patchFile(id: string, patch: Partial<NativeFileState>): void {
+    this.fileStates.update((all) => {
+      const prev: NativeFileState = all[id] ?? { percent: 0, localPath: null, error: null };
+      return { ...all, [id]: { ...prev, ...patch } };
+    });
+  }
+
+  /** Lấy token từ phiên đăng nhập Phòng Tốt trên web (không dùng localStorage, không đọc từ URL). */
+  private async getWebSessionToken(): Promise<string> {
+    const session = typeof window === 'undefined' ? undefined : window.PhongTotSession;
+    if (session) {
+      return await session.getToken();
+    }
+    const url = this.config.webSessionTokenUrl;
+    if (!url) {
+      throw new Error('Không có phiên đăng nhập Phòng Tốt (cấu hình webSessionTokenUrl).');
+    }
+    const res = await fetch(url, { credentials: 'include', headers: { Accept: 'application/json' } });
+    if (!res.ok) {
+      throw new Error(`Lấy phiên đăng nhập thất bại (${res.status}).`);
+    }
+    const body = (await res.json()) as { token?: unknown };
+    if (typeof body.token !== 'string' || body.token.length === 0) {
+      throw new Error('Phiên đăng nhập không có token.');
+    }
+    return body.token;
+  }
+}

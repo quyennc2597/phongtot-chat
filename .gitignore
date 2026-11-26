@@ -1,0 +1,30 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+# Node / Angular
+node_modules/
+dist/
+.angular/
+.nx/
+coverage/
+# Runtime data
+backend/src/PhongTot.Chat.Api/logs/
+backend/src/PhongTot.Chat.Api/App_Data/
+storage/
+*.log
+# Secrets
+.env
+*.env.local
+appsettings.*.local.json
+firebase-service-account*.json
+.claude/settings.local.json
+# Archive gốc
+PhongTot_AI_Team.zip
+# CI / tooling
+.nuget/
+.ci-storage/

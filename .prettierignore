@@ -1,0 +1,12 @@
+node_modules/
+**/bin/
+**/obj/
+dist/
+coverage/
+.angular/
+.nx/
+frontend/libs/api-client/
+backend/**/Migrations/
+PROMPT_PhongTot_Chat.md
+PhongTot_AI_Team/
+package-lock.json

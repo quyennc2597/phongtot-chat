@@ -1,0 +1,9 @@
+---
+description: Quy tắc chung của repo Phòng Tốt Chat — luôn áp dụng
+alwaysApply: true
+---
+Nguồn quy tắc DUY NHẤT là @AGENTS.md ở gốc repo. Đọc và tuân theo toàn bộ trước khi sửa code.
+Quyết định ghi đè đặc tả: @docs/DECISIONS.md (vd. backend .NET 8, liên thông pfr-api).
+Kiến trúc: @docs/ARCHITECTURE.md. Vùng sở hữu file: @docs/TEAM.md.
+
+Trước khi báo xong, chạy các lệnh ở mục 6 "Định nghĩa XONG" của AGENTS.md.

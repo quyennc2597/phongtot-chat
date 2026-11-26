@@ -1,0 +1,70 @@
+<section class="list" [attr.aria-hidden]="hasChild() && !layout.desktop() ? 'true' : null" aria-labelledby="inbox-title">
+  <header class="head">
+    <h1 id="inbox-title">Tin nhắn</h1>
+    @if (!layout.desktop()) {
+      <button type="button" class="compose" aria-label="Soạn tin nhắn mới" (click)="compose()">
+        <pt-icon name="compose" [size]="22" />
+      </button>
+    }
+  </header>
+
+  <div class="search">
+    <label for="inbox-search" class="pt-visually-hidden">Tìm hội thoại</label>
+    <pt-icon name="search" [size]="18" />
+    <input
+      #search
+      id="inbox-search"
+      type="search"
+      autocomplete="off"
+      placeholder="Tìm theo tên, tòa nhà..."
+      [value]="keyword()"
+      (input)="onSearch(search.value)"
+    />
+  </div>
+
+  @if (!layout.desktop()) {
+    <div class="chips" role="radiogroup" aria-label="Lọc hội thoại">
+      @for (chip of chips; track chip.key) {
+        <button
+          type="button"
+          class="chip"
+          role="radio"
+          [class.active]="filter() === chip.key"
+          [attr.aria-checked]="filter() === chip.key"
+          (click)="setFilter(chip.key)"
+        >
+          {{ chip.label }}@if (chip.key === 'unread' && unreadConversations() > 0) {<span> · {{ unreadConversations() }}</span>}
+        </button>
+      }
+    </div>
+  }
+
+  @if (error(); as err) {
+    <div class="state" role="alert">
+      <p>{{ err }}</p>
+      <button type="button" class="pt-btn" (click)="retry()">Thử lại</button>
+    </div>
+  } @else if (!loading() && items().length === 0) {
+    <p class="state">{{ keyword() ? 'Không tìm thấy hội thoại phù hợp.' : 'Chưa có tin nhắn nào.' }}</p>
+  }
+
+  <cdk-virtual-scroll-viewport class="viewport" [itemSize]="itemSize()" (scrolledIndexChange)="onScrolledIndex($event)">
+    <pt-conversation-item
+      *cdkVirtualFor="let c of items(); trackBy: trackById"
+      [item]="c"
+      [selected]="c.id === selectedId()"
+      [variant]="layout.desktop() ? 'web' : 'mobile'"
+      (selectItem)="open($event)"
+    />
+  </cdk-virtual-scroll-viewport>
+</section>
+
+<section class="detail" [class.open-mobile]="hasChild() && !layout.desktop()">
+  <router-outlet (activate)="hasChild.set(true)" (deactivate)="hasChild.set(false)" />
+  @if (!hasChild() && layout.desktop()) {
+    <div class="placeholder">
+      <pt-icon name="message" [size]="40" />
+      <p>Chọn một cuộc trò chuyện để bắt đầu</p>
+    </div>
+  }
+</section>

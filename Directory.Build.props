@@ -1,0 +1,25 @@
+<Project>
+  <!--
+    Áp dụng cho mọi project .NET trong repo.
+    TargetFramework đặt tập trung tại đây: đổi net8.0 -> net10.0 là nâng cấp toàn bộ (xem docs/DECISIONS.md D-001).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591: thiếu XML doc cho member public — bật GenerateDocumentationFile để IDE/Scalar có mô tả, nhưng không bắt buộc doc từng member. -->
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers" />
+    <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers" />
+  </ItemGroup>
+</Project>

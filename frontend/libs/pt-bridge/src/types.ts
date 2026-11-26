@@ -1,0 +1,248 @@
+/**
+ * Hợp đồng pt-bridge (WebView ↔ React Native) — PROMPT mục 12.
+ * KHÔNG đổi tên sự kiện / kiểu trường nếu chưa thống nhất với đội React Native + Tech Lead.
+ *
+ * File này chỉ chứa kiểu + hằng số, không phụ thuộc DOM hay React Native,
+ * nên dùng được ở cả chat-web (Angular) và app React Native.
+ */
+
+/** Loại app đang nhúng chat (giá trị trong bridge). */
+export type AppType = 'customer' | 'broker' | 'host';
+
+/** Mã AppType của pfr-api tương ứng (dùng cho header `X-App-Type`). */
+export type PfrAppCode = 'PFR' | 'PFP' | 'PFH';
+
+export type MediaKind = 'image' | 'video';
+export type FileKind = 'image' | 'video' | 'document';
+export type FileSavedTo = 'gallery' | 'files';
+export type FileErrorReason = 'permission_denied' | 'network' | 'expired_url' | 'storage_full' | 'unknown';
+
+// ---------------------------------------------------------------- Native → Web
+
+export interface AuthTokenMessage {
+  type: 'auth:token';
+  token: string;
+  appType: AppType;
+}
+
+export interface ChatOpenMessage {
+  type: 'chat:open';
+  conversationId?: string;
+  roomId?: string;
+  targetUserId?: string;
+}
+
+export interface MediaPickedMessage {
+  type: 'media:picked';
+  attachmentId: number;
+  key: string;
+  kind: MediaKind;
+  thumbKey?: string;
+}
+
+export interface LocationResultMessage {
+  type: 'location:result';
+  lat: number;
+  lng: number;
+  accuracy: number;
+}
+
+export interface FileProgressMessage {
+  type: 'file:progress';
+  id: string;
+  percent: number;
+}
+
+export interface FileDoneMessage {
+  type: 'file:done';
+  id: string;
+  localPath: string;
+  savedTo: FileSavedTo;
+}
+
+export interface FileErrorMessage {
+  type: 'file:error';
+  id: string;
+  reason: FileErrorReason;
+}
+
+export interface AppForegroundMessage {
+  type: 'app:foreground';
+}
+
+export interface AppBackgroundMessage {
+  type: 'app:background';
+}
+
+export type NativeToWeb =
+  | AuthTokenMessage
+  | ChatOpenMessage
+  | MediaPickedMessage
+  | LocationResultMessage
+  | FileProgressMessage
+  | FileDoneMessage
+  | FileErrorMessage
+  | AppForegroundMessage
+  | AppBackgroundMessage;
+
+export type NativeToWebType = NativeToWeb['type'];
+
+// ---------------------------------------------------------------- Web → Native
+
+/**
+ * Web cần token: CHƯA có token, token sắp/đã hết hạn, hoặc server từ chối (401 / `token_expired`).
+ * Hợp đồng không có sự kiện "auth:request" riêng — Tech Lead chốt 19/11/2026: `auth:expired` cũng là
+ * yêu cầu xin token. Native trả lời bằng `auth:token`: lần 1 gửi token hiện tại (làm mới nếu sắp hết hạn),
+ * lần 2+ liên tiếp thì BẮT BUỘC làm mới qua SSO; không làm mới được → về màn đăng nhập.
+ */
+export interface AuthExpiredMessage {
+  type: 'auth:expired';
+}
+
+export interface MediaPickMessage {
+  type: 'media:pick';
+  kind: MediaKind;
+  max?: number;
+  /**
+   * Hội thoại đang mở — native cần để upload (`POST /api/files` yêu cầu conversationId).
+   * Trường TUỲ CHỌN, bổ sung 19/11/2026 (Tech Lead duyệt, tương thích ngược, BRIDGE_VERSION 2).
+   * Native ưu tiên trường này; thiếu thì fallback đọc URL WebView `#/c/{conversationId}`.
+   */
+  conversationId?: string;
+}
+
+export interface LocationRequestMessage {
+  type: 'location:request';
+}
+
+export interface UnreadCountMessage {
+  type: 'unread:count';
+  count: number;
+}
+
+/** Mở màn Chi tiết phòng NATIVE. */
+export interface NavRoomMessage {
+  type: 'nav:room';
+  roomId: string;
+  buildingId?: string;
+}
+
+/** Mở màn phiếu cọc / thanh toán NATIVE. */
+export interface NavDepositMessage {
+  type: 'nav:deposit';
+  depositId: string;
+}
+
+export interface NavCallMessage {
+  type: 'nav:call';
+  phone: string;
+}
+
+export interface NavBackMessage {
+  type: 'nav:back';
+}
+
+export interface NavCloseMessage {
+  type: 'nav:close';
+}
+
+export interface FileDownloadMessage {
+  type: 'file:download';
+  id: string;
+  url: string;
+  fileName: string;
+  mime: string;
+  kind: FileKind;
+  sizeBytes?: number;
+}
+
+/** Mở file đã tải bằng trình xem của máy. */
+export interface FileOpenMessage {
+  type: 'file:open';
+  id: string;
+  localPath: string;
+  mime: string;
+}
+
+/** Mở bảng Chia sẻ của hệ điều hành. */
+export interface FileShareMessage {
+  type: 'file:share';
+  id: string;
+  localPath: string;
+  mime: string;
+}
+
+export type WebToNative =
+  | AuthExpiredMessage
+  | MediaPickMessage
+  | LocationRequestMessage
+  | UnreadCountMessage
+  | NavRoomMessage
+  | NavDepositMessage
+  | NavCallMessage
+  | NavBackMessage
+  | NavCloseMessage
+  | FileDownloadMessage
+  | FileOpenMessage
+  | FileShareMessage;
+
+export type WebToNativeType = WebToNative['type'];
+
+/** Lấy kiểu message theo `type` (vd `MessageOf<NativeToWeb, 'auth:token'>`). */
+export type MessageOf<U extends { type: string }, T extends U['type']> = Extract<U, { type: T }>;
+
+// ---------------------------------------------------------------- Hằng số
+
+export const APP_TYPES: readonly AppType[] = ['customer', 'broker', 'host'];
+
+export const NATIVE_TO_WEB_TYPES: readonly NativeToWebType[] = [
+  'auth:token',
+  'chat:open',
+  'media:picked',
+  'location:result',
+  'file:progress',
+  'file:done',
+  'file:error',
+  'app:foreground',
+  'app:background',
+];
+
+export const WEB_TO_NATIVE_TYPES: readonly WebToNativeType[] = [
+  'auth:expired',
+  'media:pick',
+  'location:request',
+  'unread:count',
+  'nav:room',
+  'nav:deposit',
+  'nav:call',
+  'nav:back',
+  'nav:close',
+  'file:download',
+  'file:open',
+  'file:share',
+];
+
+export const FILE_ERROR_REASONS: readonly FileErrorReason[] = [
+  'permission_denied',
+  'network',
+  'expired_url',
+  'storage_full',
+  'unknown',
+];
+
+/** appType bridge → mã AppType pfr-api (app khách = PFR, Pro/môi giới = PFP, Host = PFH). */
+export const PFR_APP_CODE: Readonly<Record<AppType, PfrAppCode>> = {
+  customer: 'PFR',
+  broker: 'PFP',
+  host: 'PFH',
+};
+
+/** Tên header gửi kèm mọi request REST khi JWT không có claim `app`. */
+export const APP_TYPE_HEADER = 'X-App-Type';
+
+/** Mẫu URL trang phòng trên web (fallback của `openRoom`). */
+export const ROOM_WEB_URL = (roomId: string): string =>
+  `https://phongtot.com/phong/${encodeURIComponent(roomId)}`;
+
+/** Deep link mở màn Chi tiết phòng trong app native. */
+export const ROOM_DEEP_LINK = (roomId: string): string => `phongtot://room/${encodeURIComponent(roomId)}`;

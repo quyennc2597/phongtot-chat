@@ -1,0 +1,167 @@
+using System.Data;
+using Dapper;
+using Microsoft.EntityFrameworkCore;
+using PhongTot.Chat.Repository.Context;
+using PhongTot.Chat.Repository.Entities;
+using PhongTot.Chat.Repository.Enums;
+using PhongTot.Chat.Repository.Models;
+
+namespace PhongTot.Chat.Repository.Repositories;
+
+/// <summary>Tin nhắn (bảng lớn nhất, clustered theo (ConversationId, Id)).</summary>
+public interface IMessageRepository
+{
+    Task<Message?> FindByIdAsync(long id, CancellationToken ct);
+
+    Task<Message?> FindByClientIdAsync(Guid conversationId, Guid clientMsgId, CancellationToken ct);
+
+    /// <summary>Số tin của người khác (đang hiển thị) có Id &gt; <paramref name="afterMessageId"/>.</summary>
+    Task<int> CountUnreadAfterAsync(Guid conversationId, long participantId, long afterMessageId, CancellationToken ct);
+
+    void Add(Message message);
+
+    /// <summary>Keyset: WHERE ConversationId=@C AND Id &lt; @Before ORDER BY Id DESC. Cấm OFFSET.</summary>
+    Task<IReadOnlyList<MessageDto>> GetPageAsync(Guid conversationId, long? beforeMessageId, int limit, bool includeModeration, CancellationToken ct);
+
+    /// <summary>Tin có Id &gt; sinceMessageId trong mọi hội thoại của participant (đồng bộ sau kết nối lại).</summary>
+    Task<IReadOnlyList<MessageDto>> GetSinceAsync(long participantId, long sinceMessageId, int limit, CancellationToken ct);
+
+    Task<MessageDto?> GetDtoAsync(long messageId, bool includeModeration, CancellationToken ct);
+
+    /// <summary>Tổng chưa đọc của participant (badge app native).</summary>
+    Task<int> GetTotalUnreadAsync(long participantId, CancellationToken ct);
+}
+
+public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory connections)
+    : RepositoryBase(db, connections), IMessageRepository
+{
+    private const string MessageSelect = """
+        SELECT TOP (@Limit) m.Id, m.ConversationId, m.ClientMsgId, m.SenderParticipantId,
+               p.DisplayName AS SenderName, p.AppType AS SenderAppType,
+               m.Type, m.Content, m.Payload, m.Status, m.FlagReason, m.CreatedAt,
+               r.Id AS ReplyId, rp.DisplayName AS ReplySenderName, rp.AppType AS ReplySenderAppType,
+               r.Type AS ReplyType, LEFT(r.Content, 200) AS ReplyContent, r.Status AS ReplyStatus
+        """;
+
+    public Task<Message?> FindByIdAsync(long id, CancellationToken ct) =>
+        Db.Messages.FirstOrDefaultAsync(m => m.Id == id, ct);
+
+    public Task<Message?> FindByClientIdAsync(Guid conversationId, Guid clientMsgId, CancellationToken ct) =>
+        Db.Messages.FirstOrDefaultAsync(m => m.ConversationId == conversationId && m.ClientMsgId == clientMsgId, ct);
+
+    public Task<int> CountUnreadAfterAsync(Guid conversationId, long participantId, long afterMessageId, CancellationToken ct) =>
+        Db.Messages.CountAsync(
+            m => m.ConversationId == conversationId
+                && m.Id > afterMessageId
+                && m.Status == MessageStatus.Sent
+                && (m.SenderParticipantId == null || m.SenderParticipantId != participantId),
+            ct);
+
+    public void Add(Message message) => Db.Messages.Add(message);
+
+    public async Task<IReadOnlyList<MessageDto>> GetPageAsync(Guid conversationId, long? beforeMessageId, int limit, bool includeModeration, CancellationToken ct)
+    {
+        // Range scan ngược trên CIX_Messages_Conv_Id.
+        var sql = MessageSelect + """
+
+            FROM chat.Messages m
+            LEFT JOIN chat.ChatParticipants p ON p.Id = m.SenderParticipantId
+            LEFT JOIN chat.Messages r ON r.ConversationId = m.ConversationId AND r.Id = m.ReplyToMessageId
+            LEFT JOIN chat.ChatParticipants rp ON rp.Id = r.SenderParticipantId
+            WHERE m.ConversationId = @C
+            """ + (beforeMessageId is null ? string.Empty : " AND m.Id < @Before") + """
+
+            ORDER BY m.Id DESC
+            OPTION (FAST 30);
+            """;
+        var parameters = new DynamicParameters();
+        parameters.Add("C", conversationId, DbType.Guid);
+        parameters.Add("Before", beforeMessageId ?? 0, DbType.Int64);
+        parameters.Add("Limit", Math.Clamp(limit, 1, 501), DbType.Int32);
+
+        var rows = await QueryAsync<MessageRow>(sql, parameters, ct);
+        return rows.Select(r => ToDto(r, includeModeration)).ToList();
+    }
+
+    public async Task<IReadOnlyList<MessageDto>> GetSinceAsync(long participantId, long sinceMessageId, int limit, CancellationToken ct)
+    {
+        // Mỗi hội thoại của tôi: seek (ConversationId, Id > @Since) trên CIX → gộp, sắp theo Id.
+        var sql = MessageSelect + """
+
+            FROM chat.ConversationMembers cm
+            JOIN chat.Messages m ON m.ConversationId = cm.ConversationId AND m.Id > @Since
+            LEFT JOIN chat.ChatParticipants p ON p.Id = m.SenderParticipantId
+            LEFT JOIN chat.Messages r ON r.ConversationId = m.ConversationId AND r.Id = m.ReplyToMessageId
+            LEFT JOIN chat.ChatParticipants rp ON rp.Id = r.SenderParticipantId
+            WHERE cm.ParticipantId = @P
+            ORDER BY m.Id;
+            """;
+        var parameters = new DynamicParameters();
+        parameters.Add("P", participantId, DbType.Int64);
+        parameters.Add("Since", sinceMessageId, DbType.Int64);
+        parameters.Add("Limit", Math.Clamp(limit, 1, 1001), DbType.Int32);
+
+        var rows = await QueryAsync<MessageRow>(sql, parameters, ct);
+        return rows.Select(r => ToDto(r, includeModeration: false)).ToList();
+    }
+
+    public async Task<MessageDto?> GetDtoAsync(long messageId, bool includeModeration, CancellationToken ct)
+    {
+        var sql = MessageSelect + """
+
+            FROM chat.Messages m
+            LEFT JOIN chat.ChatParticipants p ON p.Id = m.SenderParticipantId
+            LEFT JOIN chat.Messages r ON r.ConversationId = m.ConversationId AND r.Id = m.ReplyToMessageId
+            LEFT JOIN chat.ChatParticipants rp ON rp.Id = r.SenderParticipantId
+            WHERE m.Id = @Id;
+            """;
+        var rows = await QueryAsync<MessageRow>(sql, new { Id = messageId, Limit = 1 }, ct);
+        return rows.Count == 0 ? null : ToDto(rows[0], includeModeration);
+    }
+
+    public async Task<int> GetTotalUnreadAsync(long participantId, CancellationToken ct)
+    {
+        const string sql = """
+            SELECT ISNULL(SUM(CAST(UnreadCount AS bigint)), 0)
+            FROM chat.ConversationMembers
+            WHERE ParticipantId = @P AND UnreadCount > 0;
+            """;
+        var total = await ScalarAsync<long>(sql, new { P = participantId }, ct);
+        return (int)Math.Min(total, int.MaxValue);
+    }
+
+    private static MessageDto ToDto(MessageRow r, bool includeModeration)
+    {
+        var fromSupport = r.SenderAppType == AppType.Admin;
+        return new MessageDto
+        {
+            Id = r.Id,
+            ConversationId = r.ConversationId,
+            ClientMsgId = r.ClientMsgId,
+            SenderParticipantId = r.SenderParticipantId,
+            SenderDisplayName = fromSupport ? SupportIdentity.DisplayName : r.SenderName,
+            SenderStaffName = fromSupport ? r.SenderName : null,
+            SenderAppType = r.SenderAppType,
+            Type = r.Type,
+            Content = r.Content,
+            Payload = r.Payload,
+            Status = r.Status,
+            FlagReason = includeModeration ? r.FlagReason : null,
+            CreatedAt = DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc),
+            ReplyTo = ToReply(r),
+        };
+    }
+
+    /// <summary>Trích dẫn (LEFT JOIN r/rp trong SQL, seek CIX (ConversationId, Id) — luôn cùng hội thoại).</summary>
+    private static MessageReplyDto? ToReply(MessageRow r)
+    {
+        if (r.ReplyId is not { } replyId || r.ReplyType is not { } type)
+        {
+            return null;
+        }
+
+        var unavailable = r.ReplyStatus is not MessageStatus.Sent;
+        var sender = r.ReplySenderAppType == AppType.Admin ? SupportIdentity.DisplayName : r.ReplySenderName;
+        return new MessageReplyDto(replyId, sender, type, unavailable ? null : Message.PreviewOf(type, r.ReplyContent), unavailable);
+    }
+}

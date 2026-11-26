@@ -1,0 +1,5 @@
+// Global styles của admin: design tokens + nền tảng chung.
+// Responsive (ADR-0022): ≥1280 đầy đủ · 1024–1279 sidebar thu gọn icon · 768–1023 tablet một cột · <768 điện thoại
+// (sidebar thành menu trượt mở bằng nút ☰). Không còn khoá min-width: 1200px.
+@use 'tokens';
+@use 'base';

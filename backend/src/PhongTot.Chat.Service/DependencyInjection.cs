@@ -1,0 +1,234 @@
+using FirebaseAdmin;
+using FluentValidation;
+using Google.Apis.Auth.OAuth2;
+using Hangfire;
+using Hangfire.SqlServer;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using PhongTot.Chat.Repository;
+using PhongTot.Chat.Repository.Storage;
+using PhongTot.Chat.Service.Abstractions;
+using PhongTot.Chat.Service.Admin;
+using PhongTot.Chat.Service.Admin.Templates;
+using PhongTot.Chat.Service.Conversations;
+using PhongTot.Chat.Service.Devices;
+using PhongTot.Chat.Service.Files;
+using PhongTot.Chat.Service.Integrations.Jobs;
+using PhongTot.Chat.Service.Integrations.PhongTot;
+using PhongTot.Chat.Service.Integrations.Push;
+using PhongTot.Chat.Service.Integrations.Realtime;
+using PhongTot.Chat.Service.Integrations.Storage;
+using PhongTot.Chat.Service.Integrations.Time;
+using PhongTot.Chat.Service.Messages;
+using PhongTot.Chat.Service.Moderation;
+using PhongTot.Chat.Service.Notifications;
+using PhongTot.Chat.Service.Participants;
+using FileOptions = PhongTot.Chat.Service.Files.FileOptions;
+
+namespace PhongTot.Chat.Service;
+
+/// <summary>
+/// Đăng ký tầng Business (ADR-0019): tầng Data (<c>AddChatRepository</c>), các <c>I*Service</c>, helper, validator, Options
+/// và tích hợp ngoài (file, push, presence, pfr-api, Hangfire).
+/// </summary>
+public static class ChatServiceCollectionExtensions
+{
+    public static IServiceCollection AddChatService(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+    {
+        services.AddChatRepository(configuration);
+
+        AddBusiness(services, configuration);
+
+        services.AddMemoryCache();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IClock, SystemClock>();
+        services.AddSingleton<IPresenceTracker, InMemoryPresenceTracker>();
+
+        AddStorage(services, configuration, environment);
+        AddPush(services, configuration);
+        AddPhongTot(services, configuration);
+        AddJobs(services, configuration);
+        return services;
+    }
+
+    private static void AddBusiness(IServiceCollection services, IConfiguration configuration)
+    {
+        // Mỗi nghiệp vụ một I<X>Service (kiểu pfr-api). Endpoint / Hub / job inject interface.
+        services.AddScoped<IParticipantService, ParticipantService>();
+        services.AddScoped<IConversationService, ConversationService>();
+        services.AddScoped<IMessageService, MessageService>();
+        services.AddScoped<IFileService, FileService>();
+        services.AddScoped<IModerationService, ModerationService>();
+        services.AddScoped<IDeviceService, DeviceService>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IAdminService, AdminService>();
+        services.AddScoped<ITemplateService, TemplateService>();
+        services.AddScoped<IBroadcastService, BroadcastService>();
+
+        // Helper dùng chung giữa các service.
+        services.AddScoped<ConversationOpener>();
+        services.AddScoped<ParticipantResolver>();
+        services.AddScoped<PayloadNormalizer>();
+        services.AddScoped<PushDispatcher>();
+        services.AddScoped<AdminAuditWriter>();
+        services.AddScoped<MonitorReadAuditor>();
+        services.AddSingleton<MonitorReadThrottle>();
+        services.AddSingleton<AutoModerator>();
+
+        services.AddValidatorsFromAssembly(typeof(ChatServiceCollectionExtensions).Assembly, ServiceLifetime.Singleton, includeInternalTypes: false);
+
+        services.Configure<ModerationOptions>(configuration.GetSection(ModerationOptions.SectionName));
+        services.Configure<FileOptions>(configuration.GetSection(FileOptions.SectionName));
+    }
+
+    private static void AddStorage(IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+    {
+        services.AddOptions<StorageOptions>()
+            .Bind(configuration.GetSection(StorageOptions.SectionName))
+            .PostConfigure(o =>
+            {
+                // Đường dẫn tương đối tính từ ContentRoot (vẫn nằm ngoài wwwroot).
+                if (!Path.IsPathRooted(o.RootPath))
+                {
+                    o.RootPath = Path.GetFullPath(Path.Combine(environment.ContentRootPath, o.RootPath));
+                }
+
+                o.TusTempPath = string.IsNullOrWhiteSpace(o.TusTempPath)
+                    ? Path.Combine(Path.GetDirectoryName(o.RootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? o.RootPath, "tus-temp")
+                    : Path.GetFullPath(Path.Combine(environment.ContentRootPath, o.TusTempPath));
+            });
+        services.AddOptions<FileSigningOptions>()
+            .Bind(configuration.GetSection(FileOptions.SectionName))
+            .Validate(o => System.Text.Encoding.UTF8.GetByteCount(o.UrlSigningKey ?? string.Empty) >= HmacFileUrlSigner.MinKeyBytes, "Files:UrlSigningKey phải ≥ 32 byte.")
+            .ValidateOnStart();
+        services.AddSingleton<LocalDiskStorage>();
+        services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<LocalDiskStorage>());
+        services.AddSingleton<IFileUrlSigner, HmacFileUrlSigner>();
+    }
+
+    private static void AddPush(IServiceCollection services, IConfiguration configuration)
+    {
+        var firebase = configuration.GetSection(FirebaseOptions.SectionName).Get<FirebaseOptions>() ?? new FirebaseOptions();
+        if (!firebase.IsConfigured)
+        {
+            services.AddSingleton<IPushSender, NoopPushSender>();
+            return;
+        }
+
+        services.AddSingleton(_ => FirebaseApp.DefaultInstance ?? FirebaseApp.Create(new AppOptions
+        {
+            Credential = string.IsNullOrWhiteSpace(firebase.CredentialsJson)
+                ? GoogleCredential.FromFile(firebase.CredentialsPath!)
+                : GoogleCredential.FromJson(firebase.CredentialsJson),
+            ProjectId = firebase.ProjectId,
+        }));
+        services.AddSingleton<IPushSender, FcmPushSender>();
+    }
+
+    private static void AddPhongTot(IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(PhongTotOptions.SectionName);
+        services.Configure<PhongTotOptions>(section);
+        var options = section.Get<PhongTotOptions>() ?? new PhongTotOptions();
+
+        if (options.UseFake)
+        {
+            services.AddScoped<IUserDirectory, FakeUserDirectory>();
+            services.AddSingleton<IAppointmentGateway, FakeAppointmentGateway>();
+            services.AddSingleton<IDepositGateway, FakeDepositGateway>();
+            if (options.UseRealRoomCatalog)
+            {
+                // Dev lai: người dùng giả + phòng thật từ pfr-api.
+                AddPfrApiClient(services, options);
+                services.AddScoped<IRoomCatalog, PfrRoomCatalog>();
+            }
+            else
+            {
+                services.AddSingleton<IRoomCatalog, FakeRoomCatalog>();
+            }
+
+            return;
+        }
+
+        AddPfrApiClient(services, options);
+        services.AddScoped<IUserDirectory, PfrUserDirectory>();
+        services.AddScoped<IRoomCatalog, PfrRoomCatalog>();
+        services.AddSingleton<IAppointmentGateway, PfrAppointmentGateway>();
+        services.AddSingleton<IDepositGateway, PfrDepositGateway>();
+    }
+
+    private static void AddPfrApiClient(IServiceCollection services, PhongTotOptions options)
+    {
+        if (!Uri.TryCreate(options.ApiBaseUrl, UriKind.Absolute, out var baseUri))
+        {
+            throw new InvalidOperationException("Thiếu PhongTot:ApiBaseUrl (hoặc đặt PhongTot:UseFake=true khi dev).");
+        }
+
+        services.AddHttpClient<PfrApiClient>((sp, http) =>
+            {
+                var o = sp.GetRequiredService<IOptions<PhongTotOptions>>().Value;
+                http.BaseAddress = baseUri;
+                if (!string.IsNullOrWhiteSpace(o.ServiceToken))
+                {
+                    http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", o.ServiceToken);
+                }
+            })
+            .AddStandardResilienceHandler(r =>
+            {
+                var seconds = Math.Clamp(options.TimeoutSeconds, 2, 60);
+                r.AttemptTimeout.Timeout = TimeSpan.FromSeconds(seconds);
+                r.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(seconds * 3);
+                r.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(Math.Max(30, seconds * 2 * 2));
+                r.Retry.MaxRetryAttempts = 2;
+            });
+    }
+
+    private static void AddJobs(IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(HangfireOptions.SectionName);
+        services.Configure<HangfireOptions>(section);
+        var options = section.Get<HangfireOptions>() ?? new HangfireOptions();
+        services.AddScoped<ChatJobs>();
+
+        if (!options.Enabled)
+        {
+            services.AddSingleton<IBackgroundJobs, InProcessBackgroundJobs>();
+            return;
+        }
+
+        var connectionString = configuration.GetConnectionString(RepositoryServiceCollectionExtensions.ConnectionStringName);
+        services.AddHangfire(h => h
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UseSqlServerStorage(connectionString, new SqlServerStorageOptions
+            {
+                SchemaName = options.SchemaName,
+                PrepareSchemaIfNecessary = true,
+                QueuePollInterval = TimeSpan.FromSeconds(5),
+            }));
+        services.AddHangfireServer(s => s.WorkerCount = Math.Clamp(options.WorkerCount, 1, 20));
+        services.AddSingleton<IBackgroundJobs, HangfireBackgroundJobs>();
+    }
+
+    /// <summary>Development: migrate + seed DB qua tầng Data (Api không chạm DbContext).</summary>
+    public static Task MigrateAndSeedChatDatabaseAsync(this IServiceProvider services, bool seedDevData, CancellationToken ct) =>
+        Repository.Context.Seed.DevSeeder.InitializeChatDatabaseAsync(services, seedDevData, ct);
+
+    /// <summary>Đăng ký job định kỳ (gọi sau khi app build). Không làm gì khi Hangfire tắt.</summary>
+    public static void UseChatRecurringJobs(this IServiceProvider services)
+    {
+        var options = services.GetRequiredService<IOptions<HangfireOptions>>().Value;
+        if (!options.Enabled)
+        {
+            return;
+        }
+
+        services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<ChatJobs>(
+            ChatJobs.CleanupJobId,
+            j => j.CleanupOrphanFilesAsync(CancellationToken.None),
+            options.CleanupCron);
+    }
+}

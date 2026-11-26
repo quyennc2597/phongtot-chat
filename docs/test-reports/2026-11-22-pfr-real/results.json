@@ -1,0 +1,123 @@
+{
+  "date": "2026-11-22T01:44:31.159Z",
+  "api": "http://localhost:5081",
+  "web": "http://localhost:4201",
+  "results": [
+    {
+      "scenario": "0. pfr thật trả dữ liệu & chat API đọc đúng",
+      "title": "Gọi pfr https://pfr.phongtot.com/Apartment/Detail (chỉ đọc) cho phòng 1000, 200",
+      "status": "pass",
+      "detail": "1000: NT Apartment Đặng Thùy Trâm - Bình Thạnh · 202 · 7.500.000đ | 200: Redhouse Hồ Xuân Hương - Bình Thạnh · 103 · 4.800.000đ",
+      "ms": 480,
+      "shots": []
+    },
+    {
+      "scenario": "0. pfr thật trả dữ liệu & chat API đọc đúng",
+      "title": "Khách tạo hội thoại với môi giới gắn phòng thật (contextType=Room)",
+      "status": "pass",
+      "detail": "phòng 1000 → 74192a22-a00c-da15-eeac-01a200ebe8c7 | phòng 200 → 8aea2f95-0e03-6ad8-e817-01a200ebe9f3",
+      "ms": 28,
+      "shots": []
+    },
+    {
+      "scenario": "0. pfr thật trả dữ liệu & chat API đọc đúng",
+      "title": "GET /api/conversations/{id}/room khớp dữ liệu pfr (tên, giá, ảnh CDN)",
+      "status": "pass",
+      "detail": "1000: tags=26 m², Tầng 2, Đang có người ở | 200: tags=20 m², Tầng 1, Đang có người ở",
+      "ms": 7,
+      "shots": []
+    },
+    {
+      "scenario": "1. Web: khách & môi giới thấy thông tin phòng thật, chat realtime",
+      "title": "Phòng 1000 (NT Apartment Đặng Thùy Trâm - Bình Thạnh · 202): cột \"Phòng đang trao đổi\" hiện ảnh CDN, giá, địa chỉ",
+      "status": "pass",
+      "detail": "ảnh CDN tải được: https://cdn.phongtot.com/store/phongtot/images/2024/12/16/z6134854290227-d3048ba9cc1f9ec113954ad011e6f549-638699446359550381.jpg",
+      "ms": 1998,
+      "shots": [
+        {
+          "file": "img/01-khach.png",
+          "caption": "Khách Đức Huy (web) — hội thoại gắn phòng 1000"
+        },
+        {
+          "file": "img/02-khach.png",
+          "caption": "Khách Đức Huy (web) — cột thông tin phòng 1000 (pfr thật)"
+        },
+        {
+          "file": "img/03-moigioi.png",
+          "caption": "MG Lê Văn Nam (web) — cùng phòng 1000 phía môi giới"
+        }
+      ]
+    },
+    {
+      "scenario": "1. Web: khách & môi giới thấy thông tin phòng thật, chat realtime",
+      "title": "Phòng 200 (Redhouse Hồ Xuân Hương - Bình Thạnh · 103): cột \"Phòng đang trao đổi\" hiện ảnh CDN, giá, địa chỉ",
+      "status": "pass",
+      "detail": "ảnh CDN tải được: https://cdn.phongtot.com/store/phongtot/images/2024/09/30/8183fdee-204e-480d-ae20-7de8d5b2b832-638633314232894814.jpeg",
+      "ms": 547,
+      "shots": [
+        {
+          "file": "img/04-khach.png",
+          "caption": "Khách Đức Huy (web) — hội thoại gắn phòng 200"
+        },
+        {
+          "file": "img/05-khach.png",
+          "caption": "Khách Đức Huy (web) — cột thông tin phòng 200 (pfr thật)"
+        },
+        {
+          "file": "img/06-moigioi.png",
+          "caption": "MG Lê Văn Nam (web) — cùng phòng 200 phía môi giới"
+        }
+      ]
+    },
+    {
+      "scenario": "1. Web: khách & môi giới thấy thông tin phòng thật, chat realtime",
+      "title": "Khách hỏi về phòng → môi giới nhận realtime, trả lời lại",
+      "status": "pass",
+      "detail": "khách→MG 85 ms, MG→khách 54 ms",
+      "ms": 753,
+      "shots": [
+        {
+          "file": "img/07-khach.png",
+          "caption": "Khách Đức Huy (web) — khách thấy câu trả lời realtime"
+        },
+        {
+          "file": "img/08-moigioi.png",
+          "caption": "MG Lê Văn Nam (web) — môi giới thấy câu hỏi realtime"
+        }
+      ]
+    },
+    {
+      "scenario": "1b. Môi giới gửi thẻ phòng thật cho chủ nhà (realtime)",
+      "title": "Môi giới bấm \"Gửi thẻ phòng\" → chủ nhà nhận thẻ có ảnh/giá pfr thật",
+      "status": "pass",
+      "detail": "thẻ phòng hiện bên chủ nhà sau 42 ms",
+      "ms": 1384,
+      "shots": [
+        {
+          "file": "img/09-moigioi.png",
+          "caption": "MG Lê Văn Nam (web) — môi giới đã gửi thẻ phòng"
+        },
+        {
+          "file": "img/10-chunha.png",
+          "caption": "Chủ nhà Lan (web) — chủ nhà nhận thẻ phòng realtime"
+        }
+      ]
+    },
+    {
+      "scenario": "2. An toàn",
+      "title": "Người ngoài hội thoại không xem được thông tin phòng (404)",
+      "status": "pass",
+      "detail": "",
+      "ms": 3,
+      "shots": []
+    },
+    {
+      "scenario": "2. An toàn",
+      "title": "Không lỗi JavaScript trong phiên test",
+      "status": "pass",
+      "detail": "0 lỗi JS",
+      "ms": 0,
+      "shots": []
+    }
+  ]
+}

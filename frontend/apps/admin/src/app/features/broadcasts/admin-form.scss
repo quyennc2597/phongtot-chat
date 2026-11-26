@@ -1,0 +1,157 @@
+// Kiểu dùng chung cho các trang biểu mẫu admin (thông báo hàng loạt, mẫu tin).
+:host {
+  display: block;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.page {
+  max-width: 760px;
+  padding: var(--pt-space-6);
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  a {
+    text-decoration: none;
+  }
+}
+
+h1 {
+  font-family: var(--pt-font-heading);
+  font-size: 22px;
+  font-weight: var(--pt-fw-bold);
+}
+
+.sub {
+  margin: 4px 0 var(--pt-space-4);
+  color: var(--pt-muted);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pt-space-2);
+  padding: var(--pt-space-5);
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius-panel);
+  background: var(--pt-surface);
+}
+
+fieldset {
+  margin: 0 0 var(--pt-space-2);
+  padding: 0;
+  border: 0;
+}
+
+legend,
+label {
+  font-size: var(--pt-fs-sub);
+  font-weight: var(--pt-fw-semibold);
+  color: var(--pt-muted-2);
+}
+
+.aud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pt-space-4);
+  margin-top: var(--pt-space-2);
+}
+
+.radio {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: var(--pt-touch);
+  font-weight: var(--pt-fw-regular);
+  color: var(--pt-ink);
+
+  input {
+    accent-color: var(--pt-teal);
+  }
+}
+
+input[type='text'],
+input[type='datetime-local'],
+select,
+textarea {
+  min-height: var(--pt-touch);
+  padding: var(--pt-space-2) var(--pt-space-3);
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius-button);
+  background: var(--pt-surface);
+}
+
+textarea {
+  resize: vertical;
+}
+
+.msg {
+  color: var(--pt-teal-dark);
+}
+
+.actions {
+  display: flex;
+  gap: var(--pt-space-2);
+  justify-content: flex-end;
+  margin-top: var(--pt-space-2);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pt-space-2);
+  margin: 0 0 var(--pt-space-5);
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: var(--pt-space-3);
+    align-items: center;
+    padding: var(--pt-space-3) var(--pt-space-4);
+    border: 1px solid var(--pt-border);
+    border-radius: var(--pt-radius-button-lg);
+    background: var(--pt-surface);
+  }
+
+  .info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  small {
+    display: block;
+    overflow: hidden;
+    color: var(--pt-muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .off {
+    opacity: 0.55;
+  }
+}
+
+// ---------- Responsive ----------
+@media (width < 768px) {
+  .page {
+    padding: var(--pt-space-3);
+  }
+
+  .title-row {
+    flex-wrap: wrap;
+    gap: var(--pt-space-2);
+  }
+
+  h1 {
+    font-size: 19px;
+  }
+
+  .card {
+    padding: var(--pt-space-4);
+  }
+}

@@ -1,0 +1,8 @@
+// Global styles của chat-web: design tokens + nền tảng chung.
+@use 'tokens';
+@use 'base';
+
+// Trong WebView: tắt kéo-để-tải-lại và chọn chữ ngoài ý muốn.
+html.pt-embed body {
+  overscroll-behavior-y: none;
+}

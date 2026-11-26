@@ -1,0 +1,59 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Báo cáo test – Thông tin phòng pfr THẬT trên chat</title>
+<style>
+:root{--bg:#f5f7f8;--card:#fff;--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--pass:#0f9d58;--warn:#d97706;--fail:#dc2626}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 64px}
+h1{margin:0 0 4px;font-size:26px}.sub{color:var(--muted);margin:0 0 20px}
+.sum{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:28px}.sum div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 16px}
+.sum b{font-size:22px;display:block}.sum .p b{color:var(--pass)}.sum .w b{color:var(--warn)}.sum .f b{color:var(--fail)}
+h2{font-size:19px;margin:32px 0 12px}
+.step{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--pass);border-radius:10px;padding:12px 16px;margin:10px 0}
+.step.warn{border-left-color:var(--warn)}.step.fail{border-left-color:var(--fail)}
+.step header{display:flex;align-items:center;gap:10px}.step h3{font-size:15px;margin:0;flex:1}
+.badge{font-size:11px;font-weight:700;color:#fff;background:var(--pass);border-radius:4px;padding:2px 6px}
+.warn .badge{background:var(--warn)}.fail .badge{background:var(--fail)}
+.ms{color:var(--muted);font-size:12px}.detail{margin:6px 0 0;color:#374151;font-size:14px}
+.shots{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+figure{margin:0;flex:1 1 300px;max-width:560px}figure img{width:100%;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{font-size:12px;color:var(--muted);margin-top:4px}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:13px}td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+code,pre{font-family:Consolas,monospace;font-size:12px}pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto}
+</style></head><body><main>
+<h1>Báo cáo test – Thông tin phòng pfr THẬT trên chat</h1>
+<p class="sub">pfr https://pfr.phongtot.com · phòng 1000, 200 · Chạy lúc 17:44:31 21/11/2026 · API http://localhost:5081 · chat-web http://localhost:4201</p>
+<div class="sum"><div class="p"><b>9</b>Đạt</div><div class="w"><b>0</b>Cảnh báo</div><div class="f"><b>0</b>Lỗi</div><div><b>9</b>Bước</div></div>
+<section><h2>0. pfr thật trả dữ liệu &amp; chat API đọc đúng</h2><article class="step pass"><header><span class="badge">PASS</span><h3>Gọi pfr https://pfr.phongtot.com/Apartment/Detail (chỉ đọc) cho phòng 1000, 200</h3><span class="ms">480 ms</span></header>
+<p class="detail">1000: NT Apartment Đặng Thùy Trâm - Bình Thạnh · 202 · 7.500.000đ | 200: Redhouse Hồ Xuân Hương - Bình Thạnh · 103 · 4.800.000đ</p>
+</article><article class="step pass"><header><span class="badge">PASS</span><h3>Khách tạo hội thoại với môi giới gắn phòng thật (contextType=Room)</h3><span class="ms">28 ms</span></header>
+<p class="detail">phòng 1000 → 74192a22-a00c-da15-eeac-01a200ebe8c7 | phòng 200 → 8aea2f95-0e03-6ad8-e817-01a200ebe9f3</p>
+</article><article class="step pass"><header><span class="badge">PASS</span><h3>GET /api/conversations/{id}/room khớp dữ liệu pfr (tên, giá, ảnh CDN)</h3><span class="ms">7 ms</span></header>
+<p class="detail">1000: tags=26 m², Tầng 2, Đang có người ở | 200: tags=20 m², Tầng 1, Đang có người ở</p>
+</article></section><section><h2>1. Web: khách &amp; môi giới thấy thông tin phòng thật, chat realtime</h2><article class="step pass"><header><span class="badge">PASS</span><h3>Phòng 1000 (NT Apartment Đặng Thùy Trâm - Bình Thạnh · 202): cột &quot;Phòng đang trao đổi&quot; hiện ảnh CDN, giá, địa chỉ</h3><span class="ms">1998 ms</span></header>
+<p class="detail">ảnh CDN tải được: https://cdn.phongtot.com/store/phongtot/images/2024/12/16/z6134854290227-d3048ba9cc1f9ec113954ad011e6f549-638699446359550381.jpg</p>
+<div class="shots"><figure><a href="img/01-khach.png"><img src="img/01-khach.png" alt="Khách Đức Huy (web) — hội thoại gắn phòng 1000" loading="lazy"></a><figcaption>Khách Đức Huy (web) — hội thoại gắn phòng 1000</figcaption></figure><figure><a href="img/02-khach.png"><img src="img/02-khach.png" alt="Khách Đức Huy (web) — cột thông tin phòng 1000 (pfr thật)" loading="lazy"></a><figcaption>Khách Đức Huy (web) — cột thông tin phòng 1000 (pfr thật)</figcaption></figure><figure><a href="img/03-moigioi.png"><img src="img/03-moigioi.png" alt="MG Lê Văn Nam (web) — cùng phòng 1000 phía môi giới" loading="lazy"></a><figcaption>MG Lê Văn Nam (web) — cùng phòng 1000 phía môi giới</figcaption></figure></div></article><article class="step pass"><header><span class="badge">PASS</span><h3>Phòng 200 (Redhouse Hồ Xuân Hương - Bình Thạnh · 103): cột &quot;Phòng đang trao đổi&quot; hiện ảnh CDN, giá, địa chỉ</h3><span class="ms">547 ms</span></header>
+<p class="detail">ảnh CDN tải được: https://cdn.phongtot.com/store/phongtot/images/2024/09/30/8183fdee-204e-480d-ae20-7de8d5b2b832-638633314232894814.jpeg</p>
+<div class="shots"><figure><a href="img/04-khach.png"><img src="img/04-khach.png" alt="Khách Đức Huy (web) — hội thoại gắn phòng 200" loading="lazy"></a><figcaption>Khách Đức Huy (web) — hội thoại gắn phòng 200</figcaption></figure><figure><a href="img/05-khach.png"><img src="img/05-khach.png" alt="Khách Đức Huy (web) — cột thông tin phòng 200 (pfr thật)" loading="lazy"></a><figcaption>Khách Đức Huy (web) — cột thông tin phòng 200 (pfr thật)</figcaption></figure><figure><a href="img/06-moigioi.png"><img src="img/06-moigioi.png" alt="MG Lê Văn Nam (web) — cùng phòng 200 phía môi giới" loading="lazy"></a><figcaption>MG Lê Văn Nam (web) — cùng phòng 200 phía môi giới</figcaption></figure></div></article><article class="step pass"><header><span class="badge">PASS</span><h3>Khách hỏi về phòng → môi giới nhận realtime, trả lời lại</h3><span class="ms">753 ms</span></header>
+<p class="detail">khách→MG 85 ms, MG→khách 54 ms</p>
+<div class="shots"><figure><a href="img/07-khach.png"><img src="img/07-khach.png" alt="Khách Đức Huy (web) — khách thấy câu trả lời realtime" loading="lazy"></a><figcaption>Khách Đức Huy (web) — khách thấy câu trả lời realtime</figcaption></figure><figure><a href="img/08-moigioi.png"><img src="img/08-moigioi.png" alt="MG Lê Văn Nam (web) — môi giới thấy câu hỏi realtime" loading="lazy"></a><figcaption>MG Lê Văn Nam (web) — môi giới thấy câu hỏi realtime</figcaption></figure></div></article></section><section><h2>1b. Môi giới gửi thẻ phòng thật cho chủ nhà (realtime)</h2><article class="step pass"><header><span class="badge">PASS</span><h3>Môi giới bấm &quot;Gửi thẻ phòng&quot; → chủ nhà nhận thẻ có ảnh/giá pfr thật</h3><span class="ms">1384 ms</span></header>
+<p class="detail">thẻ phòng hiện bên chủ nhà sau 42 ms</p>
+<div class="shots"><figure><a href="img/09-moigioi.png"><img src="img/09-moigioi.png" alt="MG Lê Văn Nam (web) — môi giới đã gửi thẻ phòng" loading="lazy"></a><figcaption>MG Lê Văn Nam (web) — môi giới đã gửi thẻ phòng</figcaption></figure><figure><a href="img/10-chunha.png"><img src="img/10-chunha.png" alt="Chủ nhà Lan (web) — chủ nhà nhận thẻ phòng realtime" loading="lazy"></a><figcaption>Chủ nhà Lan (web) — chủ nhà nhận thẻ phòng realtime</figcaption></figure></div></article></section><section><h2>2. An toàn</h2><article class="step pass"><header><span class="badge">PASS</span><h3>Người ngoài hội thoại không xem được thông tin phòng (404)</h3><span class="ms">3 ms</span></header>
+
+</article><article class="step pass"><header><span class="badge">PASS</span><h3>Không lỗi JavaScript trong phiên test</h3><span class="ms">0 ms</span></header>
+<p class="detail">0 lỗi JS</p>
+</article></section><section><h2>Dữ liệu đối chiếu đọc trực tiếp từ pfr</h2><table><tr><th>Mã phòng</th><th>Tòa nhà</th><th>Phòng</th><th>Địa chỉ</th><th>Giá</th><th>LeaseStatusId</th><th>Ảnh đầu</th></tr><tr><td>1000</td><td>NT Apartment Đặng Thùy Trâm - Bình Thạnh</td><td>202</td><td>Số 189, Đường Đặng Thùy Trâm, Quận Bình Thạnh, TP Hồ Chí Minh</td><td>7.500.000đ</td><td>3</td><td><code>https://cdn.phongtot.com/store/phongtot/images/2024/12/16/z6134854290227-d3048ba9cc1f9ec113954ad011e6f549-638699446359550381.jpg</code></td></tr><tr><td>200</td><td>Redhouse Hồ Xuân Hương - Bình Thạnh</td><td>103</td><td>Số 8, Đường Hồ Xuân Hương, Quận Bình Thạnh, TP Hồ Chí Minh</td><td>4.800.000đ</td><td>3</td><td><code>https://cdn.phongtot.com/store/phongtot/images/2024/09/30/8183fdee-204e-480d-ae20-7de8d5b2b832-638633314232894814.jpeg</code></td></tr></table></section><section><h2>Phản hồi GET /api/conversations/{id}/room (phòng thật)</h2><pre>{
+  "roomId": "1000",
+  "buildingId": "118",
+  "buildingName": "NT Apartment Đặng Thùy Trâm - Bình Thạnh",
+  "roomTitle": "202",
+  "address": "Số 189, Đường Đặng Thùy Trâm, Quận Bình Thạnh, TP Hồ Chí Minh",
+  "priceFrom": 7500000,
+  "availableRooms": 0,
+  "thumbUrl": "https://cdn.phongtot.com/store/phongtot/images/2024/12/16/z6134854290227-d3048ba9cc1f9ec113954ad011e6f549-638699446359550381.jpg",
+  "tags": [
+    "26 m²",
+    "Tầng 2",
+    "Đang có người ở"
+  ]
+}</pre></section><section><h2>Ghi chú</h2><p>Test chạy với pfr <b>thật</b> <code>https://pfr.phongtot.com</code>, chỉ gọi <code>GET /Apartment/Detail</code> (chỉ đọc, không cần đăng nhập). Không gọi <code>/Building/Detail</code> vì endpoint đó ghi lượt xem. Chat API ở chế độ Development: người dùng giả (seed), phòng thật (<code>PhongTot__UseRealRoomCatalog=true</code>, <code>PhongTot__ApiBaseUrl=https://pfr.phongtot.com</code>).</p></section>
+</main></body></html>

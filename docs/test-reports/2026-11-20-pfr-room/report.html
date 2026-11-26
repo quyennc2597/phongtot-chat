@@ -1,0 +1,82 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Báo cáo test – Xem thông tin phòng pfr-api trên chat</title>
+<style>
+:root{--bg:#f5f7f8;--card:#fff;--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--pass:#0f9d58;--warn:#d97706;--fail:#dc2626}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 64px}
+h1{margin:0 0 4px;font-size:26px}.sub{color:var(--muted);margin:0 0 20px}
+.sum{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:28px}.sum div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 16px}
+.sum b{font-size:22px;display:block}.sum .p b{color:var(--pass)}.sum .w b{color:var(--warn)}.sum .f b{color:var(--fail)}
+h2{font-size:19px;margin:32px 0 12px}
+.step{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--pass);border-radius:10px;padding:12px 16px;margin:10px 0}
+.step.warn{border-left-color:var(--warn)}.step.fail{border-left-color:var(--fail)}
+.step header{display:flex;align-items:center;gap:10px}.step h3{font-size:15px;margin:0;flex:1}
+.badge{font-size:11px;font-weight:700;color:#fff;background:var(--pass);border-radius:4px;padding:2px 6px}
+.warn .badge{background:var(--warn)}.fail .badge{background:var(--fail)}
+.ms{color:var(--muted);font-size:12px}.detail{margin:6px 0 0;color:#374151;font-size:14px}
+.shots{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+figure{margin:0;flex:1 1 300px;max-width:560px}figure img{width:100%;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{font-size:12px;color:var(--muted);margin-top:4px}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:13px}td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+code,pre{font-family:Consolas,monospace;font-size:12px}pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto}
+</style></head><body><main>
+<h1>Báo cáo test – Xem thông tin phòng pfr-api trên chat</h1>
+<p class="sub">pfr-api: stub cùng định dạng JSON với pfr-api thật (ApartmentDetailModel, PascalCase) · Chạy lúc 07:50:38 20/11/2026 · API http://localhost:5081 · chat-web http://localhost:4201</p>
+<div class="sum"><div class="p"><b>11</b>Đạt</div><div class="w"><b>2</b>Cảnh báo</div><div class="f"><b>0</b>Lỗi</div><div><b>13</b>Bước</div></div>
+<section><h2>0. Chuẩn bị dữ liệu</h2><article class="step pass"><header><span class="badge">PASS</span><h3>Tạo/mở hội thoại gắn phòng pfr (POST /api/conversations, contextType=Room)</h3><span class="ms">39 ms</span></header>
+<p class="detail">Khách Huy ↔ MG Nam (phòng 10234): 73be676c-28a8-0106-00f4-01a1f9a40ca2 · contextTitle=&quot;Suha Home Phú Mỹ · P.402&quot; | MG Nam ↔ Chủ nhà Lan (phòng 20871): e4f5f74c-df3b-54c9-ed7a-01a1f9a5b1b0</p>
+</article><article class="step pass"><header><span class="badge">PASS</span><h3>API GET /api/conversations/{id}/room trả dữ liệu pfr</h3><span class="ms">3 ms</span></header>
+<p class="detail">Suha Home Phú Mỹ · P.402 · 6200000đ · tags=28.5 m², Tầng 4, Đang trống</p>
+</article></section><section><h2>1. Web: cột &quot;Phòng đang trao đổi&quot; hiển thị dữ liệu pfr</h2><article class="step pass"><header><span class="badge">PASS</span><h3>Khách mở hội thoại → thấy ảnh, tên, địa chỉ, giá ưu đãi, tag từ pfr</h3><span class="ms">551 ms</span></header>
+<p class="detail">ảnh: http://localhost:5090/uploads/2026/11/p402-phong.svg</p>
+<div class="shots"><figure><a href="img/01-khach-web.png"><img src="img/01-khach-web.png" alt="Khách Đức Huy (web) — màn hình hội thoại" loading="lazy"></a><figcaption>Khách Đức Huy (web) — màn hình hội thoại</figcaption></figure><figure><a href="img/02-khach-web.png"><img src="img/02-khach-web.png" alt="Khách Đức Huy (web) — cột &quot;Phòng đang trao đổi&quot; (dữ liệu pfr)" loading="lazy"></a><figcaption>Khách Đức Huy (web) — cột &quot;Phòng đang trao đổi&quot; (dữ liệu pfr)</figcaption></figure></div></article><article class="step pass"><header><span class="badge">PASS</span><h3>Môi giới mở cùng hội thoại → cùng thông tin phòng</h3><span class="ms">162 ms</span></header>
+
+<div class="shots"><figure><a href="img/03-mg-web.png"><img src="img/03-mg-web.png" alt="MG Lê Văn Nam (web) — thông tin phòng phía môi giới" loading="lazy"></a><figcaption>MG Lê Văn Nam (web) — thông tin phòng phía môi giới</figcaption></figure></div></article></section><section><h2>2. Gửi thẻ phòng (dữ liệu pfr) realtime: MG → Chủ nhà (WebView app Host)</h2><article class="step pass"><header><span class="badge">PASS</span><h3>MG bấm &quot;Gửi thẻ phòng&quot; → chủ nhà nhận thẻ có ảnh/giá pfr ngay</h3><span class="ms">1131 ms</span></header>
+<p class="detail">thẻ phòng hiện bên chủ nhà sau 52 ms</p>
+<div class="shots"><figure><a href="img/04-mg-web.png"><img src="img/04-mg-web.png" alt="MG Lê Văn Nam (web) — đã gửi thẻ phòng P.305" loading="lazy"></a><figcaption>MG Lê Văn Nam (web) — đã gửi thẻ phòng P.305</figcaption></figure><figure><a href="img/05-host-wv.png"><img src="img/05-host-wv.png" alt="Chủ nhà Lan (WebView app Host) — nhận thẻ phòng realtime" loading="lazy"></a><figcaption>Chủ nhà Lan (WebView app Host) — nhận thẻ phòng realtime</figcaption></figure></div></article><article class="step pass"><header><span class="badge">PASS</span><h3>Chủ nhà bấm &quot;Xem&quot; trên thẻ → web gửi nav:room cho app mở màn phòng native</h3><span class="ms">542 ms</span></header>
+<p class="detail">native nhận {&quot;type&quot;:&quot;nav:room&quot;,&quot;roomId&quot;:&quot;20871&quot;,&quot;buildingId&quot;:&quot;733&quot;}</p>
+</article></section><section><h2>3. App Khách (WebView): &quot;Nhắn môi giới&quot; từ màn chi tiết phòng native</h2><article class="step pass"><header><span class="badge">PASS</span><h3>Native gửi chat:open { roomId, targetUserId } → mở hội thoại gắn phòng, thẻ ghim có dữ liệu pfr</h3><span class="ms">973 ms</span></header>
+<p class="detail">conversationId = 300c6f90-4b48-3d1a-d92a-01a1f9a5c17d</p>
+<div class="shots"><figure><a href="img/06-khach-wv.png"><img src="img/06-khach-wv.png" alt="Khách Ngọc Mai (WebView app Khách) — hội thoại mới, thẻ phòng ghim từ pfr" loading="lazy"></a><figcaption>Khách Ngọc Mai (WebView app Khách) — hội thoại mới, thẻ phòng ghim từ pfr</figcaption></figure></div></article><article class="step pass"><header><span class="badge">PASS</span><h3>Bấm &quot;Xem&quot; trên thẻ ghim → nav:room { roomId, buildingId }</h3><span class="ms">542 ms</span></header>
+<p class="detail">native nhận {&quot;type&quot;:&quot;nav:room&quot;,&quot;roomId&quot;:&quot;20871&quot;,&quot;buildingId&quot;:&quot;733&quot;}</p>
+</article></section><section><h2>4. Bảo mật &amp; xử lý lỗi</h2><article class="step pass"><header><span class="badge">PASS</span><h3>Người KHÔNG thuộc hội thoại gọi /room → 404 (không lộ thông tin)</h3><span class="ms">4 ms</span></header>
+<p class="detail">MG Tuấn (không phải thành viên) → 404</p>
+</article><article class="step warn"><header><span class="badge">WARN</span><h3>Phòng không có trên pfr-api (id 999999) + có targetUserId → hành vi khi tạo hội thoại</h3><span class="ms">127 ms</span></header>
+<p class="detail">RỦI RO (thiết kế hiện tại): vẫn tạo được hội thoại (HTTP 200), contextTitle rỗng, /room → 404. ConversationOpener cố ý chấp nhận khi pfr-api không trả phòng (để chat chạy khi pfr lỗi) nên roomId sai/giả vẫn lọt.</p>
+<div class="shots"><figure><a href="img/07-khach-web.png"><img src="img/07-khach-web.png" alt="Khách Đức Huy (web) — hội thoại gắn phòng 999999 (không có trên pfr)" loading="lazy"></a><figcaption>Khách Đức Huy (web) — hội thoại gắn phòng 999999 (không có trên pfr)</figcaption></figure></div></article><article class="step pass"><header><span class="badge">PASS</span><h3>Hội thoại có phòng không tồn tại trên pfr (dữ liệu seed) → /room 404, giao diện vẫn hiện tên đã lưu</h3><span class="ms">699 ms</span></header>
+<p class="detail">contextId=&quot;suha-phu-my-p402&quot; → 404, panel hiện &quot;Khách thuê · P.402&quot;</p>
+<div class="shots"><figure><a href="img/08-khach-web-2.png"><img src="img/08-khach-web-2.png" alt="Khách Hoàng Anh (web) — pfr không có phòng → hiện tên đã lưu, không lỗi" loading="lazy"></a><figcaption>Khách Hoàng Anh (web) — pfr không có phòng → hiện tên đã lưu, không lỗi</figcaption></figure></div></article></section><section><h2>5. Lời gọi chat → pfr-api</h2><article class="step warn"><header><span class="badge">WARN</span><h3>Chat chỉ gọi endpoint đọc của pfr (/Apartment/Detail) và có cache 5 phút</h3><span class="ms">2 ms</span></header>
+<p class="detail">13 lời gọi: /Apartment/Detail?id=10234×1, /Apartment/Detail?id=20871×1, /Apartment/Detail?id=999999×7, /Apartment/Detail?id=suha-phu-my-p402×4</p>
+</article><article class="step pass"><header><span class="badge">PASS</span><h3>Không có lỗi JavaScript trên các agent</h3><span class="ms">0 ms</span></header>
+<p class="detail">5 agent, 0 lỗi JS</p>
+</article></section><section><h2>Phản hồi mẫu GET /api/conversations/{id}/room</h2><pre>{
+  "roomId": "10234",
+  "buildingId": "512",
+  "buildingName": "Suha Home Phú Mỹ",
+  "roomTitle": "P.402",
+  "address": "Ngõ 12 Phú Mỹ, Mỹ Đình 2, Nam Từ Liêm, Hà Nội",
+  "priceFrom": 6200000,
+  "availableRooms": 1,
+  "thumbUrl": "http://localhost:5090/uploads/2026/11/p402-phong.svg",
+  "tags": [
+    "28.5 m²",
+    "Tầng 4",
+    "Đang trống"
+  ]
+}</pre></section><section><h2>Nhật ký request chat → pfr-api (stub)</h2><table><tr><th>Giờ (UTC)</th><th>Method</th><th>Đường dẫn</th><th>Authorization</th></tr><tr><td>15:47:20</td><td>GET</td><td><code>/Apartment/Detail?id=10234</code></td><td>—</td></tr><tr><td>15:49:08</td><td>GET</td><td><code>/Apartment/Detail?id=20871</code></td><td>—</td></tr><tr><td>15:49:13</td><td>GET</td><td><code>/Apartment/Detail?id=999999</code></td><td>—</td></tr><tr><td>15:50:04</td><td>GET</td><td><code>/Apartment/Detail?id=999999</code></td><td>—</td></tr><tr><td>15:50:04</td><td>GET</td><td><code>/Apartment/Detail?id=999999</code></td><td>—</td></tr><tr><td>15:50:04</td><td>GET</td><td><code>/Apartment/Detail?id=999999</code></td><td>—</td></tr><tr><td>15:50:04</td><td>GET</td><td><code>/Apartment/Detail?id=suha-phu-my-p402</code></td><td>—</td></tr><tr><td>15:50:04</td><td>GET</td><td><code>/Apartment/Detail?id=suha-phu-my-p402</code></td><td>—</td></tr><tr><td>15:50:37</td><td>GET</td><td><code>/Apartment/Detail?id=999999</code></td><td>—</td></tr><tr><td>15:50:37</td><td>GET</td><td><code>/Apartment/Detail?id=999999</code></td><td>—</td></tr><tr><td>15:50:37</td><td>GET</td><td><code>/Apartment/Detail?id=999999</code></td><td>—</td></tr><tr><td>15:50:38</td><td>GET</td><td><code>/Apartment/Detail?id=suha-phu-my-p402</code></td><td>—</td></tr><tr><td>15:50:38</td><td>GET</td><td><code>/Apartment/Detail?id=suha-phu-my-p402</code></td><td>—</td></tr></table></section><section><h2>Luồng tích hợp pfr-api → chat</h2><ol>
+<li><b>Gắn phòng vào hội thoại</b>: app/web gọi <code>POST /api/conversations { contextType: 1 (Room), contextId: &lt;Apartment.Id pfr&gt;, targetUserId }</code>
+ (app native: <code>chat:open { roomId, targetUserId }</code>). Chat gọi pfr <code>GET /Apartment/Detail?id=</code> để lưu sẵn tên phòng (ContextTitle).</li>
+<li><b>Xem thông tin phòng</b>: chat-web gọi <code>GET /api/conversations/{id}/room</code> (MỚI) → chat-server gọi pfr <code>/Apartment/Detail</code> (cache 5 phút) →
+ cột "Phòng đang trao đổi" hiện ảnh (Medias[0] = ServerPath + FileViewPath), tên tòa · phòng, FullAddress, giá (ưu tiên PromotionPrice), tag diện tích/tầng/trạng thái.</li>
+<li><b>Thẻ phòng</b>: gửi <code>MessageType=RoomCard { roomId }</code> → server lấy dữ liệu pfr, lưu snapshot vào tin, phát realtime.</li>
+<li><b>Bấm "Xem"</b>: web gửi bridge <code>nav:room { roomId, buildingId }</code> → app mở màn Chi tiết phòng native.</li>
+</ol>
+<p><b>Cấu hình</b> (biến môi trường): <code>PhongTot__ApiBaseUrl</code> = URL pfr-api; production <code>PhongTot__UseFake=false</code>;
+ dev dùng tài khoản giả + phòng thật: <code>PhongTot__UseFake=true</code> + <code>PhongTot__UseRealRoomCatalog=true</code>; ảnh đường dẫn tương đối: <code>PhongTot__MediaBaseUrl</code>.</p></section><section><h2>Phát hiện khi đọc mã pfr-api</h2><ul>
+<li><b>/Building/Detail GHI dữ liệu</b> (BuildingService.BuildingDetail → SaveViewAsync + TrackAreaAsync): mỗi lần chat lấy tòa nhà sẽ cộng lượt xem. Đề nghị pfr-api thêm endpoint đọc thuần cho service-to-service.</li>
+<li><b>Building.UserName / Manager đã bị comment</b> trong BuildingPropertyModel → chat không biết môi giới/chủ nhà phụ trách phòng; "Nhắn môi giới" phải luôn truyền <code>targetUserId</code>.</li>
+<li>Không có trường ảnh đại diện; ảnh nằm trong <code>Medias</code> (đã sửa PfrRoomCatalog đọc đúng). Trước khi sửa, ảnh phòng luôn trống.</li>
+<li>Phòng không tồn tại không được cache → mỗi lần mở hội thoại gọi lại pfr (xem nhật ký: id 999999, suha-phu-my-p402). Đề nghị cache âm ngắn (1 phút).</li>
+<li>Trạng thái "Sắp trống" (LeaseStatus=4) hiện "Còn 1 phòng" giống "Đang trống" — cân nhắc hiển thị riêng.</li>
+</ul></section>
+</main></body></html>

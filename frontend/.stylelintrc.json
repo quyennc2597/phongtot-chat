@@ -1,0 +1,33 @@
+{
+  "extends": ["stylelint-config-standard-scss"],
+  "ignoreFiles": ["dist/**", "coverage/**", "node_modules/**", ".angular/**"],
+  "rules": {
+    "color-no-hex": true,
+    "color-named": "never",
+    "function-disallowed-list": ["rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklch", "oklab", "color-mix"],
+    "declaration-property-value-disallowed-list": {
+      "/^(color|background|background-color|border|border-color|border-top|border-bottom|border-left|border-right|outline|outline-color|fill|stroke|box-shadow|text-decoration-color|caret-color)$/": [
+        "/#[0-9a-fA-F]{3,8}\b/",
+        "/\b(rgb|rgba|hsl|hsla)\(/",
+        "/\b(black|white|red|green|blue|gray|grey|silver|navy|teal)\b/"
+      ]
+    },
+    "selector-class-pattern": null,
+    "custom-property-pattern": "^(pt-[a-z0-9-]+|[a-z][a-z0-9-]*)$",
+    "scss/at-import-partial-extension": null,
+    "no-descending-specificity": null,
+    "selector-pseudo-element-no-unknown": [true, { "ignorePseudoElements": ["ng-deep"] }],
+    "selector-type-no-unknown": [true, { "ignore": ["custom-elements"] }]
+  },
+  "overrides": [
+    {
+      "files": ["libs/design-tokens/**/*.scss"],
+      "rules": {
+        "color-no-hex": null,
+        "function-disallowed-list": null,
+        "declaration-property-value-disallowed-list": null,
+        "color-named": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+using System.Text.Json;
+using PhongTot.Chat.Repository.Enums;
+
+namespace PhongTot.Chat.Api.Endpoints;
+
+/// <summary>
+/// Gửi tin (Hub SendMessage và REST POST /api/conversations/{id}/messages). Payload là JSON object theo loại tin.
+/// <c>ReplyToMessageId</c> (tuỳ chọn): trả lời một tin cùng hội thoại.
+/// </summary>
+public sealed record SendMessageRequest(Guid ConversationId, Guid ClientMsgId, MessageType Type, string? Content, JsonElement? Payload, long? ReplyToMessageId = null)
+{
+    /// <summary>Payload object → chuỗi JSON lưu DB; chấp nhận cả chuỗi JSON.</summary>
+    public string? PayloadJson() => Payload switch
+    {
+        null => null,
+        { ValueKind: JsonValueKind.Null or JsonValueKind.Undefined } => null,
+        { ValueKind: JsonValueKind.String } p => p.GetString(),
+        { } p => p.GetRawText(),
+    };
+}
+
+public sealed record MarkReadRequest(long LastMessageId);
+
+public sealed record ReportRequest(ReportReason Reason, string? Note);
+
+public sealed record SignFilesRequest(IReadOnlyList<string> Keys);
+
+public sealed record UnregisterDeviceRequest(string Token);
+
+public sealed record HideMessageRequest(string? Reason);
+
+public sealed record LockRequest(bool Locked = true, string? Reason = null);
+
+public sealed record ResolveRequest(bool Resolved = true, bool Unflag = false);
+
+public sealed record AssignRequest(long? AdminParticipantId);
+
+public sealed record RestrictRequest(ParticipantStatus Status, string? Reason, bool ForceLogout = false);
+
+public sealed record ResolveReportRequest(bool Accepted, bool HideMessage = false);
+
+public sealed record TemplateRequest(string Title, string Body, AppType? TargetAppType, bool IsActive = true, int SortOrder = 0);

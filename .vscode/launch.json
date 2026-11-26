@@ -1,0 +1,97 @@
+{
+  // Mở tab "Run and Debug" (Ctrl+Shift+D), chọn cấu hình trong dropdown rồi bấm ▶ (hoặc F5).
+  //
+  // "▶ Phòng Tốt Chat" (ADR-0020): MỘT app .NET 8 chứa cả giao diện.
+  //   Build giao diện + .NET → chạy API có debug (đặt breakpoint C# được) → tự mở trình duyệt.
+  //   Web chat: http://localhost:5080/   ·   Admin: http://localhost:5080/admin/   ·   API: /api, /hubs/chat
+  //   Bấm Stop (■) là tắt hẳn, không để lại tiến trình giữ cổng.
+  //   Sửa giao diện: bấm Restart (Ctrl+Shift+F5) để build lại.
+  //
+  // Nhóm "Tách riêng": chạy giao diện bằng ng serve (hot reload khi sửa giao diện liên tục).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "▶ Phòng Tốt Chat",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "app: build (giao diện + .NET)",
+      // dotnet.exe đường dẫn tuyệt đối (không phụ thuộc PATH cũ của VS Code), chạy dll của API.
+      "program": "C:\\Program Files\\dotnet\\dotnet.exe",
+      "args": ["${workspaceFolder}/backend/src/PhongTot.Chat.Api/bin/Debug/net8.0/PhongTot.Chat.Api.dll"],
+      "cwd": "${workspaceFolder}/backend/src/PhongTot.Chat.Api",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5080",
+        "ConnectionStrings__ChatDb": "Server=.\\SQLEXPRESS;Database=PhongTotChat;Trusted_Connection=True;TrustServerCertificate=True"
+      },
+      "console": "internalConsole",
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "Now listening on:\\s+(https?://\\S+)",
+        "uriFormat": "%s/"
+      },
+      "presentation": { "group": "1-chinh", "order": 1 }
+    },
+    {
+      "name": "▶ Phòng Tốt Chat (phòng pfr thật)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "app: build (giao diện + .NET)",
+      // dotnet.exe đường dẫn tuyệt đối (không phụ thuộc PATH cũ của VS Code), chạy dll của API.
+      "program": "C:\\Program Files\\dotnet\\dotnet.exe",
+      "args": ["${workspaceFolder}/backend/src/PhongTot.Chat.Api/bin/Debug/net8.0/PhongTot.Chat.Api.dll"],
+      "cwd": "${workspaceFolder}/backend/src/PhongTot.Chat.Api",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5080",
+        "ConnectionStrings__ChatDb": "Server=.\\SQLEXPRESS;Database=PhongTotChat;Trusted_Connection=True;TrustServerCertificate=True",
+        // Chỉ GET /Apartment/Detail (chỉ đọc). Hội thoại gắn TÒA NHÀ sẽ gọi /Building/Detail → pfr ghi lượt xem.
+        "PhongTot__UseRealRoomCatalog": "true",
+        "PhongTot__ApiBaseUrl": "https://pfr.phongtot.com"
+      },
+      "console": "internalConsole",
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "Now listening on:\\s+(https?://\\S+)",
+        "uriFormat": "%s/"
+      },
+      "presentation": { "group": "1-chinh", "order": 2 }
+    },
+    {
+      // Không cần extension C# / debugger: dùng khi VS Code báo "dotnet is not recognized".
+      // Dừng app: đóng terminal "app: run (1 app .NET, không debug)" (biểu tượng thùng rác).
+      "name": "▶ Phòng Tốt Chat (không debug)",
+      "type": "chrome",
+      "request": "launch",
+      "preLaunchTask": "app: run (1 app .NET, không debug)",
+      "url": "http://localhost:5080/",
+      "webRoot": "${workspaceFolder}/frontend",
+      "presentation": { "group": "1-chinh", "order": 3 }
+    },
+    {
+      "name": "Tách riêng: API + Web chat (ng serve 4200)",
+      "type": "chrome",
+      "request": "launch",
+      "preLaunchTask": "dev: API + chat-web",
+      "url": "http://localhost:4200",
+      "webRoot": "${workspaceFolder}/frontend",
+      "presentation": { "group": "2-tach-rieng", "order": 1 }
+    },
+    {
+      "name": "Tách riêng: API + Web chat + Admin (4200/4300)",
+      "type": "chrome",
+      "request": "launch",
+      "preLaunchTask": "dev: all (API + chat-web + admin)",
+      "url": "http://localhost:4200",
+      "webRoot": "${workspaceFolder}/frontend",
+      "presentation": { "group": "2-tach-rieng", "order": 2 }
+    },
+    {
+      "name": "Mở trình duyệt: Tài liệu API",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5080/scalar/v1",
+      "presentation": { "group": "3-khac", "order": 1 }
+    }
+  ]
+}

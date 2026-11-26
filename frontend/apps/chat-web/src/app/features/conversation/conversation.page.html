@@ -1,0 +1,181 @@
+<section class="chat" aria-labelledby="conv-title">
+  <header class="head">
+    @if (!layout.desktop()) {
+      <button type="button" class="icon-btn" aria-label="Quay lại" (click)="back()">
+        <pt-icon name="chevron-left" />
+      </button>
+    }
+    <pt-avatar [initials]="initials()" [url]="counterpart()?.avatarUrl ?? null" [size]="layout.desktop() ? 44 : 40" [role]="role()" />
+    <div class="who">
+      <h2 id="conv-title">{{ title() }}</h2>
+      @if (presence()) {
+        <p class="presence">
+          @if (counterpart()?.isOnline) {
+            <span class="dot" aria-hidden="true"></span>
+          }
+          {{ presence() }}
+        </p>
+      }
+    </div>
+    <div class="actions">
+      @if (layout.desktop()) {
+        <button type="button" class="pt-btn" (click)="call()">
+          <pt-icon name="phone" [size]="18" />
+          Gọi
+        </button>
+        @if (room(); as r) {
+          <button type="button" class="pt-btn pt-btn--primary" (click)="openRoom(r.roomId, r.buildingId)">Đặt lịch xem</button>
+        }
+      } @else {
+        <button type="button" class="icon-btn teal" aria-label="Gọi điện" (click)="call()">
+          <pt-icon name="phone" [size]="22" />
+        </button>
+      }
+      @if (!layout.wide() && (layout.desktop() || hostPair())) {
+        <button type="button" class="icon-btn" aria-label="Thông tin cuộc trò chuyện" [attr.aria-expanded]="drawerOpen()" (click)="drawerOpen.set(true)">
+          <pt-icon name="info" [size]="22" />
+        </button>
+      }
+      <div class="menu-wrap">
+        <button
+          type="button"
+          class="icon-btn"
+          aria-label="Tuỳ chọn khác"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="menuOpen()"
+          (click)="toggleMenu()"
+        >
+          <pt-icon name="more" [size]="22" />
+        </button>
+        @if (menuOpen()) {
+          <ul class="menu" role="menu" aria-label="Tuỳ chọn cuộc trò chuyện">
+            <li role="none">
+              <button type="button" role="menuitem" (click)="openDialog('report')">
+                <pt-icon name="flag" [size]="16" />
+                Báo cáo
+              </button>
+            </li>
+            <li role="none">
+              <button type="button" role="menuitem" class="danger" (click)="openDialog('block')">
+                <pt-icon name="ban" [size]="16" />
+                Chặn người này
+              </button>
+            </li>
+          </ul>
+        }
+      </div>
+    </div>
+  </header>
+
+  @if (hostPair()) {
+    <pt-context-banner variant="safety" text="Đặt cọc và thanh toán qua Phòng Tốt để được bảo vệ quyền lợi." />
+  }
+
+  @if (pinnedRoom(); as r) {
+    <!-- MobileChat.png: thẻ phòng ghim ĐỨNG YÊN dưới header, ngoài vùng cuộn tin -->
+    <div class="pinned">
+      <pt-room-card [room]="r" [pinned]="true" (openRoom)="openRoom($event, r.buildingId)" />
+    </div>
+  }
+
+  <!-- Khung chat dùng chung (libs/chat-feature): danh sách tin + ô soạn tin + trả lời + xem ảnh lớn -->
+  <pt-chat-thread
+    class="thread"
+    [conversationId]="id()"
+    [rows]="rows()"
+    [variant]="composerVariant()"
+    [canSend]="canSend()"
+    [gridColumns]="layout.desktop() ? 3 : 2"
+    [withAvatars]="hostPair()"
+    [appointmentVariant]="layout.desktop() ? 'web' : 'mobile'"
+    [canRespond]="isHostApp"
+    [typingName]="typingName()"
+    [placeholder]="placeholder()"
+    [quickReplies]="quickReplies()"
+    [nativePicker]="nativePicker()"
+    [showPlus]="!hostPair()"
+    [showRoomButton]="hostPair()"
+    (download)="download($event)"
+    (openLocation)="openLocation($event)"
+    (openRoom)="openRoom($event.roomId, $event.buildingId)"
+    (openDeposit)="openDeposit($event)"
+    (appointmentAction)="onAppointment($event)"
+    (requestImage)="requestImage()"
+    (plus)="requestImage()"
+    (roomCard)="sendRoomCard()"
+  >
+    @if (notice(); as n) {
+      <p class="notice" role="status">{{ n }}</p>
+    }
+  </pt-chat-thread>
+
+  @if (!canSend()) {
+    <p class="cannot-send" role="status">Bạn không thể gửi tin trong cuộc trò chuyện này.</p>
+  }
+</section>
+
+@if (layout.wide()) {
+  <aside class="side" aria-label="Thông tin phòng">
+    <pt-room-panel
+      [room]="room()"
+      [media]="media()"
+      (viewRoom)="openRoom($event)"
+      (deposit)="openRoom($event)"
+      (openMedia)="openMediaByKey($event)"
+      (report)="openDialog('report')"
+    />
+  </aside>
+} @else if (drawerOpen()) {
+  <button type="button" class="backdrop" tabindex="-1" aria-label="Đóng thông tin phòng" (click)="drawerOpen.set(false)"></button>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="Thông tin phòng" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="drawerOpen.set(false)">
+    <button type="button" class="icon-btn close" aria-label="Đóng" (click)="drawerOpen.set(false)">
+      <pt-icon name="close" />
+    </button>
+    <pt-room-panel
+      [room]="room()"
+      [media]="media()"
+      (viewRoom)="openRoom($event)"
+      (deposit)="openRoom($event)"
+      (openMedia)="openMediaByKey($event)"
+      (report)="openDialog('report')"
+    />
+  </aside>
+}
+
+@if (dialog(); as d) {
+  <button type="button" class="backdrop" tabindex="-1" aria-label="Đóng hộp thoại" (click)="closeDialog()"></button>
+  <div
+    class="dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="dlg-title"
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="true"
+    (keydown.escape)="closeDialog()"
+  >
+    @if (d === 'report') {
+      <h2 id="dlg-title">Báo cáo cuộc trò chuyện</h2>
+      <fieldset>
+        <legend class="pt-visually-hidden">Lý do báo cáo</legend>
+        @for (r of reasons; track r.value) {
+          <label class="radio">
+            <input type="radio" name="reason" [value]="r.value" [checked]="reportReason() === r.value" (change)="reportReason.set(r.value)" />
+            {{ r.label }}
+          </label>
+        }
+      </fieldset>
+      <div class="dlg-actions">
+        <button type="button" class="pt-btn" (click)="closeDialog()">Hủy</button>
+        <button type="button" class="pt-btn pt-btn--primary" (click)="submitReport()">Gửi báo cáo</button>
+      </div>
+    } @else {
+      <h2 id="dlg-title">Chặn {{ title() }}?</h2>
+      <p>Hai bên sẽ không thể nhắn tin cho nhau. Bạn có thể bỏ chặn sau.</p>
+      <div class="dlg-actions">
+        <button type="button" class="pt-btn" (click)="closeDialog()">Hủy</button>
+        <button type="button" class="pt-btn pt-btn--danger" (click)="confirmBlock()">Chặn</button>
+      </div>
+    }
+  </div>
+}
+

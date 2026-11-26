@@ -1,0 +1,379 @@
+// AdminChat.png: khung chat co giãn + cột phải ~240px.
+:host {
+  display: flex;
+  flex: 1;
+  gap: var(--pt-space-4);
+  min-width: 0;
+  min-height: 0;
+}
+
+.chat {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius-panel);
+  background: var(--pt-surface);
+}
+
+.head {
+  display: flex;
+  gap: var(--pt-space-3);
+  align-items: center;
+  padding: var(--pt-space-4);
+  border-bottom: 1px solid var(--pt-divider);
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+}
+
+.name-line {
+  display: flex;
+  gap: var(--pt-space-2);
+  align-items: center;
+}
+
+.name {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: var(--pt-fw-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.presence {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: var(--pt-fs-sub);
+  color: var(--pt-muted);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pt-online);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  gap: var(--pt-space-2);
+}
+
+.icon-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--pt-touch);
+  height: var(--pt-touch);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--pt-ink);
+  background: none;
+}
+
+// Nút ← chỉ hiện khi danh sách và hội thoại không nằm cạnh nhau (<1024px); nút ⓘ khi cột thông tin bị ẩn (<1280px).
+.back,
+.info-btn,
+.side-close,
+.side-backdrop {
+  display: none;
+}
+
+.flag-summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: var(--pt-space-2) var(--pt-space-4);
+  font-size: var(--pt-fs-caption);
+  font-weight: var(--pt-fw-semibold);
+  color: var(--pt-danger-fg);
+  background: var(--pt-danger-bg);
+}
+
+.thread {
+  --chat-thread-bg: var(--pt-bg-chat);
+
+  flex: 1;
+  min-height: 0;
+}
+
+.notice {
+  position: absolute;
+  bottom: 110px;
+  left: 50%;
+  padding: var(--pt-space-2) var(--pt-space-4);
+  border-radius: var(--pt-radius-pill);
+  font-size: var(--pt-fs-sub);
+  color: var(--pt-on-accent);
+  background: var(--pt-ink);
+  transform: translateX(-50%);
+}
+
+.side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--pt-space-4);
+  width: 240px;
+  padding: var(--pt-space-4);
+  overflow-y: auto;
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius-panel);
+  background: var(--pt-surface);
+}
+
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  padding-bottom: var(--pt-space-4);
+  text-align: center;
+  border-bottom: 1px solid var(--pt-divider);
+
+  h2 {
+    margin-top: var(--pt-space-2);
+    font-size: var(--pt-fs-name);
+    font-weight: var(--pt-fw-bold);
+  }
+
+  p {
+    font-size: var(--pt-fs-caption);
+    color: var(--pt-muted);
+  }
+}
+
+.link {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--pt-fs-sub);
+  font-weight: var(--pt-fw-semibold);
+  color: var(--pt-teal-link);
+  text-decoration: underline;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pt-space-2);
+  padding-bottom: var(--pt-space-4);
+  border-bottom: 1px solid var(--pt-divider);
+
+  h3 {
+    font-size: var(--pt-fs-sub);
+    font-weight: var(--pt-fw-semibold);
+    color: var(--pt-muted-2);
+  }
+}
+
+.people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pt-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: var(--pt-space-2);
+    align-items: center;
+  }
+}
+
+.pinfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    font-size: var(--pt-fs-sub);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  small {
+    font-size: var(--pt-fs-time);
+    color: var(--pt-muted);
+  }
+}
+
+.small {
+  min-height: 36px;
+  padding: 0 var(--pt-space-3);
+}
+
+.full {
+  justify-content: flex-start;
+  width: 100%;
+  font-weight: var(--pt-fw-regular);
+}
+
+.confirm {
+  padding: var(--pt-space-3);
+  border: 1px solid var(--pt-danger-border);
+  border-radius: var(--pt-radius-button);
+  font-size: var(--pt-fs-sub);
+  background: var(--pt-danger-bg);
+
+  .row {
+    display: flex;
+    gap: var(--pt-space-2);
+    margin-top: var(--pt-space-2);
+  }
+}
+
+.related-room {
+  margin-top: auto;
+  padding: var(--pt-space-3);
+  border-radius: var(--pt-radius-button-lg);
+  font-size: var(--pt-fs-sub);
+  background: var(--pt-bg-chat);
+
+  h3 {
+    margin-bottom: 4px;
+    font-size: var(--pt-fs-sub);
+    font-weight: var(--pt-fw-semibold);
+  }
+
+  .muted {
+    color: var(--pt-muted);
+  }
+}
+
+// ---------- Responsive ----------
+// <1280px: cột thông tin thành ngăn trượt từ phải, mở bằng nút ⓘ trên header.
+@media (width < 1280px) {
+  .info-btn {
+    display: inline-flex;
+    width: var(--pt-touch);
+    padding: 0;
+  }
+
+  .side {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    width: min(320px, 88vw);
+    padding-top: 52px;
+    border-radius: 0;
+    box-shadow: var(--pt-shadow-modal);
+    visibility: hidden; // đóng: không nhận Tab / trình đọc màn hình
+    transform: translateX(105%);
+    transition:
+      transform 0.18s ease-out,
+      visibility 0s linear 0.18s;
+  }
+
+  .side.open {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.18s ease-out;
+  }
+
+  .side-close {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: inline-flex;
+  }
+
+  .side-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 44;
+    display: block;
+    padding: 0;
+    border: 0;
+    background: var(--pt-overlay-45);
+  }
+}
+
+// <1024px: hội thoại chiếm cả vùng (danh sách ẩn) → hiện nút ← quay lại danh sách.
+@media (width < 1024px) {
+  .back {
+    display: inline-flex;
+    margin-left: -8px;
+  }
+}
+
+// Điện thoại: nút trên header chỉ còn icon, header gọn hơn.
+@media (width < 768px) {
+  .head {
+    gap: var(--pt-space-2);
+    padding: var(--pt-space-2) var(--pt-space-3);
+  }
+
+  .actions {
+    gap: 4px;
+  }
+
+  .actions .pt-btn {
+    width: 40px;
+    padding: 0;
+  }
+
+  .actions .txt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .name-line pt-role-tag {
+    display: none;
+  }
+
+  .presence {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .presence .dot {
+    display: inline-block;
+    margin-right: 4px;
+  }
+
+  .chat {
+    border-radius: var(--pt-radius-button-lg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side {
+    transition: none;
+  }
+}
+
+// Vùng chạm ≥ 44px (PROMPT mục 7) mà vẫn giữ kích thước hiển thị như mockup.
+.link,
+.small {
+  position: relative;
+}
+
+.link::after,
+.small::after {
+  position: absolute;
+  inset: -6px -2px;
+  content: '';
+}

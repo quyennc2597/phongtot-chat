@@ -1,0 +1,129 @@
+# AGENTS.md — Quy tắc chung cho mọi AI agent (Claude Code, Cursor, Copilot) và người
+
+> **Đây là nguồn quy tắc DUY NHẤT.** `CLAUDE.md` và `.cursor/rules/*.mdc` chỉ trỏ về đây.
+> Đặc tả gốc: `PROMPT_PhongTot_Chat.md`. Quyết định ghi đè đặc tả: `docs/DECISIONS.md` + `docs/adr/*`.
+> Kiến trúc: `docs/ARCHITECTURE.md`. Team & vùng sở hữu file: `docs/TEAM.md`.
+> Chủ sở hữu file này: `solution-architect`. Muốn đổi quy tắc → đề xuất qua handoff, không tự sửa.
+
+## 0. Bối cảnh & công nghệ (đã chốt)
+
+| Phần | Công nghệ | Ghi chú |
+|---|---|---|
+| Backend | **.NET 8** (`net8.0`), ASP.NET Core Minimal API, SignalR `/hubs/chat` | Người dùng yêu cầu .NET 8 để đồng bộ với pfr-api (ghi đè PROMPT “.NET 10”). `TargetFramework` đặt **duy nhất** ở `Directory.Build.props` — lên .NET 10 = đổi 1 dòng. Xem ADR-0002. |
+| Dữ liệu | SQL Server, EF Core 8 (ghi) + Dapper (đọc), schema `chat` | Không Redis. `IMemoryCache`, `ConcurrentDictionary` cho online/typing. |
+| Job nền | Hangfire (SQL Server) | push, dọn file mồ côi, broadcast |
+| Khác | FluentValidation, Serilog, Swashbuckle + Scalar, tusdotnet, FirebaseAdmin, Http.Resilience | Phiên bản NuGet ở `Directory.Packages.props` (Central Package Management) |
+| Frontend | Angular 20, standalone + Signals + OnPush + zoneless + SCSS; `@angular/cdk`, `@microsoft/signalr`, Dexie, Vitest | **Angular CLI multi-project (không Nx)** — ADR-0011 |
+| Tài khoản | **Liên thông pfr-api** (`D:\app\pfr-api`, CHỈ ĐỌC) | Dùng chung JWT HS256 của SSO Phòng Tốt; hồ sơ qua `IUserDirectory` → `/User/GetProfile`. Xem ADR-0003. |
+
+## 1. Kiến trúc (PROMPT 2A) — test kiến trúc kiểm tra bằng NetArchTest
+
+3 lớp kiểu pfr-api (ADR-0019, thay Clean Architecture 4 lớp):
+```
+Api (Presentation) ──► Service (Business) ──► Repository (Data)
+```
+- **Repository** (`PhongTot.Chat.Repository`): Entities/Enums/ValueObjects (giữ hành vi, `DomainException` + mã), `Context/ChatDbContext` + Configurations + Migrations + Seed, `Models/*` (DTO đọc), `Storage/*`, `Repositories/<Feature>/I<Feature>Repository` + `<Feature>RepositoryImpl`, `IUnitOfWork`. **Mọi SQL / truy vấn EF chỉ nằm trong `*RepositoryImpl`** (ghi EF Core, đọc nặng Dapper). Không tham chiếu Service/Api.
+- **Service** (`PhongTot.Chat.Service`): `I<Feature>Service` + `<Feature>Service` (`sealed partial`, mỗi file một nhóm use case, constructor ở `<Feature>Service.cs`), `ChatPolicy`, Validators, `Common/Result/Actor`, `Abstractions/` (cổng: `IClock`, `IRealtimeNotifier`, `IUserDirectory`…), `Integrations/` (pfr-api, FCM, Hangfire, presence). Chỉ dùng `I*Repository` + `IUnitOfWork` — **không** EF Core, Dapper, SqlClient, SignalR. DI: `services.AddChatService(config, env)` (gọi `AddChatRepository`).
+- **Api**: chỉ tham chiếu Service; inject `I<Feature>Service`. **Không** dùng `ChatDbContext`, Dapper, `SqlConnection`, `I*Repository`. Ngoại lệ có kiểm soát: `SignalRNotifier : IRealtimeNotifier` nằm ở Api vì cần `IHubContext<ChatHub>` (ADR-0005).
+- **Method service = một use case cũ**: `<Tên>Async(Actor actor, TCommand cmd, CancellationToken ct)` trả `Result<T>`; record `Command`/`Query` + `Validator` (FluentValidation) giữ trong file của use case. **Không MediatR.**
+- **Không viết logic (kể cả logic quyền) trong Hub, Endpoint hay callback hạ tầng** — gồm Hub `Typing`/`JoinConversation`, tus `OnBeforeCreate`/`OnFileComplete`, Hangfire job. Chúng chỉ lấy `Actor` (qua `ICurrentUser`), gọi `I<Feature>Service`, map `Result` → HTTP/ProblemDetails (có `code`) hoặc `HubException`.
+- **Mọi thay đổi aggregate nằm TRONG lambda `ExecuteInTransactionAsync`**, lambda bắt đầu bằng `ClearTracking()` + tải lại aggregate + kiểm tra lại policy (an toàn khi retry — ADR-0013).
+- **Enum trong JSON là số**; query string nhận số hoặc tên, không phân biệt hoa thường (ADR-0014).
+- **Hợp đồng API**: backend (có test) là nguồn sự thật; frontend sửa theo (D-029). Đổi DTO → `npm run gen:api`.
+- **Không trả entity ra ngoài Api**. DTO là `record`.
+- **Ghi / đọc qua repository**: ghi bằng entity + `I*Repository.Add/Remove` + `IUnitOfWork` (transaction); đọc danh sách/đếm bằng method `Get*Async` của repository (Dapper) trả DTO thẳng.
+- **Lưu DB trước, phát SignalR sau** (`IRealtimeNotifier` gọi SAU commit), rồi enqueue push (`IBackgroundJobs`).
+- **Idempotent**: mỗi tin có `ClientMsgId`; trùng → trả tin đã có.
+- Async có hậu tố `Async`, truyền `CancellationToken` mọi nơi. Thời gian lấy từ `IClock` (UTC), không gọi `DateTime.UtcNow` trong nghiệp vụ.
+- Id hội thoại sinh ở app bằng `SequentialGuid` (ADR-0007).
+
+## 2. Bảo mật
+
+- **Mọi thao tác chat (gửi, đọc, xem, tải file, mở hội thoại, báo cáo, chặn, kiểm duyệt) phải qua `ChatPolicy`** — kiểm tra ở SERVER, TRƯỚC mọi truy vấn trả dữ liệu (kể cả tra trùng `ClientMsgId`).
+- Trạng thái participant (ADR-0016): `Banned` không đọc/gửi/tải file (403 `participant_banned`); `Restricted` đọc được, không gửi. Admin đọc hội thoại không phải thành viên → audit `monitor_read`.
+- Hội thoại admin↔user là của chung đội hỗ trợ (PairKey `0:` — ADR-0012).
+- JWT: một scheme, `Jwt:Issuers[]` → `ValidIssuers` (prod: `https://phongtot.com`), HS256/RS256 theo cấu hình, `MapInboundClaims = false`, **luôn validate `exp`** (pfr-api không validate, chat thì PHẢI). UserId = `sub` ?? `nameid`; tên = `name` ?? `given_name` ?? `unique_name`; UserName = `unique_name`. AppType: claim `app` → header `X-App-Type` (query `app` cho Hub) **có kiểm tra role** → suy từ role như pfr-api (ADR-0003). App Admin chỉ cho role trong `Auth:AdminRoles` (ADR-0017).
+- Hub: token qua query `access_token` chỉ cho path `/hubs/chat`; `CloseOnAuthenticationExpiration = true`; hết hạn → `forceLogout("token_expired")` → `HubException("token_expired")` → Abort.
+- `/dev/token` chỉ khi Development + `DevAuth:Enabled` + `PhongTot:UseFake` + khóa `DEV-ONLY-`, issuer dev riêng (ADR-0015). Không nới điều kiện này.
+- Mã HTTP: không phải thành viên → `404` (không lộ sự tồn tại); sai định dạng file `415`, quá cỡ `413`; tạo mới `201`, dùng lại `200`.
+- **Không log** nội dung tin nhắn, token, query string của `/hubs/chat`, `PhongTot:ServiceToken`, chữ ký URL file.
+- **Không nối chuỗi SQL.** Dapper luôn dùng tham số. EF Core không dùng `FromSqlRaw` với chuỗi nối.
+- File: kiểm tra **magic bytes** (jpg, png, webp, heic, mp4, mov, pdf), giới hạn kích thước, tên file do server sinh (GUID), `FileMode.CreateNew`, stream thẳng xuống đĩa (không buffer RAM). Key qua `StorageKey.TryParse`, full path phải nằm trong `Storage:RootPath`. Tải file qua URL ký HMAC (`Files:UrlSigningKey`) gắn `participantId` + kiểm tra thành viên hội thoại (ADR-0006). Upload lớn qua tus ở `/api/files/tus`.
+- Bí mật (khóa JWT, ServiceToken, chuỗi kết nối, khóa ký file, Firebase) chỉ từ biến môi trường / user-secrets. **Không commit bí mật**, kể cả trong `.mcp.json`.
+- CORS chỉ cho domain web/admin của Phòng Tốt. Endpoint `/dev/token` chỉ bật ở Development.
+
+## 3. Database
+
+- Mọi thay đổi schema qua **EF Core migration** có tên có nghĩa (`AddMessageReports`, không `Update1`). **Không sửa migration đã merge.**
+- Quy ước: schema `chat`, `NVARCHAR`, `DATETIME2(3)` UTC, enum `TINYINT`, JSON `NVARCHAR(MAX)` + `CHECK (ISJSON(col)=1)`.
+- Danh sách dùng **keyset** (`WHERE Id < @before ORDER BY Id DESC`), **cấm OFFSET**.
+- **Không gọi DB trong vòng lặp (N+1)** — gom bằng `IN`/TVP/JOIN.
+- Chỉ `dba-sqlserver` sửa `PhongTot.Chat.Repository/Context/**`, `PhongTot.Chat.Repository/Repositories/**`. Lệnh migration: `dotnet ef migrations add <Tên> --project src/PhongTot.Chat.Repository --startup-project src/PhongTot.Chat.Api --output-dir Context/Migrations` (chạy trong `backend/`, sau `dotnet tool restore`).
+
+## 4. Frontend
+
+- Chỉ dùng màu/khoảng cách/bo góc/cỡ chữ từ `libs/design-tokens` (`var(--pt-*)`). **Không viết mã hex trong component** (stylelint chặn).
+- MVVM: template = View; container `*.page.ts` + Store (signals) = ViewModel; DTO NSwag = Model. Luồng một chiều: SignalR/API → Store → signal → container → `input()` → presentational; thao tác → `output()` → container → Store.
+- **Component presentational (`libs/chat-ui`) không inject service.** Standalone, `OnPush`, `input()`/`output()`, `@if`/`@for`.
+- State dùng `signal`/`computed`/`effect` (hoặc `@ngrx/signals`). Không NgRx Redux, không `BehaviorSubject` cho state.
+- **Không dùng `any`.** Mọi subscription tự huỷ (`takeUntilDestroyed`) hoặc dùng signal. Không gọi API trong component.
+- Không thư viện UI lớn (Material, PrimeNG…). Trước khi viết component mới gọi MCP `angular-cli` `get_best_practices`.
+- Trong WebView token lấy qua `pt-bridge` (`auth:token`), không đọc từ URL, không lưu localStorage.
+- Ranh giới lib bằng `no-restricted-imports` trong `frontend/eslint.config.js` (ADR-0011): chat-ui không import chat-core/api-client/pt-bridge/HttpClient; chat-core không import chat-ui/app; design-tokens không import gì; chat-web không import `apps/admin`.
+
+## 5. Test
+
+- Use case mới → **unit test** (`backend/tests/PhongTot.Chat.UnitTests`).
+- Endpoint hoặc Hub mới → **integration test** (Testcontainers MsSql + SignalR client).
+- Sửa bug → kèm test tái hiện bug.
+- `ArchitectureTests` (NetArchTest) phải luôn xanh.
+- `chat-core` coverage ≥ 80%.
+
+## 6. Định nghĩa "XONG" — AI PHẢI tự chạy trước khi báo hoàn thành
+
+Chuẩn bị môi trường (máy dev hiện tại: `dotnet` KHÔNG có trong PATH; có SDK 11 và runtime .NET 8.0.34 — **không cần** `DOTNET_ROLL_FORWARD`, D-020):
+
+```bash
+# bash (Git Bash)
+export PATH="/c/Program Files/dotnet:$PATH"
+```
+```powershell
+# PowerShell
+$env:PATH = "C:\Program Files\dotnet;$env:PATH"
+```
+
+Backend (chạy từ gốc repo):
+```bash
+dotnet build backend/PhongTot.Chat.sln -warnaserror
+dotnet format backend/PhongTot.Chat.sln --verify-no-changes
+dotnet test backend/PhongTot.Chat.sln
+```
+- Integration test cần Docker (Testcontainers). Máy không có Docker → chạy tối thiểu `dotnet test backend/tests/PhongTot.Chat.UnitTests` và **ghi rõ “integration test chưa chạy (thiếu Docker)”** trong handoff.
+
+Frontend (chạy trong `frontend/`):
+```bash
+npm run lint && npm test && npm run build     # Angular CLI workspace (ADR-0011) — thay cho "nx run-many" của PROMPT
+npm run stylelint
+npm run gen:api                               # sau mọi thay đổi API (env OPENAPI_URL, API phải đang chạy); KHÔNG sửa tay libs/api-client
+```
+Gốc repo: `npm run format:check` (prettier) — hook husky/lint-staged/commitlint chạy khi commit (ADR-0018). File `.cs` dùng LF.
+- Máy không có node/npm → ghi rõ “frontend chưa chạy” trong handoff; CI là cổng cuối.
+- Đổi giao diện → chụp Playwright so với mockup tương ứng trong `design/`.
+
+Không báo “xong” khi còn lệnh đỏ. Lệnh nào không chạy được do môi trường → ghi lý do cụ thể.
+
+## 7. Cấm
+
+- Thêm thư viện ngoài danh sách PROMPT mục 1 mà **không** ghi lý do vào `docs/DECISIONS.md` (NuGet thêm ở `Directory.Packages.props`, không ghi `Version` trong csproj).
+- Tắt rule lint/analyzer để cho qua (`#pragma warning disable`, `eslint-disable`, `<NoWarn>`) mà không có comment giải thích. Tắt rule theo path trong `.editorconfig` kèm lý do.
+- Sửa file sinh tự động (`frontend/libs/api-client`).
+- Đặt `TargetFramework` trong từng csproj (phải để ở `Directory.Build.props`).
+- Sửa repo `D:\app\pfr-api` (chỉ đọc).
+- Sửa file ngoài vùng sở hữu của mình (xem `docs/TEAM.md`) — cần sửa chéo thì ghi vào handoff cho chủ sở hữu.
+- Commit git khi người dùng chưa yêu cầu.
+
+## 8. Giao tiếp
+
+- Kết thúc mỗi lượt: `docs/handoff/<yyyyMMdd>-<agent>[-<story>].md` gồm **Đã làm · File thay đổi · Lệnh đã chạy & kết quả · Việc còn lại · Cần ai làm gì**.
+- Lỗi → `docs/bugs/<id>.md`; review → `docs/reviews/*`; quyết định kiến trúc → `docs/adr/NNNN-*.md` (Architect) + 1 dòng ở `docs/DECISIONS.md`.
+- Viết tài liệu, comment, thông báo lỗi người dùng bằng **tiếng Việt**; tên code bằng tiếng Anh.

@@ -1,0 +1,156 @@
+using PhongTot.Chat.Repository.Enums;
+using PhongTot.Chat.Repository.Exceptions;
+
+namespace PhongTot.Chat.Repository.Entities;
+
+/// <summary>Tin nhắn. Bảng lớn nhất; clustered theo (ConversationId, Id).</summary>
+public sealed class Message
+{
+    public const int MaxContentLength = 4000;
+
+    private Message()
+    {
+    }
+
+    public long Id { get; private set; }
+
+    public Guid ConversationId { get; private set; }
+
+    /// <summary>NULL = tin hệ thống.</summary>
+    public long? SenderParticipantId { get; private set; }
+
+    /// <summary>GUID do client sinh, chống trùng khi gửi lại.</summary>
+    public Guid ClientMsgId { get; private set; }
+
+    public MessageType Type { get; private set; }
+
+    public string? Content { get; private set; }
+
+    /// <summary>JSON theo loại tin (xem PROMPT mục 6.2).</summary>
+    public string? Payload { get; private set; }
+
+    public MessageStatus Status { get; private set; } = MessageStatus.Sent;
+
+    public string? FlagReason { get; private set; }
+
+    public DateTime CreatedAt { get; private set; }
+
+    public DateTime? EditedAt { get; private set; }
+
+    public DateTime? DeletedAt { get; private set; }
+
+    /// <summary>Tin được trả lời (trích dẫn). Luôn cùng hội thoại — Service kiểm tra trước khi tạo.</summary>
+    public long? ReplyToMessageId { get; private set; }
+
+    public bool IsVisible => Status == MessageStatus.Sent;
+
+    public static Message Create(Guid conversationId, long senderParticipantId, Guid clientMsgId, MessageType type, string? content, string? payload, DateTime utcNow, long? replyToMessageId = null)
+    {
+        if (replyToMessageId is <= 0)
+        {
+            throw new DomainException(DomainErrors.InvalidContent, "Tin trả lời không hợp lệ.");
+        }
+
+        if (type == MessageType.System)
+        {
+            throw new DomainException(DomainErrors.InvalidContent, "Người dùng không gửi được tin hệ thống.");
+        }
+
+        if (clientMsgId == Guid.Empty)
+        {
+            throw new DomainException(DomainErrors.InvalidContent, "ClientMsgId bắt buộc.");
+        }
+
+        var trimmed = content?.Trim();
+        if (type == MessageType.Text && string.IsNullOrEmpty(trimmed))
+        {
+            throw new DomainException(DomainErrors.InvalidContent, "Nội dung tin trống.");
+        }
+
+        if (trimmed is { Length: > MaxContentLength })
+        {
+            throw new DomainException(DomainErrors.InvalidContent, "Tin nhắn quá dài.");
+        }
+
+        if (type != MessageType.Text && string.IsNullOrWhiteSpace(payload))
+        {
+            throw new DomainException(DomainErrors.InvalidContent, "Tin dạng thẻ/tệp cần Payload.");
+        }
+
+        return new Message
+        {
+            ConversationId = conversationId,
+            SenderParticipantId = senderParticipantId,
+            ClientMsgId = clientMsgId,
+            Type = type,
+            Content = string.IsNullOrEmpty(trimmed) ? null : trimmed,
+            Payload = payload,
+            CreatedAt = utcNow,
+            ReplyToMessageId = replyToMessageId,
+        };
+    }
+
+    /// <summary>Chuỗi xem trước theo loại tin (dùng cho danh sách hội thoại và trích dẫn khi trả lời).</summary>
+    public static string PreviewOf(MessageType type, string? content)
+    {
+        var preview = type switch
+        {
+            MessageType.Text or MessageType.System => content ?? string.Empty,
+            MessageType.Image => "[Ảnh]",
+            MessageType.Video => "[Video]",
+            MessageType.File => "[Tệp]",
+            MessageType.Location => "[Vị trí]",
+            MessageType.RoomCard => "[Thẻ phòng]",
+            MessageType.Appointment => "[Lịch hẹn]",
+            MessageType.Deposit => "[Phiếu đặt cọc]",
+            _ => string.Empty,
+        };
+        return preview.Length <= 200 ? preview : preview[..200];
+    }
+
+    public static Message CreateSystem(Guid conversationId, string content, DateTime utcNow) => new()
+    {
+        ConversationId = conversationId,
+        SenderParticipantId = null,
+        ClientMsgId = Guid.NewGuid(),
+        Type = MessageType.System,
+        Content = content.Length <= MaxContentLength ? content : content[..MaxContentLength],
+        CreatedAt = utcNow,
+    };
+
+    /// <summary>Đánh dấu tin bị bộ lọc tự động gắn cờ (vd. off_platform_payment).</summary>
+    public void Flag(string reason) => FlagReason = reason.Length <= 100 ? reason : reason[..100];
+
+    public void ClearFlag() => FlagReason = null;
+
+    /// <summary>Admin ẩn tin. Lý do ghi vào AdminAuditLogs ở tầng Service.</summary>
+    public void Hide(ChatParticipant by, DateTime utcNow)
+    {
+        if (!by.IsAdmin)
+        {
+            throw new DomainException(DomainErrors.NotAllowed, "Chỉ admin được ẩn tin.");
+        }
+
+        if (Status == MessageStatus.HiddenByAdmin)
+        {
+            throw new DomainException(DomainErrors.AlreadyHandled, "Tin đã bị ẩn.");
+        }
+
+        Status = MessageStatus.HiddenByAdmin;
+        EditedAt = utcNow;
+    }
+
+    public void DeleteBySender(long participantId, DateTime utcNow)
+    {
+        if (SenderParticipantId != participantId)
+        {
+            throw new DomainException(DomainErrors.NotAllowed, "Chỉ người gửi được xoá tin.");
+        }
+
+        Status = MessageStatus.DeletedBySender;
+        DeletedAt = utcNow;
+    }
+
+    /// <summary>Chuỗi xem trước cho danh sách hội thoại (tối đa 200 ký tự).</summary>
+    public string BuildPreview() => PreviewOf(Type, Content);
+}
