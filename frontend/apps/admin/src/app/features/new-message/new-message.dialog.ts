@@ -23,17 +23,33 @@ interface TemplateChip {
 /** Mẫu tin mặc định theo loại người nhận (dùng khi chưa cấu hình mẫu ở /templates). */
 const DEFAULT_TEMPLATES: Readonly<Record<TargetType, readonly TemplateChip[]>> = {
   [AppType.Customer]: [
-    { key: 'c1', label: 'Hướng dẫn đặt cọc', body: 'Chào {ten}, em là nhân viên Phòng Tốt Hỗ trợ. Anh/chị vui lòng đặt cọc qua app Phòng Tốt để được bảo vệ quyền lợi nhé.' },
+    {
+      key: 'c1',
+      label: 'Hướng dẫn đặt cọc',
+      body: 'Chào {ten}, em là nhân viên Phòng Tốt Hỗ trợ. Anh/chị vui lòng đặt cọc qua app Phòng Tốt để được bảo vệ quyền lợi nhé.',
+    },
     { key: 'c2', label: 'Ưu đãi tải app', body: 'Chào {ten}, Phòng Tốt gửi anh/chị mã ưu đãi khi đặt phòng qua app.' },
   ],
   [AppType.Broker]: [
-    { key: 'b1', label: 'Nhắc quy định', body: 'Chào {ten}, Phòng Tốt nhắc anh/chị hướng dẫn khách đặt cọc qua app, không nhận cọc trực tiếp.' },
+    {
+      key: 'b1',
+      label: 'Nhắc quy định',
+      body: 'Chào {ten}, Phòng Tốt nhắc anh/chị hướng dẫn khách đặt cọc qua app, không nhận cọc trực tiếp.',
+    },
     { key: 'b2', label: 'Xác minh hồ sơ', body: 'Chào {ten}, Phòng Tốt cần anh/chị bổ sung hồ sơ môi giới để hoàn tất xác minh.' },
   ],
   [AppType.Host]: [
-    { key: 'h1', label: 'Nhắc đặt cọc qua app', body: 'Chào {ten}, em là nhân viên Phòng Tốt Hỗ trợ. Hệ thống ghi nhận khách đề nghị chuyển cọc trực tiếp cho chị...' },
+    {
+      key: 'h1',
+      label: 'Nhắc đặt cọc qua app',
+      body: 'Chào {ten}, em là nhân viên Phòng Tốt Hỗ trợ. Hệ thống ghi nhận khách đề nghị chuyển cọc trực tiếp cho chị...',
+    },
     { key: 'h2', label: 'Xác minh giấy tờ', body: 'Chào {ten}, Phòng Tốt cần chị bổ sung giấy tờ sở hữu để xác minh tòa nhà.' },
-    { key: 'h3', label: 'Cập nhật chính sách', body: 'Chào {ten}, Phòng Tốt cập nhật chính sách mới dành cho chủ nhà, chị xem giúp em nhé.' },
+    {
+      key: 'h3',
+      label: 'Cập nhật chính sách',
+      body: 'Chào {ten}, Phòng Tốt cập nhật chính sách mới dành cho chủ nhà, chị xem giúp em nhé.',
+    },
   ],
 };
 
@@ -54,13 +70,31 @@ export class NewMessageDialog {
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private searchSeq = 0;
 
-  readonly closed = output<void>();
+  readonly closed = output();
   readonly created = output<string>();
 
   protected readonly targets: readonly TargetOption[] = [
-    { value: AppType.Customer, title: 'Khách hàng', sub: 'App Phòng tốt', placeholder: 'Tìm khách hàng theo tên, SĐT...', typeLabel: 'Khách hàng' },
-    { value: AppType.Broker, title: 'Môi giới', sub: 'Phòng tốt for Pro', placeholder: 'Tìm môi giới theo tên, SĐT...', typeLabel: 'Môi giới' },
-    { value: AppType.Host, title: 'Chủ nhà', sub: 'Phòng tốt for Host', placeholder: 'Tìm chủ nhà theo tên, tòa nhà...', typeLabel: 'Chủ nhà' },
+    {
+      value: AppType.Customer,
+      title: 'Khách hàng',
+      sub: 'App Phòng tốt',
+      placeholder: 'Tìm khách hàng theo tên, SĐT...',
+      typeLabel: 'Khách hàng',
+    },
+    {
+      value: AppType.Broker,
+      title: 'Môi giới',
+      sub: 'Phòng tốt for Pro',
+      placeholder: 'Tìm môi giới theo tên, SĐT...',
+      typeLabel: 'Môi giới',
+    },
+    {
+      value: AppType.Host,
+      title: 'Chủ nhà',
+      sub: 'Phòng tốt for Host',
+      placeholder: 'Tìm chủ nhà theo tên, tòa nhà...',
+      typeLabel: 'Chủ nhà',
+    },
   ];
 
   protected readonly target = signal<TargetType>(AppType.Host);
@@ -108,7 +142,8 @@ export class NewMessageDialog {
 
   /** Bàn phím cho radiogroup: mũi tên trái/phải chuyển thẻ. */
   protected onTargetKey(event: KeyboardEvent, index: number): void {
-    const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+    const delta =
+      event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
     if (delta === 0) return;
     event.preventDefault();
     const next = this.targets[(index + delta + this.targets.length) % this.targets.length];

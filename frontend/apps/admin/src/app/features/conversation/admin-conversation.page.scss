@@ -19,48 +19,6 @@
   background: var(--pt-surface);
 }
 
-.head {
-  display: flex;
-  gap: var(--pt-space-3);
-  align-items: center;
-  padding: var(--pt-space-4);
-  border-bottom: 1px solid var(--pt-divider);
-}
-
-.who {
-  flex: 1;
-  min-width: 0;
-}
-
-.name-line {
-  display: flex;
-  gap: var(--pt-space-2);
-  align-items: center;
-}
-
-.name {
-  overflow: hidden;
-  font-size: 16px;
-  font-weight: var(--pt-fw-semibold);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.presence {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  font-size: var(--pt-fs-sub);
-  color: var(--pt-muted);
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--pt-online);
-}
-
 .actions {
   display: flex;
   flex: none;
@@ -81,8 +39,7 @@
   background: none;
 }
 
-// Nút ← chỉ hiện khi danh sách và hội thoại không nằm cạnh nhau (<1024px); nút ⓘ khi cột thông tin bị ẩn (<1280px).
-.back,
+// Nút ⓘ chỉ hiện khi cột thông tin bị ẩn (<1280px). Nút ← nằm trong <pt-conversation-header variant="admin">.
 .info-btn,
 .side-close,
 .side-backdrop {
@@ -306,20 +263,8 @@
 }
 
 // <1024px: hội thoại chiếm cả vùng (danh sách ẩn) → hiện nút ← quay lại danh sách.
-@media (width < 1024px) {
-  .back {
-    display: inline-flex;
-    margin-left: -8px;
-  }
-}
-
 // Điện thoại: nút trên header chỉ còn icon, header gọn hơn.
 @media (width < 768px) {
-  .head {
-    gap: var(--pt-space-2);
-    padding: var(--pt-space-2) var(--pt-space-3);
-  }
-
   .actions {
     gap: 4px;
   }
@@ -336,22 +281,6 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-
-  .name-line pt-role-tag {
-    display: none;
-  }
-
-  .presence {
-    display: block;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .presence .dot {
-    display: inline-block;
-    margin-right: 4px;
   }
 
   .chat {

@@ -222,13 +222,7 @@ export const WEB_TO_NATIVE_TYPES: readonly WebToNativeType[] = [
   'file:share',
 ];
 
-export const FILE_ERROR_REASONS: readonly FileErrorReason[] = [
-  'permission_denied',
-  'network',
-  'expired_url',
-  'storage_full',
-  'unknown',
-];
+export const FILE_ERROR_REASONS: readonly FileErrorReason[] = ['permission_denied', 'network', 'expired_url', 'storage_full', 'unknown'];
 
 /** appType bridge → mã AppType pfr-api (app khách = PFR, Pro/môi giới = PFP, Host = PFH). */
 export const PFR_APP_CODE: Readonly<Record<AppType, PfrAppCode>> = {
@@ -241,8 +235,7 @@ export const PFR_APP_CODE: Readonly<Record<AppType, PfrAppCode>> = {
 export const APP_TYPE_HEADER = 'X-App-Type';
 
 /** Mẫu URL trang phòng trên web (fallback của `openRoom`). */
-export const ROOM_WEB_URL = (roomId: string): string =>
-  `https://phongtot.com/phong/${encodeURIComponent(roomId)}`;
+export const ROOM_WEB_URL = (roomId: string): string => `https://phongtot.com/phong/${encodeURIComponent(roomId)}`;
 
 /** Deep link mở màn Chi tiết phòng trong app native. */
 export const ROOM_DEEP_LINK = (roomId: string): string => `phongtot://room/${encodeURIComponent(roomId)}`;

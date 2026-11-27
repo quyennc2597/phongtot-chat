@@ -24,3 +24,24 @@
 - Sửa hành vi chat một chỗ (`libs/chat-feature/src/chat-thread/chat-thread.component.ts`) → web, WebView và admin cùng đổi.
 - Kiểm chứng 25/11/2026: E2E `tools/e2e-realtime/run.mjs` 26/26 đạt (web, admin, 3 WebView), báo cáo
   `docs/test-reports/2026-11-25-soan-tin-tra-loi/`.
+
+## Bổ sung 26/11/2026 — gom nốt phần còn lặp quanh khung chat
+Rà soát `docs/reviews/2026-11-26/03-frontend.md` (D8–D13) thấy hai trang vẫn tự viết: dựng `rows`, "đang nhập", tải tệp, mở vị trí,
+gửi thẻ phòng, chọn ảnh qua native, chỉ đường lịch hẹn, phòng của hội thoại → admin thiếu "đang nhập", bấm tin vị trí không có phản hồi,
+tải ảnh/video bị coi là tài liệu, phòng không lấy giá trực tiếp từ pfr-api.
+
+- `pt-chat-thread` tự làm các việc trên. Trang chỉ truyền cấu hình (`senderNames`, `admin`, `moderation`, `clearedFlags`,
+  `conversation`…) và xử lý: `openRoom`, `openDeposit`, `appointmentAction` (trừ "chỉ đường"), `hideFlagged` / `dismissFlagged`,
+  `notice` (thông báo ngắn).
+- `ConversationRoomStore` (chat-core): phòng của hội thoại — pfr-api trực tiếp → thẻ phòng → ngữ cảnh. Khung chat, cột thông tin
+  web và "Phòng liên quan" của admin đọc chung một nguồn.
+- Kiểm chứng: build chat-web + admin, lint, vitest 49/49; E2E `run.mjs` **26/26** (web, admin, 3 WebView),
+  `docs/test-reports/2026-11-26-chat-dung-chung/`.
+
+## Bổ sung 26/11/2026 (2) — danh sách hội thoại + header dùng chung
+- `<pt-conversation-list>` (chat-ui): ô tìm kiếm (khử dội 400ms), chip lọc, lỗi / rỗng, cuộn ảo, "tải thêm". Dùng ở web chat
+  (mobile + desktop), admin "Hộp thư của tôi", "Giám sát", "Bị gắn cờ" (chèn "Chỉ tin bị gắn cờ" qua `[listExtra]`).
+- `<pt-conversation-header>` (chat-ui) + `toConversationHeaderView` (chat-core): nút ←, avatar, tên, nhãn vai trò (admin), dòng trạng thái;
+  giám sát → "A ↔ B" + "Giám sát · chỉ đọc". Nút thao tác bên phải do trang chiếu vào.
+- `@phongtot/chat-ui/icon`: điểm vào nhẹ cho khung app → gói tải đầu web chat 563 → 490 kB, admin 577 → 506 kB.
+- Kiểm chứng: E2E realtime 26/26, responsive 32/32.

@@ -27,8 +27,7 @@ const optNum = (v: unknown): boolean => v === undefined || isNum(v);
 export const isAppType = (v: unknown): v is AppType => APP_TYPES.includes(v as AppType);
 const isMediaKind = (v: unknown): v is MediaKind => v === 'image' || v === 'video';
 const isFileKind = (v: unknown): v is FileKind => v === 'image' || v === 'video' || v === 'document';
-const isFileErrorReason = (v: unknown): v is FileErrorReason =>
-  FILE_ERROR_REASONS.includes(v as FileErrorReason);
+const isFileErrorReason = (v: unknown): v is FileErrorReason => FILE_ERROR_REASONS.includes(v as FileErrorReason);
 
 /** Kiểm tra một giá trị bất kỳ có đúng là NativeToWeb hợp lệ. */
 export function isNativeToWeb(v: unknown): v is NativeToWeb {

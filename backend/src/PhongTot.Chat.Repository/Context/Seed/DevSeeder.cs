@@ -40,9 +40,37 @@ public static class DevSeeder
         }
     }
 
+    /// <summary>
+    /// Câu hỏi gợi ý mặc định (trước đây viết cứng ở web chat) — chạy cả với DB đã seed từ trước; bỏ qua nếu đã có câu hỏi gợi ý.
+    /// Admin sửa / thêm ở trang "Mẫu tin" → tab "Câu hỏi gợi ý".
+    /// </summary>
+    private static async Task SeedQuickQuestionsAsync(ChatDbContext db, CancellationToken ct)
+    {
+        if (!await db.MessageTemplates.AnyAsync(t => t.Kind == TemplateKind.QuickQuestion, ct))
+        {
+            string[] customer = ["Còn phòng trống không ạ?", "Giá điện nước?", "Có chỗ để xe không?", "Đặt cọc"];
+            for (var i = 0; i < customer.Length; i++)
+            {
+                db.MessageTemplates.Add(MessageTemplate.Create(customer[i], customer[i], AppType.Customer, i + 1, TemplateKind.QuickQuestion));
+            }
+        }
+
+        // Lời chào mặc định (bên chào = TargetAppType); {ten} = tên người mở chat.
+        if (!await db.MessageTemplates.AnyAsync(t => t.Kind == TemplateKind.Greeting && t.OwnerParticipantId == null, ct))
+        {
+            db.MessageTemplates.AddRange(
+                MessageTemplate.Create("Phòng Tốt Hỗ trợ", "Chào {ten}! Phòng Tốt Hỗ trợ có thể giúp gì cho bạn? Bạn cứ nhắn câu hỏi, nhân viên sẽ trả lời sớm nhất.", AppType.Admin, 1, TemplateKind.Greeting),
+                MessageTemplate.Create("Môi giới", "Chào {ten}, cảm ơn bạn đã quan tâm phòng. Bạn cần mình tư vấn thêm gì không ạ?", AppType.Broker, 2, TemplateKind.Greeting),
+                MessageTemplate.Create("Chủ nhà", "Chào {ten}, mình là chủ nhà. Bạn cần hỏi gì về phòng cứ nhắn mình nhé.", AppType.Host, 3, TemplateKind.Greeting));
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
     /// <summary>Seed dữ liệu mẫu. Trả về false nếu đã seed trước đó.</summary>
     public static async Task<bool> SeedAsync(ChatDbContext db, DateTime utcNow, CancellationToken ct)
     {
+        await SeedQuickQuestionsAsync(db, ct);
         if (await db.Participants.AnyAsync(p => p.UserId.StartsWith(SeedUserPrefix), ct))
         {
             return false;

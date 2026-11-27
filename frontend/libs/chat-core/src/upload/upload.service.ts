@@ -83,7 +83,11 @@ export class UploadService {
         onProgress: (sent: number, total: number | null) => onProgress(total ? Math.round((sent / total) * 100) : 0),
         onError: (err) => reject(err),
         onSuccess: () => {
-          const fileId = (upload.url ?? '').split('/').filter((x) => x.length > 0).pop() ?? '';
+          const fileId =
+            (upload.url ?? '')
+              .split('/')
+              .filter((x) => x.length > 0)
+              .pop() ?? '';
           if (!fileId) {
             reject(new Error('tus_missing_file_id'));
             return;

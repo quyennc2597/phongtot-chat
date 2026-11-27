@@ -1,62 +1,53 @@
 <section class="list" [attr.aria-hidden]="hasChild() && !layout.desktop() ? 'true' : null" aria-labelledby="inbox-title">
   <header class="head">
     <h1 id="inbox-title">Tin nhắn</h1>
-    @if (!layout.desktop()) {
-      <button type="button" class="compose" aria-label="Soạn tin nhắn mới" (click)="compose()">
-        <pt-icon name="compose" [size]="22" />
-      </button>
-    }
-  </header>
-
-  <div class="search">
-    <label for="inbox-search" class="pt-visually-hidden">Tìm hội thoại</label>
-    <pt-icon name="search" [size]="18" />
-    <input
-      #search
-      id="inbox-search"
-      type="search"
-      autocomplete="off"
-      placeholder="Tìm theo tên, tòa nhà..."
-      [value]="keyword()"
-      (input)="onSearch(search.value)"
-    />
-  </div>
-
-  @if (!layout.desktop()) {
-    <div class="chips" role="radiogroup" aria-label="Lọc hội thoại">
-      @for (chip of chips; track chip.key) {
-        <button
-          type="button"
-          class="chip"
-          role="radio"
-          [class.active]="filter() === chip.key"
-          [attr.aria-checked]="filter() === chip.key"
-          (click)="setFilter(chip.key)"
-        >
-          {{ chip.label }}@if (chip.key === 'unread' && unreadConversations() > 0) {<span> · {{ unreadConversations() }}</span>}
+    <div class="head-actions">
+      @if (canManageTemplates()) {
+        <button type="button" class="tpl-btn" aria-label="Mẫu tin của tôi" title="Mẫu tin của tôi" (click)="openTemplates()">
+          <pt-icon name="layers" [size]="20" />
         </button>
       }
+      <button type="button" class="compose" aria-label="Nhắn Phòng Tốt Hỗ trợ" title="Nhắn Phòng Tốt Hỗ trợ" (click)="compose()">
+        <pt-icon name="compose" [size]="22" />
+      </button>
+      @if (account && !layout.desktop()) {
+        <pt-account-menu
+          [compact]="true"
+          [name]="account.name"
+          [initials]="account.initials"
+          [subtitle]="account.subtitle"
+          (logout)="logout()"
+        />
+      }
     </div>
-  }
+  </header>
 
-  @if (error(); as err) {
-    <div class="state" role="alert">
-      <p>{{ err }}</p>
-      <button type="button" class="pt-btn" (click)="retry()">Thử lại</button>
+  <pt-conversation-list
+    [items]="items()"
+    [selectedId]="selectedId()"
+    [variant]="layout.desktop() ? 'web' : 'mobile'"
+    [keyword]="keyword()"
+    [chips]="layout.desktop() ? [] : chips()"
+    [activeChip]="filter()"
+    [loading]="loading()"
+    [error]="error()"
+    (keywordChange)="setKeyword($event)"
+    (searchSettled)="reload()"
+    (chipChange)="setFilter($event)"
+    (selectItem)="open($event)"
+    (nearEnd)="loadMore()"
+    (retry)="reload()"
+  >
+    <div listEmpty class="empty-cta">
+      <button type="button" class="pt-btn pt-btn--primary" (click)="compose()">Nhắn Phòng Tốt Hỗ trợ</button>
+      @if (isCustomer) {
+        <p>
+          Muốn hỏi môi giới về một phòng? Bấm <strong>“Nhắn môi giới”</strong> ở trang phòng trên Phòng Tốt — phòng chưa có môi giới thì
+          Phòng Tốt Hỗ trợ sẽ trả lời bạn.
+        </p>
+      }
     </div>
-  } @else if (!loading() && items().length === 0) {
-    <p class="state">{{ keyword() ? 'Không tìm thấy hội thoại phù hợp.' : 'Chưa có tin nhắn nào.' }}</p>
-  }
-
-  <cdk-virtual-scroll-viewport class="viewport" [itemSize]="itemSize()" (scrolledIndexChange)="onScrolledIndex($event)">
-    <pt-conversation-item
-      *cdkVirtualFor="let c of items(); trackBy: trackById"
-      [item]="c"
-      [selected]="c.id === selectedId()"
-      [variant]="layout.desktop() ? 'web' : 'mobile'"
-      (selectItem)="open($event)"
-    />
-  </cdk-virtual-scroll-viewport>
+  </pt-conversation-list>
 </section>
 
 <section class="detail" [class.open-mobile]="hasChild() && !layout.desktop()">

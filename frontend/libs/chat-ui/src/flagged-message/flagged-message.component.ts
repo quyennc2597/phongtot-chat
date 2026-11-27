@@ -86,6 +86,6 @@ export class FlaggedMessageComponent {
   readonly reason = input.required<string>();
   readonly readOnly = input<boolean>(false);
   readonly busy = input<boolean>(false);
-  readonly hideMessage = output<void>();
-  readonly dismiss = output<void>();
+  readonly hideMessage = output();
+  readonly dismiss = output();
 }

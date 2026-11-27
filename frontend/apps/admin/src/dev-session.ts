@@ -1,6 +1,6 @@
 /**
  * CHỈ DÙNG KHI DEV (ng serve). Giả lập phiên Phòng Tốt for Work bằng `/dev/token` (app=admin) của backend dev.
- * Mặc định tài khoản seed `seed-admin-thuha`; đổi bằng `?as=<userId>` (chỉ userId, KHÔNG phải token).
+ * Chỉ khi có `?as=<userId>` (vào nhanh cho test E2E; chỉ userId, KHÔNG phải token). Không có → màn đăng nhập thật.
  * Token chỉ giữ trong bộ nhớ.
  */
 const DEV_API = 'http://localhost:5080';

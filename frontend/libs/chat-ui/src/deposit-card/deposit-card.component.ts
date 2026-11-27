@@ -29,7 +29,9 @@ import { type DepositView } from '../models/view-models';
         </div>
         <div class="kv">
           <dt>Trạng thái</dt>
-          <dd><span class="status" [class.pending]="d.pending">{{ d.statusLabel }}</span></dd>
+          <dd>
+            <span class="status" [class.pending]="d.pending">{{ d.statusLabel }}</span>
+          </dd>
         </div>
       </dl>
       <button type="button" class="view" (click)="openDeposit.emit(d.id)">Xem phiếu</button>

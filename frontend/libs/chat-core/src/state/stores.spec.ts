@@ -98,7 +98,9 @@ function setup(apiOverrides: Partial<Record<keyof ChatApiService, unknown>> = {}
   const hub = new FakeHub();
   const queue = new FakeQueue();
   const api = {
-    getConversations: vi.fn(() => of({ items: [conv('a', '2026-11-19T09:00:00Z'), conv('b', '2026-11-19T10:00:00Z', { unreadCount: 2 })], nextCursor: 'c1' })),
+    getConversations: vi.fn(() =>
+      of({ items: [conv('a', '2026-11-19T09:00:00Z'), conv('b', '2026-11-19T10:00:00Z', { unreadCount: 2 })], nextCursor: 'c1' }),
+    ),
     getMessages: vi.fn((): Observable<MessagePage> => of({ items: [dto(2, 'm2'), dto(1, 'm1')], nextBefore: 1 })),
     signFileUrls: vi.fn(() => of({})),
     startConversation: vi.fn(() => of(conv('new', '2026-11-19T11:00:00Z'))),
@@ -272,7 +274,10 @@ describe('MessageStore', () => {
   });
 
   it('flushOutbox khôi phục tin từ phiên trước', async () => {
-    await s.queue.enqueue({ conversationId: CONV_ID, clientMsgId: 'old-1', type: MessageType.Text, content: 'cũ', payload: null }, '2026-11-19T08:00:00Z');
+    await s.queue.enqueue(
+      { conversationId: CONV_ID, clientMsgId: 'old-1', type: MessageType.Text, content: 'cũ', payload: null },
+      '2026-11-19T08:00:00Z',
+    );
     await s.messages.flushOutbox();
     expect(s.messages.messagesOf(CONV_ID)[0]?.clientMsgId).toBe('old-1');
     expect(s.messages.messagesOf(CONV_ID)[0]?.local).toBe('sent');

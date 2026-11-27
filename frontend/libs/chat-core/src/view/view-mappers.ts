@@ -1,9 +1,18 @@
 import { formatFileSize, formatMoney, formatPriceFrom } from '../format/money';
-import { initialsOf, roleKind, roleLabel, shortName } from '../format/names';
+import { initialsOf, presenceLine, roleKind, roleLabel, shortName } from '../format/names';
 import { dayKey, formatAppointmentTime, formatClock, formatDayChip, formatDuration, formatListTime } from '../format/time';
-import { AppType, type ChatMessage, type ConversationListItemDto, type MessageReplyDto, MessageStatus, MessageType, parsePayload } from '../models';
+import {
+  AppType,
+  type ChatMessage,
+  type ConversationListItemDto,
+  type MessageReplyDto,
+  MessageStatus,
+  MessageType,
+  parsePayload,
+} from '../models';
 import {
   type AppointmentStatusKind,
+  type ConversationHeaderView,
   type ConversationItemView,
   type DepositView,
   type ImageTileView,
@@ -162,7 +171,8 @@ const TYPE_PREVIEW: Partial<Record<MessageType, string>> = {
 function imageTile(m: ChatMessage, signed: Readonly<Record<string, string>>, index: number): ImageTileView {
   const p = parsePayload(m.type, m.payload);
   const key = p.kind === 'attachment' ? p.data.key : m.clientMsgId;
-  const url = p.kind === 'attachment' ? (signed[p.data.thumbKey ?? p.data.key] ?? signed[p.data.key] ?? m.localPreviewUrl) : m.localPreviewUrl;
+  const url =
+    p.kind === 'attachment' ? (signed[p.data.thumbKey ?? p.data.key] ?? signed[p.data.key] ?? m.localPreviewUrl) : m.localPreviewUrl;
   return { key, url: url ?? null, alt: `Ảnh ${index + 1}` };
 }
 
@@ -198,7 +208,12 @@ export function toMessageView(m: ChatMessage, mine: boolean, opts: MessageRowOpt
         kind: 'file',
         file:
           p.kind === 'attachment'
-            ? { attachmentId: p.data.attachmentId, name: p.data.fileName ?? 'Tệp', size: formatFileSize(p.data.size), mime: p.data.mime ?? 'application/octet-stream' }
+            ? {
+                attachmentId: p.data.attachmentId,
+                name: p.data.fileName ?? 'Tệp',
+                size: formatFileSize(p.data.size),
+                mime: p.data.mime ?? 'application/octet-stream',
+              }
             : { attachmentId: 0, name: 'Tệp', size: '', mime: 'application/octet-stream' },
       };
     case MessageType.Location:
@@ -239,7 +254,11 @@ export function toMessageView(m: ChatMessage, mine: boolean, opts: MessageRowOpt
       }
     case MessageType.Deposit:
       return p.kind === 'deposit'
-        ? { ...v, kind: 'deposit', deposit: depositView(p.data.depositId, p.data.roomTitle, p.data.amount, p.data.status, p.data.customerName) }
+        ? {
+            ...v,
+            kind: 'deposit',
+            deposit: depositView(p.data.depositId, p.data.roomTitle, p.data.amount, p.data.status, p.data.customerName),
+          }
         : v;
     default:
       return v;
@@ -308,7 +327,10 @@ export function buildMessageRows(messages: readonly ChatMessage[], opts: Message
     const startsRun = !prev || senderOf(prev) !== senderOf(m) || prev.type === MessageType.System;
     if (startsRun && view.kind !== 'system') {
       if (!mine && opts.showSenderNames) {
-        view.senderName = m.senderAppType === AppType.Admin ? (m.senderDisplayName ?? 'Phòng Tốt Hỗ trợ') : shortName(m.senderDisplayName) || m.senderDisplayName;
+        view.senderName =
+          m.senderAppType === AppType.Admin
+            ? (m.senderDisplayName ?? 'Phòng Tốt Hỗ trợ')
+            : shortName(m.senderDisplayName) || m.senderDisplayName;
         view.senderRole = roleKind(m.senderAppType);
         view.senderRoleLabel = roleLabel(m.senderAppType, opts.admin ?? false);
         view.senderInitials = initialsOf(m.senderDisplayName, m.senderAppType);
@@ -343,4 +365,34 @@ export function collectMedia(messages: readonly ChatMessage[], signed: Readonly<
     }
   }
   return out.reverse();
+}
+
+/**
+ * Header hội thoại dùng chung (một chỗ quyết định tên / ảnh / vai trò / dòng trạng thái).
+ * `monitor`: admin giám sát — tiêu đề cặp "A ↔ B", dòng phụ "Giám sát · chỉ đọc".
+ */
+export function toConversationHeaderView(
+  conv: ConversationListItemDto | null,
+  opts: { admin?: boolean; monitor?: boolean } = {},
+): ConversationHeaderView {
+  const cp = conv?.counterpart ?? null;
+  if (!conv || !cp) {
+    return { title: 'Đang tải…', initials: '', avatarUrl: null, role: null, roleLabel: null, online: false, subtitle: '' };
+  }
+  const base = {
+    initials: initialsOf(cp.displayName, cp.appType),
+    avatarUrl: cp.avatarUrl ?? null,
+    role: roleKind(cp.appType),
+  };
+  if (opts.monitor) {
+    const title = conv.secondParty ? `${cp.displayName} ↔ ${conv.secondParty.displayName}` : cp.displayName;
+    return { ...base, title, roleLabel: null, online: false, subtitle: 'Giám sát · chỉ đọc' };
+  }
+  return {
+    ...base,
+    title: cp.displayName,
+    roleLabel: opts.admin ? roleLabel(cp.appType, true) || null : null,
+    online: cp.isOnline,
+    subtitle: presenceLine(cp.appType, cp.isOnline),
+  };
 }

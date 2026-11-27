@@ -1,9 +1,20 @@
 {
   "$schema": "https://json.schemastore.org/launchsettings.json",
   "profiles": {
-    "PhongTot.Chat.Api": {
+    "Phòng Tốt Chat": {
       "commandName": "Project",
-      "launchBrowser": false,
+      "launchBrowser": true,
+      "launchUrl": "",
+      "applicationUrl": "http://localhost:5080",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ConnectionStrings__ChatDb": "Server=.\\SQLEXPRESS;Database=PhongTotChat;Trusted_Connection=True;TrustServerCertificate=True"
+      }
+    },
+    "Phòng Tốt Chat (SQL Docker)": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "",
       "applicationUrl": "http://localhost:5080",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"

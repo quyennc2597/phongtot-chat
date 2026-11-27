@@ -53,34 +53,38 @@ export class AdminApiService {
     return this.http.post<AdminStartConversationResult>(`${this.base}/conversations`, body);
   }
 
-  hideMessage(messageId: number, reason: string | null): Observable<void> {
-    return this.http.post<void>(`${this.base}/messages/${messageId}/hide`, { reason });
+  hideMessage(messageId: number, reason: string | null): Observable<unknown> {
+    return this.http.post(`${this.base}/messages/${messageId}/hide`, { reason });
   }
 
   /** "Bỏ qua" cảnh báo tự động (backend bổ sung theo H-06). */
-  dismissFlag(messageId: number): Observable<void> {
-    return this.http.post<void>(`${this.base}/messages/${messageId}/dismiss-flag`, {});
+  dismissFlag(messageId: number): Observable<unknown> {
+    return this.http.post(`${this.base}/messages/${messageId}/dismiss-flag`, {});
   }
 
-  resolve(conversationId: string): Observable<void> {
-    return this.http.post<void>(`${this.base}/conversations/${encodeURIComponent(conversationId)}/resolve`, {});
+  resolve(conversationId: string): Observable<unknown> {
+    return this.http.post(`${this.base}/conversations/${encodeURIComponent(conversationId)}/resolve`, {});
   }
 
-  lock(conversationId: string): Observable<void> {
-    return this.http.post<void>(`${this.base}/conversations/${encodeURIComponent(conversationId)}/lock`, {});
+  lock(conversationId: string): Observable<unknown> {
+    return this.http.post(`${this.base}/conversations/${encodeURIComponent(conversationId)}/lock`, {});
   }
 
-  assign(conversationId: string, adminParticipantId: number): Observable<void> {
-    return this.http.post<void>(`${this.base}/conversations/${encodeURIComponent(conversationId)}/assign`, { adminParticipantId });
+  assign(conversationId: string, adminParticipantId: number): Observable<unknown> {
+    return this.http.post(`${this.base}/conversations/${encodeURIComponent(conversationId)}/assign`, { adminParticipantId });
   }
 
   restrict(participantId: number, body: RestrictRequest): Observable<ParticipantStateDto> {
     return this.http.post<ParticipantStateDto>(`${this.base}/participants/${participantId}/restrict`, body);
   }
 
-  /** Mặc định chỉ mẫu đang dùng; trang quản lý mẫu tin cần `includeInactive=true`. */
+  /**
+   * Mẫu tin admin + câu hỏi gợi ý + lời chào mặc định (`kind=all`, không gồm mẫu cá nhân của môi giới).
+   * Mặc định chỉ mẫu đang dùng; trang quản lý mẫu tin cần `includeInactive=true`.
+   */
   templates(includeInactive = false): Observable<MessageTemplateDto[]> {
-    const params = includeInactive ? new HttpParams().set('includeInactive', 'true') : undefined;
+    let params = new HttpParams().set('kind', 'all');
+    if (includeInactive) params = params.set('includeInactive', 'true');
     return this.http.get<MessageTemplateDto[]>(`${this.base}/templates`, { params });
   }
 

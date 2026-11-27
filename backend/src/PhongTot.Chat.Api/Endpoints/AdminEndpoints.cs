@@ -1,4 +1,5 @@
 using PhongTot.Chat.Api.Auth;
+using PhongTot.Chat.Repository.Enums;
 using PhongTot.Chat.Repository.Models;
 using PhongTot.Chat.Service.Abstractions;
 using PhongTot.Chat.Service.Admin;
@@ -96,20 +97,21 @@ public static class AdminEndpoints
             .Produces<ReportStateDto>()
             .ProducesErrors();
 
-        admin.MapGet("/templates", async (string? targetAppType, bool? includeInactive, ICurrentUser user, ITemplateService templates, CancellationToken ct) =>
-                (await templates.GetAsync(await user.GetActorAsync(ct), new GetTemplatesQuery(PhongTotApps.Parse(targetAppType), includeInactive ?? false), ct)).ToHttp())
+        // kind: "admin" (mặc định — mẫu tin admin), "quick" (câu hỏi gợi ý), "all" (cả hai).
+        admin.MapGet("/templates", async (string? targetAppType, bool? includeInactive, string? kind, ICurrentUser user, ITemplateService templates, CancellationToken ct) =>
+                (await templates.GetAsync(await user.GetActorAsync(ct), new GetTemplatesQuery(PhongTotApps.Parse(targetAppType), includeInactive ?? false, KindsOf(kind)), ct)).ToHttp())
             .WithName("GetTemplates")
             .Produces<IReadOnlyList<MessageTemplateDto>>()
             .ProducesErrors();
 
         admin.MapPost("/templates", async (TemplateRequest body, ICurrentUser user, ITemplateService templates, CancellationToken ct) =>
-                (await templates.SaveAsync(await user.GetActorAsync(ct), new SaveTemplateCommand(null, body.Title, body.Body, body.TargetAppType, body.IsActive, body.SortOrder), ct)).ToHttp())
+                (await templates.SaveAsync(await user.GetActorAsync(ct), new SaveTemplateCommand(null, body.Title, body.Body, body.TargetAppType, body.IsActive, body.SortOrder, body.Kind ?? TemplateKind.AdminReply), ct)).ToHttp())
             .WithName("CreateTemplate")
             .Produces<MessageTemplateDto>()
             .ProducesErrors();
 
         admin.MapPut("/templates/{id:int}", async (int id, TemplateRequest body, ICurrentUser user, ITemplateService templates, CancellationToken ct) =>
-                (await templates.SaveAsync(await user.GetActorAsync(ct), new SaveTemplateCommand(id, body.Title, body.Body, body.TargetAppType, body.IsActive, body.SortOrder), ct)).ToHttp())
+                (await templates.SaveAsync(await user.GetActorAsync(ct), new SaveTemplateCommand(id, body.Title, body.Body, body.TargetAppType, body.IsActive, body.SortOrder, body.Kind ?? TemplateKind.AdminReply), ct)).ToHttp())
             .WithName("UpdateTemplate")
             .Produces<MessageTemplateDto>()
             .ProducesErrors();
@@ -122,4 +124,12 @@ public static class AdminEndpoints
 
         return app;
     }
+
+    private static TemplateKind[] KindsOf(string? kind) => kind?.Trim().ToLowerInvariant() switch
+    {
+        "quick" => [TemplateKind.QuickQuestion],
+        "greeting" => [TemplateKind.Greeting],
+        "all" => [TemplateKind.AdminReply, TemplateKind.QuickQuestion, TemplateKind.Greeting],
+        _ => [TemplateKind.AdminReply],
+    };
 }

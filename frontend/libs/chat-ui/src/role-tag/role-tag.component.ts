@@ -61,5 +61,7 @@ export class RoleTagComponent {
   /** Kiểu chữ không nền (dòng "Tuấn · Môi giới" phía trên bong bóng). */
   readonly plain = input<boolean>(false);
 
-  protected readonly cls = computed(() => [this.role() ?? 'host', this.admin() ? 'admin' : '', this.plain() ? 'plain' : ''].join(' ').trim());
+  protected readonly cls = computed(() =>
+    [this.role() ?? 'host', this.admin() ? 'admin' : '', this.plain() ? 'plain' : ''].join(' ').trim(),
+  );
 }

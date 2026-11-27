@@ -634,6 +634,13 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint")
+                        .HasDefaultValue((byte)1);
+
+                    b.Property<long?>("OwnerParticipantId")
+                        .HasColumnType("bigint");
+
                     b.Property<int>("SortOrder")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -650,6 +657,9 @@ namespace PhongTot.Chat.Repository.Context.Migrations
 
                     b.HasKey("Id")
                         .HasName("PK_MessageTemplates");
+
+                    b.HasIndex("Kind", "OwnerParticipantId")
+                        .HasDatabaseName("IX_MessageTemplates_Kind_Owner");
 
                     b.ToTable("MessageTemplates", "chat");
                 });

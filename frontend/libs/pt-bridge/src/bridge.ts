@@ -109,10 +109,7 @@ export function postToNative(msg: WebToNative): boolean {
  * `auth:token` gửi trước khi Angular khởi động xong không bị mất.
  * Lưu ý: handler có thể được gọi ĐỒNG BỘ ngay trong lúc gọi hàm này (khi có message đệm).
  */
-export function onNativeMessage(
-  handler: NativeMessageHandler,
-  types?: readonly NativeToWebType[],
-): () => void {
+export function onNativeMessage(handler: NativeMessageHandler, types?: readonly NativeToWebType[]): () => void {
   ensureListening();
   const entry: HandlerEntry = { handler, types: types && types.length > 0 ? new Set(types) : null };
   handlers.add(entry);

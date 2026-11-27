@@ -37,7 +37,8 @@ import { type ImageTileView, PtIconComponent, type RoomCardView } from '@phongto
         }
         @if (price().amount) {
           <p class="price">
-            {{ price().prefix }}<strong>{{ price().amount }}</strong>/tháng
+            {{ price().prefix }}<strong>{{ price().amount }}</strong
+            >/tháng
           </p>
         }
         <div class="actions">
@@ -228,7 +229,7 @@ export class RoomPanelComponent {
   readonly viewRoom = output<string>();
   readonly deposit = output<string>();
   readonly openMedia = output<string>();
-  readonly report = output<void>();
+  readonly report = output();
 
   /** Tag truyền vào (nếu có) hoặc tag trong thẻ phòng. */
   protected readonly allTags = computed<readonly string[]>(() => (this.tags().length > 0 ? this.tags() : (this.room()?.tags ?? [])));

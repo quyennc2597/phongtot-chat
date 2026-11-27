@@ -125,6 +125,8 @@ internal sealed class TemplateRow
 {
     public int Id { get; set; }
 
+    public TemplateKind Kind { get; set; }
+
     public string Title { get; set; } = string.Empty;
 
     public string Body { get; set; } = string.Empty;

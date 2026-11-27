@@ -39,4 +39,11 @@ public sealed record RestrictRequest(ParticipantStatus Status, string? Reason, b
 
 public sealed record ResolveReportRequest(bool Accepted, bool HideMessage = false);
 
-public sealed record TemplateRequest(string Title, string Body, AppType? TargetAppType, bool IsActive = true, int SortOrder = 0);
+/// <summary>Mẫu tin admin (Kind = AdminReply, mặc định) hoặc câu hỏi gợi ý (Kind = QuickQuestion — TargetAppType = vai trò người THẤY).</summary>
+public sealed record TemplateRequest(string Title, string Body, AppType? TargetAppType, bool IsActive = true, int SortOrder = 0, TemplateKind? Kind = null);
+
+/// <summary>Lời chào riêng của môi giới / chủ nhà (rỗng = dùng lời chào mặc định của admin).</summary>
+public sealed record GreetingRequest(string? Text);
+
+/// <summary>Mẫu tin cá nhân của môi giới / chủ nhà.</summary>
+public sealed record MyTemplateRequest(string Title, string Body, int SortOrder = 0);

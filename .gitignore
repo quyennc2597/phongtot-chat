@@ -25,6 +25,20 @@ firebase-service-account*.json
 .claude/settings.local.json
 # Archive gốc
 PhongTot_AI_Team.zip
+PhongTot_AI_Team/
 # CI / tooling
 .nuget/
 .ci-storage/
+# Build / deploy output (review 2026-11-26)
+test-results/
+playwright-report/
+publish/
+artifacts/
+efbundle*
+migrate*.sql
+backend/src/PhongTot.Chat.Api/wwwroot/
+.idea/
+# Chứng chỉ / khóa
+*.pfx
+*.pem
+*.key

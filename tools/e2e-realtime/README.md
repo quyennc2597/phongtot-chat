@@ -29,6 +29,34 @@ Báo cáo nằm ở `docs/test-reports/<ngày>-realtime/report.html`, gồm ản
 
 Lưu ý: test **gửi tin thật** vào database dev, mỗi tin có mã ngẫu nhiên `#xxxx` và giờ gửi.
 
+## Đăng nhập web bằng tài khoản Phòng Tốt (`login.mjs`)
+
+Mở web chat / admin KHÔNG có `?as=` → màn đăng nhập (ADR-0023). Mọi loại tài khoản đăng nhập được ở cả `/` và `/admin/`.
+Backend Development nhận tài khoản seed, mật khẩu bất kỳ (`hoanganh`, `tuan.broker`, `lan.host`, `quocbao` = môi giới + chủ nhà, `thuha.admin`).
+
+```powershell
+$env:BASE_URL='http://localhost:5080'; node login.mjs
+```
+
+`POST /api/auth/login` giới hạn 10 lần / 5 phút / IP — bộ test dùng 7 lần. Báo cáo: `docs/test-reports/<ngày>-dang-nhap/report.html`.
+
+## Khách hàng mới bắt đầu chat (`customer-start.mjs`)
+
+Khách chưa có hội thoại: nút "Nhắn Phòng Tốt Hỗ trợ", link `?room=` nhắn môi giới phụ trách, phòng chưa có môi giới → Phòng Tốt Hỗ trợ
+(ADR-0024).
+
+```powershell
+$env:BASE_URL='http://localhost:5080'; node customer-start.mjs
+```
+
+## Tin soạn sẵn: câu hỏi gợi ý, lời chào, mẫu tin môi giới (`templates.mjs`)
+
+ADR-0025. Test tạo câu hỏi / mẫu tin / lời chào thử rồi tự dọn (tắt câu hỏi, xoá mẫu, bỏ lời chào riêng).
+
+```powershell
+$env:BASE_URL='http://localhost:5080'; node templates.mjs
+```
+
 ## Kiểm tra responsive (`responsive.mjs`)
 
 Chụp 8 màn (web chat + admin) ở 4 cỡ màn hình (375, 768, 1024, 1366), báo tràn ngang / phần tử bị cắt / lỗi JS, và chạy thử

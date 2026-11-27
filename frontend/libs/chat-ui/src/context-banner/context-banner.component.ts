@@ -93,5 +93,5 @@ export class ContextBannerComponent {
   readonly highlight = input<string>('');
   readonly text = input<string>('');
   readonly actionLabel = input<string>('');
-  readonly action = output<void>();
+  readonly action = output();
 }

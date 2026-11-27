@@ -44,6 +44,13 @@ public static class AuthSetup
                     issuers.Add(configuration["DevAuth:Issuer"] ?? new DevAuthOptions().Issuer);
                 }
 
+                if (issuers.Count > 0 && !jwt.IsRs256 && !string.IsNullOrWhiteSpace(jwt.WebLoginIssuer))
+                {
+                    // Token chat tự cấp sau đăng nhập web (WebLoginTokenIssuer) — cùng khóa HS256.
+                    // Chỉ thêm khi đã kiểm issuer (danh sách rỗng = không kiểm, token nào ký đúng khóa cũng nhận).
+                    issuers.Add(jwt.WebLoginIssuer.Trim());
+                }
+
                 o.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = issuers.Count > 0,

@@ -1,10 +1,14 @@
 import { type AppKey, parseAppKey } from '@phongtot/chat-core';
 import { isInWebView } from '@phongtot/pt-bridge';
 
-/** Tuỳ chọn khởi động đọc từ URL: `?app=customer|broker|host`, `?embed=1`. KHÔNG đọc token từ URL. */
+/**
+ * Tuỳ chọn khởi động đọc từ URL: `?app=customer|broker|host`, `?embed=1`, `?room=<mã phòng>` (nút "Nhắn môi giới" ở trang phòng
+ * phongtot.com → mở hội thoại theo phòng; phòng chưa có môi giới → Phòng Tốt Hỗ trợ). KHÔNG đọc token từ URL.
+ */
 export interface LaunchOptions {
   appKey: Exclude<AppKey, 'admin'>;
   embedded: boolean;
+  roomId: string | null;
 }
 
 function readParam(name: string): string | null {
@@ -31,5 +35,7 @@ export function readLaunchOptions(fallbackApp: string | null = null): LaunchOpti
   if (embedded && typeof document !== 'undefined') {
     document.documentElement.classList.add('pt-embed');
   }
-  return { appKey, embedded };
+  const room = readParam('room')?.trim() ?? '';
+  const roomId = /^[\w.-]{1,64}$/.test(room) ? room : null;
+  return { appKey, embedded, roomId };
 }

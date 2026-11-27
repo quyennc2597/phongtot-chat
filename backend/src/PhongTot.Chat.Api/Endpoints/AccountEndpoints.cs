@@ -5,6 +5,7 @@ using PhongTot.Chat.Service.Common;
 using PhongTot.Chat.Service.Devices;
 using PhongTot.Chat.Service.Moderation;
 using PhongTot.Chat.Service.Participants;
+using PhongTot.Chat.Service.Templates;
 
 namespace PhongTot.Chat.Api.Endpoints;
 
@@ -49,6 +50,50 @@ public static class AccountEndpoints
             .WithName("SearchParticipants")
             .WithTags("Admin")
             .Produces<IReadOnlyList<ParticipantDto>>()
+            .ProducesErrors();
+
+        // Tin soạn sẵn của người đang chat: câu hỏi gợi ý (admin đặt) + mẫu tin cá nhân (môi giới / chủ nhà tự quản lý).
+        api.MapGet("/templates/mine", async (ICurrentUser user, IMyTemplateService templates, CancellationToken ct) =>
+                (await templates.GetAsync(await user.GetActorAsync(ct), ct)).ToHttp())
+            .WithName("GetMyTemplates")
+            .WithTags("Templates")
+            .Produces<MyTemplatesDto>()
+            .ProducesErrors();
+
+        api.MapPost("/templates/mine", async (MyTemplateRequest body, ICurrentUser user, IMyTemplateService templates, CancellationToken ct) =>
+                (await templates.SaveAsync(await user.GetActorAsync(ct), new SaveMyTemplateCommand(null, body.Title, body.Body, body.SortOrder), ct)).ToHttp())
+            .WithName("CreateMyTemplate")
+            .WithTags("Templates")
+            .Produces<MessageTemplateDto>()
+            .ProducesErrors();
+
+        api.MapPut("/templates/mine/{id:int}", async (int id, MyTemplateRequest body, ICurrentUser user, IMyTemplateService templates, CancellationToken ct) =>
+                (await templates.SaveAsync(await user.GetActorAsync(ct), new SaveMyTemplateCommand(id, body.Title, body.Body, body.SortOrder), ct)).ToHttp())
+            .WithName("UpdateMyTemplate")
+            .WithTags("Templates")
+            .Produces<MessageTemplateDto>()
+            .ProducesErrors();
+
+        api.MapPut("/templates/mine/greeting", async (GreetingRequest body, ICurrentUser user, IMyTemplateService templates, CancellationToken ct) =>
+                (await templates.SaveGreetingAsync(await user.GetActorAsync(ct), body.Text, ct)).ToNoContent())
+            .WithName("SaveMyGreeting")
+            .WithTags("Templates")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesErrors();
+
+        // Lời chào của "bên kia" khi mở hội thoại (hiện ở đầu cuộc trò chuyện, không lưu thành tin).
+        api.MapGet("/conversations/{id:guid}/greeting", async (Guid id, ICurrentUser user, IMyTemplateService templates, CancellationToken ct) =>
+                (await templates.GetConversationGreetingAsync(await user.GetActorAsync(ct), id, ct)).ToHttp())
+            .WithName("GetConversationGreeting")
+            .WithTags("Templates")
+            .Produces<ConversationGreetingDto>()
+            .ProducesErrors();
+
+        api.MapDelete("/templates/mine/{id:int}", async (int id, ICurrentUser user, IMyTemplateService templates, CancellationToken ct) =>
+                (await templates.DeleteAsync(await user.GetActorAsync(ct), id, ct)).ToNoContent())
+            .WithName("DeleteMyTemplate")
+            .WithTags("Templates")
+            .Produces(StatusCodes.Status204NoContent)
             .ProducesErrors();
 
         return app;

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, type ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { ConversationStore } from '@phongtot/chat-core';
-import { PtIconComponent, type PtIconName } from '@phongtot/chat-ui';
+import { ConversationStore, logoutWebSession, webAccountView } from '@phongtot/chat-core';
+import { AccountMenuComponent, PtIconComponent, type PtIconName } from '@phongtot/chat-ui/shell';
 import { AdminStore } from '../core/admin.store';
 
 interface NavItem {
@@ -20,12 +20,19 @@ const WORK_WEB = 'https://work.phongtot.com';
  */
 @Component({
   selector: 'pt-admin-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, PtIconComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, PtIconComponent, AccountMenuComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Điện thoại (<768px): thanh trên có nút ☰ mở menu trượt. -->
     <header class="mobile-bar">
-      <button type="button" class="menu-btn" aria-label="Mở menu" [attr.aria-expanded]="menuOpen()" aria-controls="admin-nav" (click)="openMenu()">
+      <button
+        type="button"
+        class="menu-btn"
+        aria-label="Mở menu"
+        [attr.aria-expanded]="menuOpen()"
+        aria-controls="admin-nav"
+        (click)="openMenu()"
+      >
         <pt-icon name="menu" [size]="22" />
         @if (inboxBadge() + flagBadge() > 0) {
           <span class="dot" aria-hidden="true"></span>
@@ -51,7 +58,13 @@ const WORK_WEB = 'https://work.phongtot.com';
           @for (item of nav; track item.label) {
             <li>
               @if (item.route) {
-                <a [routerLink]="item.route" routerLinkActive="active" ariaCurrentWhenActive="page" [attr.title]="item.label" (click)="menuOpen.set(false)">
+                <a
+                  [routerLink]="item.route"
+                  routerLinkActive="active"
+                  ariaCurrentWhenActive="page"
+                  [attr.title]="item.label"
+                  (click)="menuOpen.set(false)"
+                >
                   <pt-icon [name]="item.icon" [size]="20" />
                   <span class="label">{{ item.label }}</span>
                   @if (item.badge === 'inbox' && inboxBadge() > 0) {
@@ -71,6 +84,17 @@ const WORK_WEB = 'https://work.phongtot.com';
           }
         </ul>
       </nav>
+      @if (account; as a) {
+        <pt-account-menu
+          class="account"
+          variant="dark"
+          placement="up"
+          [name]="a.name"
+          [initials]="a.initials"
+          [subtitle]="a.subtitle"
+          (logout)="logout()"
+        />
+      }
     </aside>
     <main class="content">
       <router-outlet />
@@ -140,6 +164,10 @@ const WORK_WEB = 'https://work.phongtot.com';
       font-weight: var(--pt-fw-semibold);
       color: var(--pt-navy);
       background: var(--pt-surface);
+    }
+
+    .account {
+      margin-top: auto;
     }
 
     .label {
@@ -363,9 +391,17 @@ export class AdminShellComponent {
     { label: 'Tin nhắn', icon: 'message', route: '/inbox', href: null, badge: 'inbox' },
     { label: 'Bị gắn cờ', icon: 'flag', route: '/flags', href: null, badge: 'flags' },
     { label: 'Thông báo', icon: 'bell', route: '/broadcasts', href: null, badge: null },
+    { label: 'Mẫu tin', icon: 'file', route: '/templates', href: null, badge: null },
     { label: 'Người dùng', icon: 'user', route: null, href: `${WORK_WEB}/users`, badge: null },
     { label: 'Quản lý phòng', icon: 'home', route: null, href: `${WORK_WEB}/rooms`, badge: null },
   ];
+
+  /** Menu tài khoản (tên + Đăng xuất) khi đăng nhập bằng màn đăng nhập web (không có khi nhúng trong Phòng Tốt for Work). */
+  protected readonly account = webAccountView();
+
+  protected logout(): void {
+    logoutWebSession();
+  }
 
   /** Menu trượt trên điện thoại. */
   protected readonly menuOpen = signal(false);

@@ -23,10 +23,33 @@ public sealed class MessageTemplate
 
     public int SortOrder { get; private set; }
 
-    public static MessageTemplate Create(string title, string body, AppType? target, int sortOrder)
+    public TemplateKind Kind { get; private set; } = TemplateKind.AdminReply;
+
+    /// <summary>Chủ mẫu tin cá nhân (<see cref="TemplateKind.Personal"/>); NULL với mẫu của admin.</summary>
+    public long? OwnerParticipantId { get; private set; }
+
+    public static MessageTemplate Create(string title, string body, AppType? target, int sortOrder, TemplateKind kind = TemplateKind.AdminReply)
     {
-        var template = new MessageTemplate();
+        if (kind == TemplateKind.Personal)
+        {
+            throw new DomainException(DomainErrors.InvalidContent, "Mẫu tin cá nhân phải có người sở hữu.");
+        }
+
+        var template = new MessageTemplate { Kind = kind };
         template.Update(title, body, target, true, sortOrder);
+        return template;
+    }
+
+    /// <summary>Mẫu tin riêng (<see cref="TemplateKind.Personal"/>) hoặc lời chào riêng (<see cref="TemplateKind.Greeting"/>) của môi giới / chủ nhà.</summary>
+    public static MessageTemplate CreatePersonal(long ownerParticipantId, string title, string body, int sortOrder, TemplateKind kind = TemplateKind.Personal)
+    {
+        if (ownerParticipantId <= 0 || kind is not (TemplateKind.Personal or TemplateKind.Greeting))
+        {
+            throw new DomainException(DomainErrors.InvalidContent, "Mẫu tin cá nhân phải có người sở hữu.");
+        }
+
+        var template = new MessageTemplate { Kind = kind, OwnerParticipantId = ownerParticipantId };
+        template.Update(title, body, null, true, sortOrder);
         return template;
     }
 

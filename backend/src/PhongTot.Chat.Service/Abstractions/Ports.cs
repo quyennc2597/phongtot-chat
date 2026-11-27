@@ -126,6 +126,15 @@ public sealed record DepositInfo(string Id, string RoomTitle, decimal Amount, st
 /// Thông tin tài khoản từ pfr-api (hệ thống Phòng Tốt hiện có): dùng khi người nhận chưa từng vào chat
 /// hoặc claim JWT thiếu tên/avatar.
 /// </summary>
+/// <summary>
+/// Đăng nhập bằng tài khoản Phòng Tốt (pfr-api <c>POST /User/Login</c> → SSO). Trả JWT SSO; chat KHÔNG lưu mật khẩu, không lưu token.
+/// Lỗi: <c>invalid_credentials</c> (sai tài khoản / mật khẩu / bị khóa), <c>login_unavailable</c> (pfr-api lỗi / chưa cấu hình).
+/// </summary>
+public interface IPhongTotLogin
+{
+    Task<Result<string>> LoginAsync(string userName, string password, CancellationToken ct);
+}
+
 public interface IUserDirectory
 {
     /// <summary>Có <paramref name="userName"/> → /User/GetProfile?userName=; không có → tra theo id (lỗi → null).</summary>

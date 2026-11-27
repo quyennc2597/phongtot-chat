@@ -11,7 +11,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@phongtot/chat-core': r('./libs/chat-core/src/index.ts'),
+      '@phongtot/chat-ui/shell': r('./libs/chat-ui/src/shell.ts'),
       '@phongtot/chat-ui': r('./libs/chat-ui/src/index.ts'),
+      '@phongtot/chat-feature/login': r('./libs/chat-feature/src/login/index.ts'),
       '@phongtot/chat-feature': r('./libs/chat-feature/src/index.ts'),
       '@phongtot/design-tokens': r('./libs/design-tokens/src/index.ts'),
       '@phongtot/pt-bridge': r('./libs/pt-bridge/src/index.ts'),

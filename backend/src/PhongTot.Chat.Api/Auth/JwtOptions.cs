@@ -28,6 +28,12 @@ public sealed class JwtOptions
 
     public int ClockSkewSeconds { get; set; } = 30;
 
+    /// <summary>
+    /// Issuer của token chat cấp sau đăng nhập web (ADR-0023): chat nhận token SSO TRỰC TIẾP từ pfr-api (server ↔ server, HTTPS) rồi
+    /// cấp token riêng (cùng claim người dùng / role) ký bằng <see cref="SigningKey"/> — không cần khóa SSO để kiểm token đó.
+    /// </summary>
+    public string WebLoginIssuer { get; set; } = "https://chat.phongtot.com/web-login";
+
     public bool IsRs256 => string.Equals(Algorithm, "RS256", StringComparison.OrdinalIgnoreCase);
 
     public IReadOnlyList<string> AllIssuers()

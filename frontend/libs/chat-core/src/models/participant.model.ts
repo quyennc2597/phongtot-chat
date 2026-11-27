@@ -23,14 +23,20 @@ export interface MonitorCountsDto {
   openReports: number;
 }
 
+/** Loại mẫu tin: 1 mẫu tin admin · 2 câu hỏi gợi ý (chip) · 3 mẫu tin cá nhân (môi giới / chủ nhà) · 4 lời chào mở đầu. */
+export const TemplateKind = { AdminReply: 1, QuickQuestion: 2, Personal: 3, Greeting: 4 } as const;
+export type TemplateKind = (typeof TemplateKind)[keyof typeof TemplateKind];
+
 /** Khớp `MessageTemplateDto`. */
 export interface MessageTemplateDto {
   id: number;
   title: string;
   body: string;
+  /** AdminReply: loại NGƯỜI NHẬN · QuickQuestion: vai trò NGƯỜI THẤY · null = mọi vai trò. */
   targetAppType?: AppType | null;
   isActive: boolean;
   sortOrder: number;
+  kind?: TemplateKind;
 }
 
 export interface SaveTemplateRequest {
@@ -39,6 +45,28 @@ export interface SaveTemplateRequest {
   targetAppType: AppType | null;
   isActive: boolean;
   sortOrder: number;
+  kind?: TemplateKind;
+}
+
+/** `GET /api/templates/mine`: câu hỏi gợi ý cho vai trò của mình + mẫu tin cá nhân (môi giới / chủ nhà). */
+export interface MyTemplatesDto {
+  quickQuestions: string[];
+  templates: MessageTemplateDto[];
+  canManage: boolean;
+  /** Lời chào riêng (môi giới / chủ nhà); null = dùng lời chào mặc định của admin. */
+  greeting?: string | null;
+}
+
+/** `GET /api/conversations/{id}/greeting`: lời chào của bên kia (không lưu thành tin). text null = không có. */
+export interface ConversationGreetingDto {
+  text: string | null;
+  senderName: string | null;
+}
+
+export interface SaveMyTemplateRequest {
+  title: string;
+  body: string;
+  sortOrder?: number;
 }
 
 /** Body `POST /api/admin/conversations` (AdminStartConversationCommand). */

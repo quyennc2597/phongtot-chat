@@ -13,6 +13,7 @@ import {
   type ParticipantDto,
   ParticipantStatus,
   type SaveTemplateRequest,
+  TemplateKind,
   newClientMsgId,
 } from '@phongtot/chat-core';
 import { firstValueFrom } from 'rxjs';
@@ -38,9 +39,10 @@ export class AdminStore {
   /** id tin đã được xử lý cờ (ẩn hoặc bỏ qua) trong phiên này. */
   readonly handledFlags = signal<readonly number[]>([]);
 
+  /** Mẫu tin admin dùng khi chat (không gồm câu hỏi gợi ý / lời chào). */
   readonly activeTemplates = computed(() =>
     this.templates()
-      .filter((t) => t.isActive)
+      .filter((t) => t.isActive && (t.kind ?? TemplateKind.AdminReply) === TemplateKind.AdminReply)
       .slice()
       .sort((a, b) => a.sortOrder - b.sortOrder),
   );
@@ -102,7 +104,9 @@ export class AdminStore {
   knownRoomsOf(p: ParticipantDto): RoomOption[] {
     const out = new Map<string, RoomOption>();
     for (const c of this.conversations.conversations()) {
-      const same = (p.participantId !== null && p.participantId !== undefined && c.counterpart.participantId === p.participantId) || c.counterpart.userId === p.userId;
+      const same =
+        (p.participantId !== null && p.participantId !== undefined && c.counterpart.participantId === p.participantId) ||
+        c.counterpart.userId === p.userId;
       if (same && c.contextType === ContextType.Room && c.contextId && !out.has(c.contextId)) {
         out.set(c.contextId, { roomId: c.contextId, title: c.contextTitle ?? c.contextId });
       }

@@ -7,6 +7,7 @@ namespace PhongTot.Chat.Service.Conversations;
 /// <summary>
 /// Mở hoặc tạo hội thoại 1-1. Người nhận chỉ định bằng <c>TargetParticipantId</c> hoặc <c>TargetUserId + TargetAppType</c>.
 /// <c>TargetAppType = Admin</c> → hội thoại hỗ trợ. Có ngữ cảnh Phòng mà không có người nhận → tự tìm môi giới (khách) / chủ nhà (môi giới) của phòng từ pfr-api.
+/// Khách nhắn theo phòng mà phòng CHƯA có môi giới (hoặc không tìm thấy môi giới) → mặc định mở hội thoại với Phòng Tốt Hỗ trợ, giữ ngữ cảnh phòng.
 /// </summary>
 public sealed record StartConversationCommand(
     long? TargetParticipantId,
@@ -61,13 +62,21 @@ public sealed partial class ConversationService
                 return targetRef.Error!;
             }
 
-            var target = await resolver.ResolveAsync(targetRef.Value!, ct);
-            if (!target.IsSuccess)
+            var fromRoom = command.TargetParticipantId is null && string.IsNullOrWhiteSpace(command.TargetUserId);
+            var target = targetRef.Value is { } r ? await resolver.ResolveAsync(r, ct) : Error.NotFound("Phòng chưa có môi giới.");
+            if (target.IsSuccess)
+            {
+                opened = await opener.OpenDirectAsync(sender, target.Value!, command.ContextType, command.ContextId, ct);
+            }
+            else if (fromRoom && actor.AppType == AppType.Customer)
+            {
+                // Không có môi giới để nhắn → Phòng Tốt Hỗ trợ tiếp nhận (khách không bị bỏ lại).
+                opened = await opener.OpenSupportAsync(sender, command.ContextType, command.ContextId, ct);
+            }
+            else
             {
                 return target.Error!;
             }
-
-            opened = await opener.OpenDirectAsync(sender, target.Value!, command.ContextType, command.ContextId, ct);
         }
 
         if (!opened.IsSuccess)
@@ -79,7 +88,8 @@ public sealed partial class ConversationService
         return dto is null ? Error.NotFound() : dto;
     }
 
-    private async Task<Result<ParticipantRef>> BuildTargetAsync(Actor actor, StartConversationCommand command, CancellationToken ct)
+    /// <summary>Người nhận; <c>null</c> = khách nhắn phòng chưa có môi giới (→ hỗ trợ).</summary>
+    private async Task<Result<ParticipantRef?>> BuildTargetAsync(Actor actor, StartConversationCommand command, CancellationToken ct)
     {
         if (command.TargetParticipantId is > 0 || !string.IsNullOrWhiteSpace(command.TargetUserId))
         {
@@ -96,6 +106,7 @@ public sealed partial class ConversationService
         return actor.AppType switch
         {
             AppType.Customer when room.BrokerUserId is not null || room.BrokerUserName is not null => new ParticipantRef(null, room.BrokerUserId, AppType.Broker, room.BrokerUserName),
+            AppType.Customer => Result<ParticipantRef?>.Ok(null),
             AppType.Broker when room.HostUserId is not null || room.HostUserName is not null => new ParticipantRef(null, room.HostUserId, AppType.Host, room.HostUserName),
             _ => Error.Validation("no_room_contact", "Phòng chưa có người phụ trách để nhắn tin."),
         };

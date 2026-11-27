@@ -7,9 +7,9 @@
     "function-disallowed-list": ["rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklch", "oklab", "color-mix"],
     "declaration-property-value-disallowed-list": {
       "/^(color|background|background-color|border|border-color|border-top|border-bottom|border-left|border-right|outline|outline-color|fill|stroke|box-shadow|text-decoration-color|caret-color)$/": [
-        "/#[0-9a-fA-F]{3,8}\b/",
-        "/\b(rgb|rgba|hsl|hsla)\(/",
-        "/\b(black|white|red|green|blue|gray|grey|silver|navy|teal)\b/"
+        "/#[0-9a-fA-F]{3,8}\\b/",
+        "/\\b(rgb|rgba|hsl|hsla)\\(/",
+        "/(^|[\\s,])(black|white|red|green|blue|gray|grey|silver|navy|teal)\\b/"
       ]
     },
     "selector-class-pattern": null,

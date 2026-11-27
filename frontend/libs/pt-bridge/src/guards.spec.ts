@@ -26,7 +26,14 @@ const validWeb: WebToNative[] = [
   { type: 'nav:call', phone: '0901234567' },
   { type: 'nav:back' },
   { type: 'nav:close' },
-  { type: 'file:download', id: 'f1', url: 'https://chat.phongtot.com/files/k?dl=1', fileName: 'a.pdf', mime: 'application/pdf', kind: 'document' },
+  {
+    type: 'file:download',
+    id: 'f1',
+    url: 'https://chat.phongtot.com/files/k?dl=1',
+    fileName: 'a.pdf',
+    mime: 'application/pdf',
+    kind: 'document',
+  },
   { type: 'file:open', id: 'f1', localPath: '/x/a.pdf', mime: 'application/pdf' },
   { type: 'file:share', id: 'f1', localPath: '/x/a.pdf', mime: 'application/pdf' },
 ];

@@ -256,10 +256,13 @@ export class ChatHubService {
     const delays = RECONNECT_DELAYS_MS;
     const delay = delays[Math.min(this.retryAttempt, delays.length - 1)] ?? 30000;
     this.retryAttempt++;
-    this.retryTimer = setTimeout(() => {
-      this.retryTimer = null;
-      void this.connect();
-    }, Math.max(delay, 2000));
+    this.retryTimer = setTimeout(
+      () => {
+        this.retryTimer = null;
+        void this.connect();
+      },
+      Math.max(delay, 2000),
+    );
   }
 
   /** Lấy tin bị lỡ khi mất kết nối (tối đa 500 tin / lượt, lặp khi hasMore). */

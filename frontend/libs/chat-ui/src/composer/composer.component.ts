@@ -76,11 +76,16 @@ export interface ComposerTemplate {
         }
       </div>
     }
-    @if (templates().length > 0) {
+    @if (templates().length > 0 || canManageTemplates()) {
       <div class="chips templates" role="group" aria-label="Mẫu tin">
         <span class="tpl-label">Mẫu tin:</span>
         @for (t of templates(); track t.id) {
           <button type="button" class="chip teal" [disabled]="disabled()" (click)="useTemplate(t)">{{ t.label }}</button>
+        }
+        @if (canManageTemplates()) {
+          <button type="button" class="chip manage" (click)="manageTemplates.emit()">
+            {{ templates().length > 0 ? 'Quản lý' : '+ Tạo mẫu tin' }}
+          </button>
         }
       </div>
     }
@@ -88,7 +93,9 @@ export interface ComposerTemplate {
       <div class="replying" role="status">
         <pt-icon name="reply" [size]="16" />
         <div class="r-body">
-          <span class="r-title">Đang trả lời <b>{{ r.senderName }}</b></span>
+          <span class="r-title"
+            >Đang trả lời <b>{{ r.senderName }}</b></span
+          >
           <span class="r-text">{{ r.preview }}</span>
         </div>
         <button type="button" class="r-close" aria-label="Huỷ trả lời" (click)="cancelReply.emit()">
@@ -206,6 +213,11 @@ export interface ComposerTemplate {
     .chip.teal {
       border-color: var(--pt-teal);
       color: var(--pt-teal-dark);
+    }
+
+    .chip.manage {
+      border-style: dashed;
+      color: var(--pt-muted);
     }
 
     .tpl-label {
@@ -393,6 +405,9 @@ export class ComposerComponent {
   readonly placeholder = input<string>('Nhập tin nhắn...');
   readonly quickReplies = input<readonly string[]>([]);
   readonly templates = input<readonly ComposerTemplate[]>([]);
+  /** Hiện chip "Quản lý" / "+ Tạo mẫu tin" (môi giới, chủ nhà) → phát `manageTemplates`. */
+  readonly canManageTemplates = input<boolean>(false);
+  readonly manageTemplates = output();
   readonly disabled = input<boolean>(false);
   /** true trong WebView: bấm ảnh → `requestImage` (native chọn + upload) thay vì input file. */
   readonly nativePicker = input<boolean>(false);
@@ -404,12 +419,12 @@ export class ComposerComponent {
   readonly send = output<string>();
   /** Bấm × trên thanh "Đang trả lời" hoặc Esc. */
   readonly cancelReply = output();
-  readonly typing = output<void>();
+  readonly typing = output();
   readonly pickImages = output<File[]>();
   readonly pickFiles = output<File[]>();
-  readonly requestImage = output<void>();
-  readonly roomCard = output<void>();
-  readonly plus = output<void>();
+  readonly requestImage = output();
+  readonly roomCard = output();
+  readonly plus = output();
 
   protected readonly text = signal('');
   /** Ảnh dán từ clipboard: hiện xem trước, CHỈ gửi khi bấm Enter / "Gửi" (Esc hoặc × để bỏ). */

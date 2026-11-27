@@ -47,4 +47,21 @@
       <ResolvedFileToPublish Include="@(_PtAdminFile)" RelativePath="wwwroot\admin\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     </ItemGroup>
   </Target>
+
+  <!--
+    Visual Studio (F5 / Ctrl+F5, Debug): build giao diện bản dev vào frontend/dist/ (appsettings.Development.json đọc từ đó)
+    → bấm Run là chạy cả backend lẫn frontend. Chỉ build lại khi mã giao diện đổi (Inputs/Outputs). CLI / CI không chạy bước này.
+    Node.js lấy từ C:\Program Files\nodejs (Visual Studio có thể mang PATH cũ).
+  -->
+  <ItemGroup Condition="'$(BuildingInsideVisualStudio)' == 'true' AND '$(Configuration)' == 'Debug'">
+    <_PtFrontendSource Include="$(FrontendRoot)apps\**\*;$(FrontendRoot)libs\**\*;$(FrontendRoot)angular.json;$(FrontendRoot)package.json;$(FrontendRoot)tsconfig.json" />
+  </ItemGroup>
+
+  <Target Name="BuildFrontendDev" BeforeTargets="Build" Condition="'$(BuildingInsideVisualStudio)' == 'true' AND '$(Configuration)' == 'Debug' AND '$(BuildFrontend)' == 'true'" Inputs="@(_PtFrontendSource)" Outputs="$(FrontendRoot)dist\chat-web\browser\index.html;$(FrontendRoot)dist\admin\browser\index.html">
+    <Message Importance="high" Text="Phòng Tốt Chat: build giao diện (chat-web + admin, bản dev)..." />
+    <Exec Command="set &quot;PATH=C:\Program Files\nodejs;%PATH%&quot; &amp;&amp; npm ci" WorkingDirectory="$(FrontendRoot)" Condition="!Exists('$(FrontendRoot)node_modules')" />
+    <Exec Command="set &quot;PATH=C:\Program Files\nodejs;%PATH%&quot; &amp;&amp; npm run build:host:dev" WorkingDirectory="$(FrontendRoot)" />
+    <!-- Angular không ghi lại index.html khi không đổi → chạm vào để lần build sau thấy đã mới. -->
+    <Touch Files="$(FrontendRoot)dist\chat-web\browser\index.html;$(FrontendRoot)dist\admin\browser\index.html" ContinueOnError="true" />
+  </Target>
 </Project>

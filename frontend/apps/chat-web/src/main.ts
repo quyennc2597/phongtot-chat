@@ -1,21 +1,38 @@
 import { isDevMode } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
+import type { AppKey } from '@phongtot/chat-core';
 import { isInWebView } from '@phongtot/pt-bridge';
 import { AppComponent } from './app/app.component';
 import { chatWebConfig } from './app/app.config';
 import { readLaunchOptions } from './app/core/launch-options';
 
+/** Tài khoản seed gợi ý trên màn đăng nhập bản dev (backend dev nhận mật khẩu bất kỳ). */
+const DEV_ACCOUNTS = ['hoanganh', 'tuan.broker', 'lan.host', 'quocbao', 'thuha.admin'];
+
+/**
+ * Hai cách vào chat:
+ *  1. WebView (app Phòng Tốt): native truyền token + vai trò (`?app=`) qua pt-bridge → khởi động luôn.
+ *  2. Web: trang host đã có phiên (`window.PhongTotSession`) → khởi động luôn; chưa có → cookie phiên / màn đăng nhập Phòng Tốt.
+ *     MỌI loại tài khoản đăng nhập được; nhiều vai trò thì chọn; chọn "Quản trị" → chuyển sang /admin/.
+ */
 async function main(): Promise<void> {
-  // Chỉ khi `ng serve` (dev) và KHÔNG ở trong WebView (WebView: token do native gửi qua `auth:token`):
-  // giả lập đăng nhập Phòng Tốt bằng /dev/token. Bản build production không chạy nhánh này.
-  if (isDevMode() && !isInWebView() && !(window as unknown as { PhongTotSession?: unknown }).PhongTotSession) {
-    const { installDevSession } = await import('./dev-session');
-    if (!installDevSession()) {
-      return; // đang hiện bảng chọn tài khoản
+  let chosen: AppKey | null = null;
+  if (!isInWebView() && !(window as unknown as { PhongTotSession?: unknown }).PhongTotSession) {
+    // Dev + `?as=<userId>`: vào nhanh bằng /dev/token (test E2E). Bản production không có nhánh này.
+    const quickDev = isDevMode() && new URLSearchParams(window.location.search).has('as');
+    if (quickDev) {
+      const { installDevSession } = await import('./dev-session');
+      installDevSession();
+    } else {
+      const { startWebSession } = await import('@phongtot/chat-feature/login');
+      chosen = await startWebSession({ here: 'web', subtitle: 'Chat', devAccounts: isDevMode() ? DEV_ACCOUNTS : [] });
     }
   }
-  // Chế độ 1 (web độc lập) và 3 (WebView: ?embed=1&app=broker|host|customer).
-  await bootstrapApplication(AppComponent, chatWebConfig(readLaunchOptions()));
+  const launch = readLaunchOptions(chosen);
+  if (chosen && chosen !== 'admin') {
+    launch.appKey = chosen; // vai trò người dùng vừa chọn thắng `?app=` trên URL
+  }
+  await bootstrapApplication(AppComponent, chatWebConfig(launch));
 }
 
 main().catch((err: unknown) => console.error(err));

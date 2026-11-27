@@ -25,13 +25,7 @@ export function compareConversations(a: ConversationListItemDto, b: Conversation
 
 /** Bỏ dấu tiếng Việt + chữ thường để tìm kiếm cục bộ. */
 export function normalizeSearch(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase()
-    .trim();
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
 }
 
 /** Xem trước tin cuối cho danh sách: text → nội dung; ảnh → "[Ảnh]"... */

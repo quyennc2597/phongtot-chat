@@ -11,7 +11,10 @@ export function initialsOf(name: string | null | undefined, appType?: AppType | 
   if (appType === AppType.Admin) {
     return 'PT';
   }
-  const words = (name ?? '').trim().split(/\s+/).filter((w) => w.length > 0);
+  const words = (name ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
   if (words.length === 0) {
     return '?';
   }
@@ -25,7 +28,10 @@ export function initialsOf(name: string | null | undefined, appType?: AppType | 
 
 /** Tên ngắn (từ cuối) cho "Tuấn đang nhập...". */
 export function shortName(name: string | null | undefined): string {
-  const words = (name ?? '').trim().split(/\s+/).filter((w) => w.length > 0);
+  const words = (name ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
   return words[words.length - 1] ?? '';
 }
 

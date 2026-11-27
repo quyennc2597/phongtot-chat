@@ -5,13 +5,17 @@ import { CHAT_CONFIG } from '../config/chat-config';
 import {
   type AppType,
   type ConversationDetailDto,
+  type ConversationGreetingDto,
   type ConversationFilterKey,
   type ConversationListItemDto,
   type ConversationPage,
   type ConversationRoomDto,
   type DownloadUrlDto,
   type MessagePage,
+  type MessageTemplateDto,
+  type MyTemplatesDto,
   type ParticipantDto,
+  type SaveMyTemplateRequest,
   type ReportReason,
   type StartConversationRequest,
   type SyncResult,
@@ -65,8 +69,8 @@ export class ChatApiService {
     return this.http.get<MessagePage>(`${this.base}/conversations/${encodeURIComponent(conversationId)}/messages`, { params });
   }
 
-  markRead(conversationId: string, lastMessageId: number): Observable<void> {
-    return this.http.post<void>(`${this.base}/conversations/${encodeURIComponent(conversationId)}/read`, { lastMessageId });
+  markRead(conversationId: string, lastMessageId: number): Observable<unknown> {
+    return this.http.post(`${this.base}/conversations/${encodeURIComponent(conversationId)}/read`, { lastMessageId });
   }
 
   getUnreadCount(): Observable<UnreadCountDto> {
@@ -91,27 +95,55 @@ export class ChatApiService {
     return this.http.get<DownloadUrlDto>(`${this.base}/files/${attachmentId}/download-url`);
   }
 
-  reportMessage(messageId: number, reason: ReportReason, note: string | null): Observable<void> {
-    return this.http.post<void>(`${this.base}/messages/${messageId}/report`, { reason, note });
+  reportMessage(messageId: number, reason: ReportReason, note: string | null): Observable<unknown> {
+    return this.http.post(`${this.base}/messages/${messageId}/report`, { reason, note });
   }
 
   /** Chặn — backend bắt buộc query `conversationId` (hội thoại Direct chung của hai người). */
-  block(participantId: number, conversationId: string): Observable<void> {
+  block(participantId: number, conversationId: string): Observable<unknown> {
     const params = new HttpParams().set('conversationId', conversationId);
-    return this.http.post<void>(`${this.base}/blocks/${participantId}`, {}, { params });
+    return this.http.post(`${this.base}/blocks/${participantId}`, {}, { params });
   }
 
-  unblock(participantId: number): Observable<void> {
-    return this.http.delete<void>(`${this.base}/blocks/${participantId}`);
+  unblock(participantId: number): Observable<unknown> {
+    return this.http.delete(`${this.base}/blocks/${participantId}`);
   }
 
-  registerDevice(token: string, platform: number): Observable<void> {
-    return this.http.post<void>(`${this.base}/devices`, { token, platform });
+  registerDevice(token: string, platform: number): Observable<unknown> {
+    return this.http.post(`${this.base}/devices`, { token, platform });
   }
 
   searchParticipants(appType: AppType, q: string): Observable<ParticipantDto[]> {
     const params = new HttpParams().set('appType', String(appType)).set('q', q);
     return this.http.get<ParticipantDto[]>(`${this.base}/participants/search`, { params });
+  }
+
+  // ---------------------------------------------------------------- tin soạn sẵn (ADR-0025)
+
+  /** Câu hỏi gợi ý cho vai trò hiện tại + mẫu tin cá nhân (môi giới / chủ nhà). */
+  getMyTemplates(): Observable<MyTemplatesDto> {
+    return this.http.get<MyTemplatesDto>(`${this.base}/templates/mine`);
+  }
+
+  createMyTemplate(body: SaveMyTemplateRequest): Observable<MessageTemplateDto> {
+    return this.http.post<MessageTemplateDto>(`${this.base}/templates/mine`, body);
+  }
+
+  updateMyTemplate(id: number, body: SaveMyTemplateRequest): Observable<MessageTemplateDto> {
+    return this.http.put<MessageTemplateDto>(`${this.base}/templates/mine/${id}`, body);
+  }
+
+  deleteMyTemplate(id: number): Observable<unknown> {
+    return this.http.delete(`${this.base}/templates/mine/${id}`);
+  }
+
+  /** Lời chào riêng (rỗng = dùng mặc định của admin). */
+  saveMyGreeting(text: string): Observable<unknown> {
+    return this.http.put(`${this.base}/templates/mine/greeting`, { text });
+  }
+
+  getConversationGreeting(conversationId: string): Observable<ConversationGreetingDto> {
+    return this.http.get<ConversationGreetingDto>(`${this.base}/conversations/${encodeURIComponent(conversationId)}/greeting`);
   }
 
   /** Kết quả xử lý file sau khi tus upload xong (404 khi server đang xử lý / hết hạn). */

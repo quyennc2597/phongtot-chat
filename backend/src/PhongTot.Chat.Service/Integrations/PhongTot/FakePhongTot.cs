@@ -34,6 +34,8 @@ public static class FakePhongTotData
     public static readonly IReadOnlyList<RoomInfo> Rooms =
     [
         new("suha-phu-my-p402", "suha-home-phu-my", "Suha Home Phú Mỹ - Nam Từ Liêm", "P.402", "Ngõ 32 Phú Mỹ, Mỹ Đình 2, Nam Từ Liêm, Hà Nội", 3_500_000m, 1, null, "seed-broker-tuan", "seed-host-lan", ["Ban công", "Nuôi mèo nhỏ"]) { BrokerUserName = "tuan.broker", HostUserName = "lan.host" },
+        // Phòng CHƯA có môi giới (chủ nhà tự quản lý): khách bấm "Nhắn" → Phòng Tốt Hỗ trợ tiếp nhận.
+        new("cau-giay-p101", null, "Nhà riêng Cầu Giấy", "P.101", "Dịch Vọng Hậu, Cầu Giấy, Hà Nội", 3_000_000m, 1, null, null, "seed-host-thanhthu", []) { HostUserName = "thanhthu.host" },
     ];
 
     /// <summary>Lịch hẹn giả: 17:30 giờ VN (10:30 UTC) của "hôm nay" theo <see cref="IClock"/> (L-06 — không dùng DateTime.UtcNow).</summary>

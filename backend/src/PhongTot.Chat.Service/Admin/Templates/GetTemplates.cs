@@ -2,8 +2,11 @@ using PhongTot.Chat.Service.Common;
 
 namespace PhongTot.Chat.Service.Admin.Templates;
 
-/// <summary>(Admin) Danh sách mẫu tin dùng nhanh, lọc theo loại người nhận.</summary>
-public sealed record GetTemplatesQuery(AppType? TargetAppType, bool IncludeInactive = false);
+/// <summary>
+/// (Admin) Mẫu tin admin (<see cref="TemplateKind.AdminReply"/>) và câu hỏi gợi ý (<see cref="TemplateKind.QuickQuestion"/>), lọc theo vai trò.
+/// <paramref name="Kinds"/> rỗng / null → chỉ mẫu tin admin (giữ hành vi cũ). Mẫu tin cá nhân của môi giới KHÔNG trả ở đây.
+/// </summary>
+public sealed record GetTemplatesQuery(AppType? TargetAppType, bool IncludeInactive = false, IReadOnlyCollection<TemplateKind>? Kinds = null);
 
 public sealed partial class TemplateService
 {
@@ -14,7 +17,8 @@ public sealed partial class TemplateService
             return denied;
         }
 
-        var items = await adminRepository.GetTemplatesAsync(query.TargetAppType, query.IncludeInactive, ct);
+        IReadOnlyCollection<TemplateKind> kinds = query.Kinds is { Count: > 0 } k ? k : [TemplateKind.AdminReply];
+        var items = await adminRepository.GetTemplatesAsync(kinds, query.TargetAppType, query.IncludeInactive, ct);
         return Result<IReadOnlyList<MessageTemplateDto>>.Ok(items);
     }
 }

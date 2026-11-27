@@ -1,7 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { AppType, BridgeFacade, ChatHubService, ContextType, ConversationStore } from '@phongtot/chat-core';
-import { PtIconComponent, type PtIconName } from '@phongtot/chat-ui';
+import {
+  AppType,
+  BridgeFacade,
+  ChatHubService,
+  ContextType,
+  ConversationStore,
+  logoutWebSession,
+  webAccountView,
+} from '@phongtot/chat-core';
+import { AccountMenuComponent, PtIconComponent, type PtIconName } from '@phongtot/chat-ui/shell';
 import { LAUNCH_OPTIONS_TOKEN } from './core/launch-token';
 import { LayoutService } from './core/layout.service';
 
@@ -21,7 +29,7 @@ const PHONGTOT_WEB = 'https://phongtot.com';
  */
 @Component({
   selector: 'pt-root',
-  imports: [RouterOutlet, PtIconComponent],
+  imports: [RouterOutlet, PtIconComponent, AccountMenuComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (showWebHeader()) {
@@ -42,12 +50,18 @@ const PHONGTOT_WEB = 'https://phongtot.com';
               <span class="badge" [attr.aria-label]="unread() + ' tin chưa đọc'">{{ unread() }}</span>
             }
           </a>
-          <a class="me" [href]="home + '/tai-khoan'" aria-label="Tài khoản"><pt-icon name="user" [size]="18" /></a>
+          @if (account; as a) {
+            <pt-account-menu [name]="a.name" [initials]="a.initials" [subtitle]="a.subtitle" (logout)="logout()" />
+          } @else {
+            <a class="me" [href]="home + '/tai-khoan'" aria-label="Tài khoản"><pt-icon name="user" [size]="18" /></a>
+          }
         </div>
       </header>
     }
     @if (connection() === 'reconnecting' || connection() === 'disconnected') {
-      <p class="conn" role="status">{{ connection() === 'reconnecting' ? 'Đang kết nối lại…' : 'Mất kết nối – tin sẽ được gửi khi có mạng' }}</p>
+      <p class="conn" role="status">
+        {{ connection() === 'reconnecting' ? 'Đang kết nối lại…' : 'Mất kết nối – tin sẽ được gửi khi có mạng' }}
+      </p>
     }
     <main class="main" [class.with-tabs]="showTabBar()">
       <router-outlet />
@@ -81,6 +95,8 @@ export class AppComponent {
   private readonly hub = inject(ChatHubService);
 
   protected readonly home = PHONGTOT_WEB;
+  /** Đăng nhập bằng màn đăng nhập web → menu tài khoản (tên + Đăng xuất); trang host / WebView → không có. */
+  protected readonly account = webAccountView();
   protected readonly unread = this.conversations.totalUnread;
   protected readonly connection = this.hub.connectionState;
   protected readonly showWebHeader = computed(() => this.layout.desktop() && !this.launch.embedded);
@@ -95,6 +111,9 @@ export class AppComponent {
   ];
 
   constructor() {
+    if (this.launch.roomId) {
+      void this.handleChatOpen(undefined, this.launch.roomId);
+    }
     effect(() => {
       const req = this.bridge.chatOpenRequest();
       if (!req) {
@@ -105,6 +124,10 @@ export class AppComponent {
         void this.handleChatOpen(req.conversationId, req.roomId, req.targetUserId);
       });
     });
+  }
+
+  protected logout(): void {
+    logoutWebSession();
   }
 
   private async handleChatOpen(conversationId?: string, roomId?: string, targetUserId?: string): Promise<void> {

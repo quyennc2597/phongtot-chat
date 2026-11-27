@@ -1,0 +1,76 @@
+{
+  "base": "http://localhost:5082",
+  "date": "2026-11-27T01:33:27.748Z",
+  "results": [
+    {
+      "title": "Admin: trang Mẫu tin có 3 tab (Mẫu tin admin · Câu hỏi gợi ý · Lời chào) + dữ liệu mặc định",
+      "status": "pass",
+      "detail": "Mẫu tin admin · 3 | Câu hỏi gợi ý · 5 | Lời chào · 3",
+      "ms": 684,
+      "shot": "01-admin-greetings.png"
+    },
+    {
+      "title": "Admin thêm câu hỏi gợi ý cho Khách hàng",
+      "status": "pass",
+      "detail": "\"Phòng có máy giặt không? #yevn\"",
+      "ms": 357,
+      "shot": "02-admin-quick-added.png"
+    },
+    {
+      "title": "Khách mở chat Phòng Tốt Hỗ trợ → thấy LỜI CHÀO (có tên khách) + chip câu hỏi gợi ý (có câu admin vừa thêm)",
+      "status": "pass",
+      "detail": "\"Phòng Tốt Hỗ trợ · Lời chào tự động Chào e2e-khach-mautin-yevn! Phòng Tốt Hỗ trợ có thể gi…\"; 6 câu hỏi gợi ý",
+      "ms": 615,
+      "shot": "03-customer-greeting.png"
+    },
+    {
+      "title": "Khách bấm chip câu hỏi → gửi ngay; lời chào KHÔNG thành tin (admin không thấy trong hội thoại)",
+      "status": "pass",
+      "detail": "tin câu hỏi tới admin; lời chào chỉ hiện phía khách",
+      "ms": 618,
+      "shot": null
+    },
+    {
+      "title": "Môi giới Tuấn: nút \"Mẫu tin của tôi\" → đặt lời chào riêng + thêm mẫu tin",
+      "status": "pass",
+      "detail": "",
+      "ms": 942,
+      "shot": "04-broker-my-templates.png"
+    },
+    {
+      "title": "Môi giới mở hội thoại → hàng \"Mẫu tin:\" có mẫu vừa tạo + \"Quản lý\"; bấm mẫu → chèn vào ô soạn (chưa gửi)",
+      "status": "pass",
+      "detail": "nội dung mẫu nằm trong ô soạn để sửa trước khi gửi",
+      "ms": 559,
+      "shot": "05-broker-composer-template.png"
+    },
+    {
+      "title": "Khách mới nhắn phòng của Tuấn (?room=suha-phu-my-p402) → thấy LỜI CHÀO RIÊNG của Tuấn, có tên khách",
+      "status": "pass",
+      "detail": "\"Nguyễn Minh Tuấn · Lời chào tự động Chào e2e-khach-tuan-yevn, mình là Tuấn #yevn — cần tư vấn phòng …\"",
+      "ms": 574,
+      "shot": "06-customer-broker-greeting.png"
+    },
+    {
+      "title": "Khách không quản lý được mẫu tin (API trả 403)",
+      "status": "pass",
+      "detail": "HTTP 403",
+      "ms": 4,
+      "shot": null
+    },
+    {
+      "title": "Dọn dữ liệu thử: xoá mẫu tin, bỏ lời chào riêng của Tuấn, tắt câu hỏi thử",
+      "status": "pass",
+      "detail": "",
+      "ms": 447,
+      "shot": null
+    },
+    {
+      "title": "Không có lỗi JavaScript",
+      "status": "pass",
+      "detail": "",
+      "ms": 1,
+      "shot": null
+    }
+  ]
+}

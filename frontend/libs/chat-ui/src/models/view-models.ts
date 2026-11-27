@@ -127,3 +127,16 @@ export interface MessageRow {
   dateLabel: string | null;
   message: MessageView | null;
 }
+
+/** Header hội thoại (web chat, WebView, admin hộp thư + giám sát) — dựng bằng `toConversationHeaderView`. */
+export interface ConversationHeaderView {
+  title: string;
+  initials: string;
+  avatarUrl: string | null;
+  role: RoleKind | null;
+  /** Nhãn vai trò cạnh tên (chỉ admin); null → ẩn. */
+  roleLabel: string | null;
+  online: boolean;
+  /** Dòng phụ: trạng thái online / "Giám sát · chỉ đọc". */
+  subtitle: string;
+}

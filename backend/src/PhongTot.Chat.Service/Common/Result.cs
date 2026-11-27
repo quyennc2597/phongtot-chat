@@ -20,6 +20,8 @@ public sealed record Error(string Code, string Message, ErrorKind Kind)
     public static Error Forbidden(string code, string message) => new(code, message, ErrorKind.Forbidden);
 
     public static Error Conflict(string code, string message) => new(code, message, ErrorKind.Conflict);
+
+    public static Error Unavailable(string code, string message) => new(code, message, ErrorKind.Unavailable);
 }
 
 /// <summary>Kết quả use case: thành công kèm giá trị hoặc lỗi kèm mã. Không ném exception cho lỗi nghiệp vụ thường.</summary>

@@ -42,7 +42,8 @@ export function decodeNativeToWeb(data: unknown): NativeToWeb | null {
  * Ném lỗi nếu message sai hợp đồng — lỗi lập trình phía native, nên phát hiện sớm.
  */
 export function encodeNativeToWeb(msg: NativeToWeb): string {
-  if (!isNativeToWeb(msg)) throw new TypeError(`pt-bridge: message native→web sai hợp đồng (type=${String((msg as { type?: unknown }).type)})`);
+  if (!isNativeToWeb(msg))
+    throw new TypeError(`pt-bridge: message native→web sai hợp đồng (type=${String((msg as { type?: unknown }).type)})`);
   const literal = toJsStringLiteral(JSON.stringify(msg));
   // Nếu web chưa sẵn sàng thì đệm vào hàng đợi; `true;` ở cuối là yêu cầu của react-native-webview.
   return (

@@ -4,8 +4,8 @@ using PhongTot.Chat.Service.Common;
 
 namespace PhongTot.Chat.Service.Admin.Templates;
 
-/// <summary>(Admin) Tạo (Id = null, POST) hoặc sửa (PUT) mẫu tin.</summary>
-public sealed record SaveTemplateCommand(int? Id, string Title, string Body, AppType? TargetAppType, bool IsActive = true, int SortOrder = 0);
+/// <summary>(Admin) Tạo (Id = null, POST) hoặc sửa (PUT) mẫu tin admin / câu hỏi gợi ý. Sửa không đổi được loại (<see cref="Kind"/> chỉ dùng khi tạo).</summary>
+public sealed record SaveTemplateCommand(int? Id, string Title, string Body, AppType? TargetAppType, bool IsActive = true, int SortOrder = 0, TemplateKind Kind = TemplateKind.AdminReply);
 
 public sealed class SaveTemplateValidator : AbstractValidator<SaveTemplateCommand>
 {
@@ -14,8 +14,17 @@ public sealed class SaveTemplateValidator : AbstractValidator<SaveTemplateComman
         RuleFor(x => x.Title).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Body).NotEmpty().MaximumLength(2000);
         RuleFor(x => x.TargetAppType).Must(t => t is null or AppType.Customer or AppType.Broker or AppType.Host)
+            .When(x => x.Kind != TemplateKind.Greeting)
             .WithMessage("Loại người nhận không hợp lệ.");
+        // Lời chào mặc định: bên CHÀO là Phòng Tốt Hỗ trợ (Admin), môi giới hoặc chủ nhà.
+        RuleFor(x => x.TargetAppType).Must(t => t is AppType.Admin or AppType.Broker or AppType.Host)
+            .When(x => x.Kind == TemplateKind.Greeting)
+            .WithMessage("Chọn lời chào của Phòng Tốt Hỗ trợ, môi giới hoặc chủ nhà.");
+        RuleFor(x => x.Body).MaximumLength(500).When(x => x.Kind == TemplateKind.Greeting).WithMessage("Lời chào tối đa 500 ký tự.");
         RuleFor(x => x.SortOrder).InclusiveBetween(0, 10_000);
+        RuleFor(x => x.Kind).Must(k => k is TemplateKind.AdminReply or TemplateKind.QuickQuestion or TemplateKind.Greeting).WithMessage("Loại mẫu tin không hợp lệ.");
+        // Câu hỏi gợi ý hiện thành chip → ngắn.
+        RuleFor(x => x.Body).MaximumLength(150).When(x => x.Kind == TemplateKind.QuickQuestion).WithMessage("Câu hỏi gợi ý tối đa 150 ký tự.");
     }
 }
 
@@ -37,7 +46,7 @@ public sealed partial class TemplateService
         if (command.Id is { } id)
         {
             var existing = await adminRepository.FindTemplateAsync(id, ct);
-            if (existing is null)
+            if (existing is null || existing.OwnerParticipantId is not null)
             {
                 return Error.NotFound("Không tìm thấy mẫu tin.");
             }
@@ -47,7 +56,7 @@ public sealed partial class TemplateService
         }
         else
         {
-            template = MessageTemplate.Create(command.Title, command.Body, command.TargetAppType, command.SortOrder);
+            template = MessageTemplate.Create(command.Title, command.Body, command.TargetAppType, command.SortOrder, command.Kind);
             if (!command.IsActive)
             {
                 template.Update(command.Title, command.Body, command.TargetAppType, isActive: false, command.SortOrder);
@@ -62,9 +71,9 @@ public sealed partial class TemplateService
             command.Id is null ? AdminActions.CreateTemplate : AdminActions.UpdateTemplate,
             AuditTargets.Template,
             template.Id.ToString(CultureInfo.InvariantCulture),
-            new { title = template.Title, target = template.TargetAppType, isActive = template.IsActive });
+            new { kind = template.Kind, title = template.Title, target = template.TargetAppType, isActive = template.IsActive });
         await unitOfWork.SaveChangesAsync(ct);
 
-        return new MessageTemplateDto(template.Id, template.Title, template.Body, template.TargetAppType, template.IsActive, template.SortOrder);
+        return new MessageTemplateDto(template.Id, template.Title, template.Body, template.TargetAppType, template.IsActive, template.SortOrder, template.Kind);
     }
 }

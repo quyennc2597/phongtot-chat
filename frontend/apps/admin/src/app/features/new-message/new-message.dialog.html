@@ -86,7 +86,9 @@
     <div class="select">
       <pt-icon name="home" [size]="16" />
       <select id="nm-room" #room [disabled]="rooms().length === 0" (change)="roomId.set(room.value)">
-        <option value="" [selected]="roomId() === ''">{{ rooms().length === 0 ? 'Chưa có phòng đã trao đổi' : '— Không gắn phòng —' }}</option>
+        <option value="" [selected]="roomId() === ''">
+          {{ rooms().length === 0 ? 'Chưa có phòng đã trao đổi' : '— Không gắn phòng —' }}
+        </option>
         @for (r of rooms(); track r.roomId) {
           <option [value]="r.roomId" [selected]="r.roomId === roomId()">{{ r.title }}</option>
         }
@@ -95,7 +97,15 @@
     </div>
     <label class="manual" for="nm-room-code">
       Hoặc nhập mã phòng
-      <input #roomCode id="nm-room-code" type="text" maxlength="64" placeholder="Mã phòng, vd 402" [value]="manualRoom()" (input)="manualRoom.set(roomCode.value)" />
+      <input
+        #roomCode
+        id="nm-room-code"
+        type="text"
+        maxlength="64"
+        placeholder="Mã phòng, vd 402"
+        [value]="manualRoom()"
+        (input)="manualRoom.set(roomCode.value)"
+      />
     </label>
 
     <div class="step row">

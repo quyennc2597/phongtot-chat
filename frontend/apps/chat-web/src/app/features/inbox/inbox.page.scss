@@ -1,4 +1,5 @@
 // Mobile (Main.png, 390×844): 1 cột. Desktop (WebChat.png, 1440): lưới 360px + phần còn lại, gap 16px, max 1360px.
+// Ô tìm kiếm, chip, danh sách: <pt-conversation-list> (libs/chat-ui) — không viết lại ở đây.
 :host {
   display: flex;
   flex: 1;
@@ -28,6 +29,24 @@
   }
 }
 
+.head-actions {
+  display: flex;
+  gap: var(--pt-space-2);
+  align-items: center;
+}
+
+.tpl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--pt-touch);
+  height: var(--pt-touch);
+  border: 0;
+  border-radius: 50%;
+  color: var(--pt-muted);
+  background: none;
+}
+
 .compose {
   display: inline-flex;
   align-items: center;
@@ -40,72 +59,17 @@
   background: var(--pt-teal-50);
 }
 
-.search {
+.empty-cta {
   display: flex;
-  gap: var(--pt-space-2);
+  flex-direction: column;
+  gap: var(--pt-space-3);
   align-items: center;
-  height: var(--pt-touch);
-  margin: 0 var(--pt-space-4) var(--pt-space-3);
-  padding: 0 var(--pt-space-3);
-  border-radius: var(--pt-radius-input);
-  color: var(--pt-muted);
-  background: var(--pt-input);
+  margin-top: var(--pt-space-4);
 
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    border: 0;
-    outline: 0;
-    font-size: var(--pt-fs-body);
-    color: var(--pt-ink);
-    background: transparent;
-  }
-
-  input::placeholder {
-    color: var(--pt-muted);
-  }
-}
-
-.chips {
-  display: flex;
-  gap: var(--pt-space-2);
-  padding: 0 var(--pt-space-4) var(--pt-space-3);
-  overflow-x: auto;
-}
-
-.chip {
-  flex: none;
-  height: var(--pt-chip-height);
-  padding: 0 var(--pt-space-4);
-  border: 1px solid var(--pt-border);
-  border-radius: var(--pt-radius-chip);
-  font-size: var(--pt-fs-body);
-  font-weight: var(--pt-fw-medium);
-  color: var(--pt-ink);
-  background: var(--pt-surface);
-
-  &.active {
-    border-color: var(--pt-ink);
-    font-weight: var(--pt-fw-bold);
-    color: var(--pt-on-accent);
-    background: var(--pt-ink);
-  }
-}
-
-.viewport {
-  flex: 1;
-  min-height: 0;
-  border-top: 1px solid var(--pt-divider);
-}
-
-.state {
-  padding: var(--pt-space-6) var(--pt-space-4);
-  color: var(--pt-muted);
-  text-align: center;
-
-  button {
-    margin-top: var(--pt-space-3);
+  p {
+    max-width: 300px;
+    font-size: var(--pt-fs-sub);
+    line-height: 1.5;
   }
 }
 
@@ -157,15 +121,6 @@
     h1 {
       font-size: var(--pt-fs-h1-web);
     }
-  }
-
-  .search {
-    margin: 0 var(--pt-space-4) var(--pt-space-4);
-    border-radius: var(--pt-radius-button);
-  }
-
-  .viewport {
-    border-top: 0;
   }
 
   .detail {

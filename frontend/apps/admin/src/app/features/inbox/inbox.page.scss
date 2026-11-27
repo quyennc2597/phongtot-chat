@@ -1,3 +1,5 @@
+// Bố cục Hộp thư + Giám sát (monitor.page dùng chung file này).
+// Ô tìm kiếm, chip, danh sách: <pt-conversation-list variant="admin"> (libs/chat-ui) — không viết lại ở đây.
 :host {
   display: flex;
   flex: 1;
@@ -22,63 +24,6 @@
   border: 1px solid var(--pt-border);
   border-radius: var(--pt-radius-panel);
   background: var(--pt-surface);
-}
-
-.search {
-  display: flex;
-  gap: var(--pt-space-2);
-  align-items: center;
-  height: var(--pt-touch);
-  margin: var(--pt-space-3) var(--pt-space-3) var(--pt-space-2);
-  padding: 0 var(--pt-space-3);
-  border-radius: var(--pt-radius-button);
-  color: var(--pt-muted);
-  background: var(--pt-input);
-
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    border: 0;
-    outline: 0;
-    background: transparent;
-  }
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 var(--pt-space-3) var(--pt-space-3);
-  border-bottom: 1px solid var(--pt-divider);
-}
-
-.chip {
-  height: 34px;
-  padding: 0 var(--pt-space-3);
-  border: 1px solid var(--pt-border);
-  border-radius: var(--pt-radius-chip);
-  font-size: var(--pt-fs-sub);
-  color: var(--pt-ink);
-  background: var(--pt-surface);
-
-  &.active {
-    border-color: var(--pt-navy);
-    font-weight: var(--pt-fw-semibold);
-    color: var(--pt-on-accent);
-    background: var(--pt-navy);
-  }
-}
-
-.viewport {
-  flex: 1;
-  min-height: 0;
-}
-
-.empty {
-  padding: var(--pt-space-5);
-  color: var(--pt-muted);
-  text-align: center;
 }
 
 .detail {
@@ -135,15 +80,4 @@
     gap: 0;
     padding: 0 var(--pt-space-2) var(--pt-space-2);
   }
-}
-
-// Vùng chạm ≥ 44px (PROMPT mục 7) mà vẫn giữ kích thước hiển thị như mockup.
-.chip {
-  position: relative;
-}
-
-.chip::after {
-  position: absolute;
-  inset: -6px -2px;
-  content: '';
 }

@@ -105,6 +105,10 @@ internal sealed class MessageTemplateConfiguration : IEntityTypeConfiguration<Me
         builder.Property(t => t.TargetAppType).HasColumnType("tinyint");
         builder.Property(t => t.IsActive).IsRequired();
         builder.Property(t => t.SortOrder).HasDefaultValue(0);
+        // Default DB chỉ để điền dòng cũ khi migrate; EF luôn ghi giá trị Kind của entity.
+        builder.Property(t => t.Kind).HasColumnType("tinyint").HasDefaultValue(TemplateKind.AdminReply).ValueGeneratedNever().IsRequired();
+        builder.Property(t => t.OwnerParticipantId);
+        builder.HasIndex(t => new { t.Kind, t.OwnerParticipantId }).HasDatabaseName("IX_MessageTemplates_Kind_Owner");
     }
 }
 

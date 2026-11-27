@@ -83,30 +83,55 @@ describe('toMessageView', () => {
 
   it('thẻ phòng, lịch hẹn, phiếu cọc, video, file, vị trí, tin ẩn', () => {
     const room = toMessageView(
-      msg(1, { type: MessageType.RoomCard, payload: JSON.stringify({ roomId: 'r1', buildingName: 'Suha Home', priceFrom: 3500000, availableRooms: 1 }) }),
+      msg(1, {
+        type: MessageType.RoomCard,
+        payload: JSON.stringify({ roomId: 'r1', buildingName: 'Suha Home', priceFrom: 3500000, availableRooms: 1 }),
+      }),
       false,
       opts,
     );
     expect(room.room).toMatchObject({ price: 'từ 3.500.000đ', availability: 'Còn 1 phòng' });
 
     const appt = toMessageView(
-      msg(2, { type: MessageType.Appointment, payload: JSON.stringify({ appointmentId: 'a', time: at(17, 30), place: 'Suha Home Phú Mỹ', status: 'Confirmed' }) }),
+      msg(2, {
+        type: MessageType.Appointment,
+        payload: JSON.stringify({ appointmentId: 'a', time: at(17, 30), place: 'Suha Home Phú Mỹ', status: 'Confirmed' }),
+      }),
       false,
       opts,
     );
-    expect(appt.appointment).toEqual({ id: 'a', status: 'confirmed', title: 'Lịch xem phòng đã xác nhận', subtitle: '17:30 hôm nay · Suha Home Phú Mỹ' });
+    expect(appt.appointment).toEqual({
+      id: 'a',
+      status: 'confirmed',
+      title: 'Lịch xem phòng đã xác nhận',
+      subtitle: '17:30 hôm nay · Suha Home Phú Mỹ',
+    });
 
     const dep = toMessageView(
-      msg(3, { type: MessageType.Deposit, payload: JSON.stringify({ depositId: 'd', roomTitle: 'P.402', amount: 3500000, status: 'pending_host', customerName: 'Hoàng Anh' }) }),
+      msg(3, {
+        type: MessageType.Deposit,
+        payload: JSON.stringify({ depositId: 'd', roomTitle: 'P.402', amount: 3500000, status: 'pending_host', customerName: 'Hoàng Anh' }),
+      }),
       true,
       opts,
     );
     expect(dep.deposit).toMatchObject({ amount: '3.500.000đ', statusLabel: 'Chờ chủ nhà xác nhận', pending: true });
 
-    const video = toMessageView(msg(4, { type: MessageType.Video, payload: JSON.stringify({ attachmentId: 1, key: 'k', thumbKey: 't1', durationSec: 42 }) }), true, opts);
+    const video = toMessageView(
+      msg(4, { type: MessageType.Video, payload: JSON.stringify({ attachmentId: 1, key: 'k', thumbKey: 't1', durationSec: 42 }) }),
+      true,
+      opts,
+    );
     expect(video.video).toEqual({ posterUrl: 'https://x/t1', duration: '0:42' });
 
-    const file = toMessageView(msg(5, { type: MessageType.File, payload: JSON.stringify({ attachmentId: 2, key: 'f', fileName: 'hop-dong.pdf', size: 2048, mime: 'application/pdf' }) }), true, opts);
+    const file = toMessageView(
+      msg(5, {
+        type: MessageType.File,
+        payload: JSON.stringify({ attachmentId: 2, key: 'f', fileName: 'hop-dong.pdf', size: 2048, mime: 'application/pdf' }),
+      }),
+      true,
+      opts,
+    );
     expect(file.file).toEqual({ attachmentId: 2, name: 'hop-dong.pdf', size: '2 KB', mime: 'application/pdf' });
 
     const loc = toMessageView(msg(6, { type: MessageType.Location, payload: JSON.stringify({ lat: 21, lng: 105 }) }), true, opts);
@@ -126,7 +151,12 @@ describe('toMessageView', () => {
 describe('buildMessageRows', () => {
   it('chèn nhãn ngày, gộp ảnh liền nhau, đánh dấu Đã xem', () => {
     const img = (id: number, minute: number): ChatMessage =>
-      msg(id, { type: MessageType.Image, content: null, payload: JSON.stringify({ attachmentId: id, key: `k${id}` }), createdAt: at(16, minute) });
+      msg(id, {
+        type: MessageType.Image,
+        content: null,
+        payload: JSON.stringify({ attachmentId: id, key: `k${id}` }),
+        createdAt: at(16, minute),
+      });
     const rows = buildMessageRows(
       [
         msg(1, { createdAt: at(10, 0, 18) }),
@@ -148,14 +178,22 @@ describe('buildMessageRows', () => {
   });
 
   it('collectMedia', () => {
-    const media = collectMedia([msg(1, { type: MessageType.Image, payload: JSON.stringify({ attachmentId: 1, key: 'k' }) }), msg(2)], { k: 'u' });
+    const media = collectMedia([msg(1, { type: MessageType.Image, payload: JSON.stringify({ attachmentId: 1, key: 'k' }) }), msg(2)], {
+      k: 'u',
+    });
     expect(media).toEqual([{ key: 'k', url: 'u', alt: 'Ảnh 1' }]);
   });
 });
 
 describe('trả lời tin', () => {
   const img = (id: number, patch: Partial<ChatMessage> = {}): ChatMessage =>
-    msg(id, { type: MessageType.Image, content: null, payload: JSON.stringify({ attachmentId: id, key: `k${id}` }), createdAt: at(16, 38), ...patch });
+    msg(id, {
+      type: MessageType.Image,
+      content: null,
+      payload: JSON.stringify({ attachmentId: id, key: `k${id}` }),
+      createdAt: at(16, 38),
+      ...patch,
+    });
 
   it('bong bóng có trích dẫn; tin gốc đã ẩn hiện "không còn hiển thị"', () => {
     const rows = buildMessageRows(

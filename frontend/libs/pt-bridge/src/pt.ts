@@ -225,11 +225,7 @@ export function createPt(initial: Partial<PtConfig> = {}): Pt {
   }
 
   /** Gửi yêu cầu rồi chờ một message native loại `type`, có timeout. */
-  function waitFor<T extends NativeToWebType>(
-    type: T,
-    timeoutMs: number,
-    send: () => boolean,
-  ): Promise<MessageOf<NativeToWeb, T>> {
+  function waitFor<T extends NativeToWebType>(type: T, timeoutMs: number, send: () => boolean): Promise<MessageOf<NativeToWeb, T>> {
     return new Promise((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const stop = listen(
@@ -312,9 +308,9 @@ export function createPt(initial: Partial<PtConfig> = {}): Pt {
 
     getLocation() {
       if (isInWebView()) {
-        return waitFor('location:result', cfg.locationTimeoutMs, () =>
-          postToNative({ type: 'location:request' }),
-        ).then(({ lat, lng, accuracy }) => ({ lat, lng, accuracy }));
+        return waitFor('location:result', cfg.locationTimeoutMs, () => postToNative({ type: 'location:request' })).then(
+          ({ lat, lng, accuracy }) => ({ lat, lng, accuracy }),
+        );
       }
       return locateWeb(cfg.locationTimeoutMs);
     },

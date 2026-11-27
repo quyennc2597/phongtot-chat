@@ -25,6 +25,7 @@ using PhongTot.Chat.Service.Messages;
 using PhongTot.Chat.Service.Moderation;
 using PhongTot.Chat.Service.Notifications;
 using PhongTot.Chat.Service.Participants;
+using PhongTot.Chat.Service.Templates;
 using FileOptions = PhongTot.Chat.Service.Files.FileOptions;
 
 namespace PhongTot.Chat.Service;
@@ -65,6 +66,7 @@ public static class ChatServiceCollectionExtensions
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IAdminService, AdminService>();
         services.AddScoped<ITemplateService, TemplateService>();
+        services.AddScoped<IMyTemplateService, MyTemplateService>();
         services.AddScoped<IBroadcastService, BroadcastService>();
 
         // Helper dùng chung giữa các service.
@@ -132,6 +134,7 @@ public static class ChatServiceCollectionExtensions
         var section = configuration.GetSection(PhongTotOptions.SectionName);
         services.Configure<PhongTotOptions>(section);
         var options = section.Get<PhongTotOptions>() ?? new PhongTotOptions();
+        AddPfrLogin(services, options);
 
         if (options.UseFake)
         {
@@ -157,6 +160,36 @@ public static class ChatServiceCollectionExtensions
         services.AddScoped<IRoomCatalog, PfrRoomCatalog>();
         services.AddSingleton<IAppointmentGateway, PfrAppointmentGateway>();
         services.AddSingleton<IDepositGateway, PfrDepositGateway>();
+    }
+
+    /// <summary>
+    /// Đăng nhập web qua pfr-api <c>/User/Login</c>: <c>PhongTot:LoginBaseUrl</c>, không có thì <c>ApiBaseUrl</c> (khi không dùng dữ liệu giả).
+    /// Client riêng: không gửi ServiceToken, KHÔNG retry (mỗi lần bấm "Đăng nhập" chỉ gọi pfr-api một lần). Không có URL → Api tự chọn
+    /// (dev: tài khoản seed; khác: báo chưa cấu hình).
+    /// </summary>
+    private static void AddPfrLogin(IServiceCollection services, PhongTotOptions options)
+    {
+        string? raw = options.LoginBaseUrl;
+        if (string.IsNullOrWhiteSpace(raw) && !options.UseFake)
+        {
+            raw = options.ApiBaseUrl;
+        }
+
+        if (!Uri.TryCreate(raw, UriKind.Absolute, out var baseUri))
+        {
+            return;
+        }
+
+        if (!string.Equals(baseUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) && !baseUri.IsLoopback)
+        {
+            throw new InvalidOperationException("PhongTot:LoginBaseUrl phải là https (mật khẩu đi qua kết nối này).");
+        }
+
+        services.AddHttpClient<IPhongTotLogin, PfrLoginClient>(http =>
+        {
+            http.BaseAddress = baseUri; // gốc domain pfr-api, vd. https://pfr.phongtot.com
+            http.Timeout = TimeSpan.FromSeconds(Math.Clamp(options.TimeoutSeconds, 2, 60));
+        });
     }
 
     private static void AddPfrApiClient(IServiceCollection services, PhongTotOptions options)

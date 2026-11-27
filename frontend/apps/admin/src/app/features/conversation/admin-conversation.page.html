@@ -1,27 +1,12 @@
 <section class="chat" aria-labelledby="ac-title">
-  <header class="head">
-    <button type="button" class="icon-btn back" aria-label="Quay lại danh sách" (click)="backToList()">
-      <pt-icon name="chevron-left" />
-    </button>
-    <pt-avatar [initials]="initials()" [url]="cp()?.avatarUrl ?? null" [size]="40" [role]="role()" [admin]="true" />
-    <div class="who">
-      <p class="name-line">
-        <span id="ac-title" class="name">{{ readOnly() ? pairTitle() : name() }}</span>
-        @if (!readOnly() && roleText()) {
-          <pt-role-tag [role]="role()" [label]="roleText()" [admin]="true" />
-        }
-      </p>
-      @if (!readOnly() && presence()) {
-        <p class="presence">
-          @if (cp()?.isOnline) {
-            <span class="dot" aria-hidden="true"></span>
-          }
-          {{ presence() }}
-        </p>
-      } @else if (readOnly()) {
-        <p class="presence">Giám sát · chỉ đọc</p>
-      }
-    </div>
+  <pt-conversation-header
+    variant="admin"
+    titleId="ac-title"
+    backLabel="Quay lại danh sách"
+    [view]="header()"
+    [showBack]="true"
+    (back)="backToList()"
+  >
     <div class="actions">
       @if (readOnly()) {
         <button type="button" class="pt-btn" aria-label="Xuất lịch sử" title="Xuất lịch sử" (click)="exportHistory()">
@@ -50,7 +35,7 @@
         <pt-icon name="info" [size]="18" />
       </button>
     </div>
-  </header>
+  </pt-conversation-header>
 
   @if (conv()?.contextTitle; as ctx) {
     <pt-context-banner variant="context" prefix="Liên quan:" [highlight]="ctx" actionLabel="Xem phòng" (action)="openContextRoom()" />
@@ -69,7 +54,10 @@
     variant="admin"
     appointmentVariant="web"
     [conversationId]="id()"
-    [rows]="rows()"
+    [conversation]="conv()"
+    [admin]="true"
+    [senderNames]="true"
+    [clearedFlags]="handledFlags()"
     [canSend]="!readOnly()"
     [gridColumns]="3"
     [withAvatars]="true"
@@ -78,12 +66,13 @@
     [placeholder]="placeholder()"
     [templates]="templates()"
     [showRoomButton]="true"
+    [greeting]="false"
     (hideFlagged)="hideFlag($event)"
     (dismissFlagged)="dismissFlag($event)"
-    (download)="download($event)"
     (openRoom)="openRoomAdmin($event.roomId)"
     (openDeposit)="openDeposit($event)"
-    (roomCard)="sendRoomCard()"
+    (appointmentAction)="flash('Thao tác lịch hẹn thực hiện trong Phòng Tốt for Work.')"
+    (notice)="flash($event)"
   >
     @if (notice(); as n) {
       <p class="notice" role="status">{{ n }}</p>
@@ -95,14 +84,26 @@
   <!-- Nền tối chỉ để bấm chuột ra ngoài; bàn phím / trình đọc màn hình dùng nút × hoặc Esc. -->
   <button type="button" class="side-backdrop" tabindex="-1" aria-hidden="true" (click)="sideOpen.set(false)"></button>
 }
-<aside id="ac-side" class="side" tabindex="-1" [class.open]="sideOpen()" aria-label="Thông tin người đang nhắn" (keydown.escape)="sideOpen.set(false)">
+<aside
+  id="ac-side"
+  class="side"
+  tabindex="-1"
+  [class.open]="sideOpen()"
+  aria-label="Thông tin người đang nhắn"
+  (keydown.escape)="sideOpen.set(false)"
+>
   <button #sideClose type="button" class="icon-btn side-close" aria-label="Đóng thông tin" (click)="sideOpen.set(false)">
     <pt-icon name="close" [size]="18" />
   </button>
   <section class="profile">
     <pt-avatar [initials]="initials()" [url]="cp()?.avatarUrl ?? null" [size]="56" [role]="role()" [admin]="true" />
     <h2>{{ name() }}</h2>
-    <p>{{ roleText() }}@if (cp()?.phoneMasked) {<span> · {{ cp()?.phoneMasked }}</span>}</p>
+    <p>
+      {{ roleText() }}
+      @if (cp()?.phoneMasked) {
+        <span> · {{ cp()?.phoneMasked }}</span>
+      }
+    </p>
     <button type="button" class="link" (click)="viewProfile()">Xem hồ sơ</button>
   </section>
 
@@ -117,7 +118,14 @@
               <strong>{{ p.name }}</strong>
               <small>{{ p.description }}</small>
             </span>
-            <button type="button" class="pt-btn pt-btn--teal-outline small" [attr.aria-label]="'Nhắn ' + p.name" (click)="messageRelated(p)">Nhắn</button>
+            <button
+              type="button"
+              class="pt-btn pt-btn--teal-outline small"
+              [attr.aria-label]="'Nhắn ' + p.name"
+              (click)="messageRelated(p)"
+            >
+              Nhắn
+            </button>
           </li>
         }
       </ul>
@@ -147,7 +155,13 @@
       <h3>Phòng liên quan</h3>
       <p>{{ r.title }}</p>
       @if (r.price || r.availability) {
-        <p class="muted">{{ r.price }}@if (r.price && r.availability) {<span> · </span>}{{ r.availability }}</p>
+        <p class="muted">
+          {{ r.price }}
+          @if (r.price && r.availability) {
+            <span> · </span>
+          }
+          {{ r.availability }}
+        </p>
       }
       <button type="button" class="link" (click)="openRoomAdmin(r.roomId)">Mở trong quản lý phòng</button>
     </section>

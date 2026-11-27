@@ -16,6 +16,9 @@ public static class RateLimitPolicies
     /// <summary>GET /files (ẩn danh, chữ ký HMAC) — theo IP thật (sau UseForwardedHeaders).</summary>
     public const string Files = "files";
 
+    /// <summary>POST /api/auth/login (ẩn danh) — 10 lần / 5 phút / IP, chống dò mật khẩu.</summary>
+    public const string Login = "login";
+
     public static IServiceCollection AddChatRateLimiting(this IServiceCollection services)
     {
         services.AddRateLimiter(o =>
@@ -39,6 +42,9 @@ public static class RateLimitPolicies
             o.AddPolicy(Files, ctx => RateLimitPartition.GetFixedWindowLimiter(
                 "ip:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            o.AddPolicy(Login, ctx => RateLimitPartition.GetFixedWindowLimiter(
+                "login-ip:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
             o.OnRejected = async (ctx, ct) =>
             {
                 if (ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retry))

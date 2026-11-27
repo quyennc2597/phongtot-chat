@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Đăng nhập web — 2026-11-27</title>
+<style>body{font:14px system-ui;margin:24px;max-width:1100px}td{vertical-align:top;padding:8px;border-bottom:1px solid #ddd}
+.fail td:first-child{color:#c00}.pass td:first-child{color:#080}.d{color:#666;margin:4px 0}img{max-width:420px;border:1px solid #ccc;margin-top:6px}</style>
+<h1>Đăng nhập web bằng tài khoản Phòng Tốt — 13/13 đạt</h1><p>http://localhost:5082 · 17:34:10 26/11/2026</p>
+<table><tr class="pass"><td>✔</td><td>Web chat: chưa đăng nhập → hiện màn đăng nhập (không vào thẳng chat)<div class="d">form "Số điện thoại hoặc tên đăng nhập" + "Mật khẩu"</div><img src="img/01-web-login.png" alt=""></td><td>521 ms</td></tr>
+<tr class="pass"><td>✔</td><td>Sai tài khoản → báo lỗi của Phòng Tốt, vẫn ở màn đăng nhập<div class="d">"Không tìm thấy tài khoản trên hệ thống"</div><img src="img/02-web-login-error.png" alt=""></td><td>149 ms</td></tr>
+<tr class="pass"><td>✔</td><td>KHÁCH HÀNG ("hoanganh", 1 vai trò) → vào thẳng danh sách tin nhắn, X-App-Type = customer<div class="d">không hỏi vai trò; danh sách hội thoại tải được</div></td><td>161 ms</td></tr>
+<tr class="pass"><td>✔</td><td>Tải lại trang → vẫn đăng nhập (cookie HttpOnly); JS không đọc được token<div class="d">cookie pt_chat_session: HttpOnly, SameSite=Strict, Path=/api/auth</div></td><td>70 ms</td></tr>
+<tr class="pass"><td>✔</td><td>Menu tài khoản trên header hiện tên + vai trò; Đăng xuất → màn đăng nhập; tải lại vẫn ở màn đăng nhập<div class="d">menu: "Hoàng Anh
+Khách thuê · hoanganh"; cookie đã xoá</div><img src="img/03-web-account-menu.png" alt=""></td><td>351 ms</td></tr>
+<tr class="pass"><td>✔</td><td>MÔI GIỚI + CHỦ NHÀ ("quocbao") → màn chọn vai trò (Khách thuê · Môi giới · Chủ nhà)<div class="d">Khách thuê · Môi giới · Chủ nhà</div><img src="img/04-web-choose-role.png" alt=""></td><td>187 ms</td></tr>
+<tr class="pass"><td>✔</td><td>Chọn "Môi giới" → chat với X-App-Type = broker; tải lại giữ đúng vai trò<div class="d">vai trò nhớ ở cookie HttpOnly pt_chat_app (không phải token)</div></td><td>2537 ms</td></tr>
+<tr class="pass"><td>✔</td><td>ADMIN đăng nhập ở web chat ("thuha.admin") → chọn "Quản trị" → sang /admin/ không phải đăng nhập lại<div class="d">vai trò: Khách thuê · Quản trị (Phòng Tốt Hỗ trợ) → Hộp thư admin</div><img src="img/05-web-choose-admin.png" alt=""></td><td>609 ms</td></tr>
+<tr class="pass"><td>✔</td><td>/admin/: chưa đăng nhập → màn đăng nhập "Quản trị chat"<div class="d"></div><img src="img/06-admin-login.png" alt=""></td><td>478 ms</td></tr>
+<tr class="pass"><td>✔</td><td>KHÁCH HÀNG đăng nhập ở /admin/ ("hoanganh") → đăng nhập được, sang web chat với vai trò khách<div class="d">không vào giao diện quản trị; chat với tư cách khách</div><img src="img/07-admin-customer-redirect.png" alt=""></td><td>1543 ms</td></tr>
+<tr class="pass"><td>✔</td><td>ADMIN đăng nhập thẳng ở /admin/ → Hộp thư; menu tài khoản ở sidebar → Đăng xuất về màn đăng nhập<div class="d">đã đăng xuất khỏi admin</div><img src="img/08-admin-account-menu.png" alt=""></td><td>771 ms</td></tr>
+<tr class="pass"><td>✔</td><td>Điện thoại (375px): màn đăng nhập không tràn; menu tài khoản ở đầu danh sách → Đăng xuất<div class="d"></div><img src="img/09-phone-account-menu.png" alt=""></td><td>747 ms</td></tr>
+<tr class="pass"><td>✔</td><td>Không có lỗi JavaScript<div class="d"></div></td><td>0 ms</td></tr></table>

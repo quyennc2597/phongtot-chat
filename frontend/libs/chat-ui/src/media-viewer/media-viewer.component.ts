@@ -95,7 +95,7 @@ export class MediaViewerComponent {
   readonly video = input<boolean>(false);
   readonly alt = input<string>('Ảnh trong tin nhắn');
 
-  readonly closed = output<void>();
+  readonly closed = output();
 
   /** Chỉ đóng khi bấm vào vùng tối, không đóng khi bấm vào ảnh / nút. */
   protected onBackdrop(event: MouseEvent): void {

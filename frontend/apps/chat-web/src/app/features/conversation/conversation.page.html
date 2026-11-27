@@ -1,22 +1,11 @@
 <section class="chat" aria-labelledby="conv-title">
-  <header class="head">
-    @if (!layout.desktop()) {
-      <button type="button" class="icon-btn" aria-label="Quay lại" (click)="back()">
-        <pt-icon name="chevron-left" />
-      </button>
-    }
-    <pt-avatar [initials]="initials()" [url]="counterpart()?.avatarUrl ?? null" [size]="layout.desktop() ? 44 : 40" [role]="role()" />
-    <div class="who">
-      <h2 id="conv-title">{{ title() }}</h2>
-      @if (presence()) {
-        <p class="presence">
-          @if (counterpart()?.isOnline) {
-            <span class="dot" aria-hidden="true"></span>
-          }
-          {{ presence() }}
-        </p>
-      }
-    </div>
+  <pt-conversation-header
+    titleId="conv-title"
+    [view]="header()"
+    [variant]="layout.desktop() ? 'web' : 'mobile'"
+    [showBack]="!layout.desktop()"
+    (back)="back()"
+  >
     <div class="actions">
       @if (layout.desktop()) {
         <button type="button" class="pt-btn" (click)="call()">
@@ -32,7 +21,13 @@
         </button>
       }
       @if (!layout.wide() && (layout.desktop() || hostPair())) {
-        <button type="button" class="icon-btn" aria-label="Thông tin cuộc trò chuyện" [attr.aria-expanded]="drawerOpen()" (click)="drawerOpen.set(true)">
+        <button
+          type="button"
+          class="icon-btn"
+          aria-label="Thông tin cuộc trò chuyện"
+          [attr.aria-expanded]="drawerOpen()"
+          (click)="drawerOpen.set(true)"
+        >
           <pt-icon name="info" [size]="22" />
         </button>
       }
@@ -65,7 +60,7 @@
         }
       </div>
     </div>
-  </header>
+  </pt-conversation-header>
 
   @if (hostPair()) {
     <pt-context-banner variant="safety" text="Đặt cọc và thanh toán qua Phòng Tốt để được bảo vệ quyền lợi." />
@@ -82,27 +77,24 @@
   <pt-chat-thread
     class="thread"
     [conversationId]="id()"
-    [rows]="rows()"
+    [senderNames]="hostPair()"
     [variant]="composerVariant()"
     [canSend]="canSend()"
     [gridColumns]="layout.desktop() ? 3 : 2"
     [withAvatars]="hostPair()"
     [appointmentVariant]="layout.desktop() ? 'web' : 'mobile'"
     [canRespond]="isHostApp"
-    [typingName]="typingName()"
     [placeholder]="placeholder()"
     [quickReplies]="quickReplies()"
-    [nativePicker]="nativePicker()"
+    [templates]="myTemplates()"
+    [canManageTemplates]="canManageTemplates()"
     [showPlus]="!hostPair()"
     [showRoomButton]="hostPair()"
-    (download)="download($event)"
-    (openLocation)="openLocation($event)"
     (openRoom)="openRoom($event.roomId, $event.buildingId)"
     (openDeposit)="openDeposit($event)"
-    (appointmentAction)="onAppointment($event)"
-    (requestImage)="requestImage()"
-    (plus)="requestImage()"
-    (roomCard)="sendRoomCard()"
+    (appointmentAction)="onAppointment()"
+    (notice)="flash($event)"
+    (manageTemplates)="openTemplates()"
   >
     @if (notice(); as n) {
       <p class="notice" role="status">{{ n }}</p>
@@ -127,7 +119,15 @@
   </aside>
 } @else if (drawerOpen()) {
   <button type="button" class="backdrop" tabindex="-1" aria-label="Đóng thông tin phòng" (click)="drawerOpen.set(false)"></button>
-  <aside class="drawer" role="dialog" aria-modal="true" aria-label="Thông tin phòng" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="drawerOpen.set(false)">
+  <aside
+    class="drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Thông tin phòng"
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="true"
+    (keydown.escape)="drawerOpen.set(false)"
+  >
     <button type="button" class="icon-btn close" aria-label="Đóng" (click)="drawerOpen.set(false)">
       <pt-icon name="close" />
     </button>
@@ -159,7 +159,13 @@
         <legend class="pt-visually-hidden">Lý do báo cáo</legend>
         @for (r of reasons; track r.value) {
           <label class="radio">
-            <input type="radio" name="reason" [value]="r.value" [checked]="reportReason() === r.value" (change)="reportReason.set(r.value)" />
+            <input
+              type="radio"
+              name="reason"
+              [value]="r.value"
+              [checked]="reportReason() === r.value"
+              (change)="reportReason.set(r.value)"
+            />
             {{ r.label }}
           </label>
         }
@@ -178,4 +184,3 @@
     }
   </div>
 }
-

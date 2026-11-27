@@ -147,7 +147,12 @@ export interface ImageOpenEvent {
             </button>
           }
           @default {
-            <span>{{ m.time }}@if (m.seen) {<span> · Đã xem</span>}</span>
+            <span
+              >{{ m.time }}
+              @if (m.seen) {
+                <span> · Đã xem</span>
+              }
+            </span>
           }
         }
       </p>

@@ -2,30 +2,24 @@
 
 <div class="layout" [class.has-child]="hasChild()">
   <section class="list" aria-label="Hộp thư của tôi">
-    <div class="search">
-      <pt-icon name="search" [size]="18" />
-      <label for="admin-search" class="pt-visually-hidden">Tìm hội thoại</label>
-      <input #search id="admin-search" type="search" autocomplete="off" placeholder="Tên, SĐT, mã tòa nhà..." [value]="keyword()" (input)="onSearch(search.value)" />
-    </div>
-    <div class="chips" role="radiogroup" aria-label="Lọc theo vai trò">
-      @for (chip of chips; track chip.label) {
-        <button type="button" role="radio" class="chip" [class.active]="role() === chip.role" [attr.aria-checked]="role() === chip.role" (click)="setRole(chip.role)">
-          {{ chip.label }}
-        </button>
-      }
-    </div>
-    @if (!loading() && items().length === 0) {
-      <p class="empty">Không có hội thoại.</p>
-    }
-    <cdk-virtual-scroll-viewport class="viewport" [itemSize]="80" (scrolledIndexChange)="onScrolledIndex($event)">
-      <pt-conversation-item
-        *cdkVirtualFor="let c of items(); trackBy: trackById"
-        [item]="c"
-        [selected]="c.id === selectedId()"
-        variant="admin"
-        (selectItem)="open($event)"
-      />
-    </cdk-virtual-scroll-viewport>
+    <pt-conversation-list
+      variant="admin"
+      searchPlaceholder="Tên, SĐT, mã tòa nhà..."
+      chipsLabel="Lọc theo vai trò"
+      emptyText="Không có hội thoại."
+      noMatchText="Không có hội thoại."
+      [items]="items()"
+      [selectedId]="selectedId()"
+      [keyword]="keyword()"
+      [chips]="chips"
+      [activeChip]="activeChip()"
+      [loading]="loading()"
+      (keywordChange)="setKeyword($event)"
+      (searchSettled)="reload()"
+      (chipChange)="setRole($event)"
+      (selectItem)="open($event)"
+      (nearEnd)="loadMore()"
+    />
   </section>
 
   <section class="detail">

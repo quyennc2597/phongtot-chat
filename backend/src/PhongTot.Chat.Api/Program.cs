@@ -5,6 +5,7 @@ using Hangfire;
 using Hangfire.Dashboard;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi.Models;
 using OpenTelemetry.Metrics;
@@ -76,6 +77,17 @@ builder.Services.ConfigureHttpJsonOptions(o => ConfigureJson(o.SerializerOptions
 
 // ---- Auth: JWT Phòng Tốt, policy ChatUser / ChatAdmin ----
 builder.Services.AddChatAuthentication(configuration, builder.Environment);
+
+// ---- Đăng nhập web: pfr-api /User/Login (tầng Service, PhongTot:LoginBaseUrl / ApiBaseUrl); dev chưa đặt LoginBaseUrl → tài khoản seed ----
+builder.Services.AddScoped<WebLoginTokenIssuer>();
+if (DevAuthOptions.IsActive(configuration, builder.Environment) && string.IsNullOrWhiteSpace(configuration["PhongTot:LoginBaseUrl"]))
+{
+    builder.Services.AddScoped<IPhongTotLogin, DevPhongTotLogin>();
+}
+else
+{
+    builder.Services.TryAddScoped<IPhongTotLogin, UnavailablePhongTotLogin>();
+}
 
 // ---- SignalR + realtime ----
 builder.Services.AddSignalR(o =>
@@ -228,6 +240,7 @@ app.MapAccountEndpoints();
 app.MapFileEndpoints();
 app.MapTusEndpoints();
 app.MapAdminEndpoints();
+app.MapAuthEndpoints();
 
 // S-01 / #26: /dev/token chỉ khi Development + DevAuth:Enabled + PhongTot:UseFake + khóa "DEV-ONLY-…".
 if (DevAuthOptions.IsActive(configuration, app.Environment))

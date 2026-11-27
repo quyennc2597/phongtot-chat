@@ -75,7 +75,10 @@ export class ChatSession {
         this.canSend.update((all) => ({ ...all, [conversationId]: d.canSend }));
       })
       .catch((err: unknown) => console.warn('[chat] tải chi tiết hội thoại lỗi', err));
-    await Promise.all([detailTask, this.messageStore.load(conversationId).catch((err: unknown) => console.warn('[chat] tải tin lỗi', err))]);
+    await Promise.all([
+      detailTask,
+      this.messageStore.load(conversationId).catch((err: unknown) => console.warn('[chat] tải tin lỗi', err)),
+    ]);
     await this.markRead(conversationId);
   }
 

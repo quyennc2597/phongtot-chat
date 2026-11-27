@@ -1,14 +1,9 @@
+import { ChangeDetectionStrategy, Component, type ElementRef, afterRenderEffect, input, output, untracked, viewChild } from '@angular/core';
 import {
-  ChangeDetectionStrategy,
-  Component,
-  type ElementRef,
-  afterRenderEffect,
-  input,
-  output,
-  untracked,
-  viewChild,
-} from '@angular/core';
-import { type AppointmentAction, AppointmentCardComponent, type AppointmentCardVariant } from '../appointment-card/appointment-card.component';
+  type AppointmentAction,
+  AppointmentCardComponent,
+  type AppointmentCardVariant,
+} from '../appointment-card/appointment-card.component';
 import { DateChipComponent } from '../date-chip/date-chip.component';
 import { DepositCardComponent } from '../deposit-card/deposit-card.component';
 import { FlaggedMessageComponent } from '../flagged-message/flagged-message.component';
@@ -238,7 +233,7 @@ export class MessageListComponent {
 
   /** Bấm "Trả lời" trên một tin. */
   readonly reply = output<MessageView>();
-  readonly loadOlder = output<void>();
+  readonly loadOlder = output();
   readonly retry = output<string[]>();
   readonly openImage = output<ImageOpenEvent>();
   readonly download = output<number>();

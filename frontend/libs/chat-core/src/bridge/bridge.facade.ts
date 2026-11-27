@@ -56,13 +56,10 @@ export class BridgeFacade {
       webAppType: this.config.appKey === 'admin' ? 'customer' : this.config.appKey,
       webTokenProvider: () => this.getWebSessionToken(),
     });
-    const off = onNativeMessage((msg) => this.handleNative(msg), [
-      'chat:open',
-      'file:progress',
-      'file:done',
-      'file:error',
-      'app:foreground',
-    ]);
+    const off = onNativeMessage(
+      (msg) => this.handleNative(msg),
+      ['chat:open', 'file:progress', 'file:done', 'file:error', 'app:foreground'],
+    );
     inject(DestroyRef).onDestroy(off);
   }
 

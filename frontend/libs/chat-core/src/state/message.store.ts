@@ -268,9 +268,7 @@ export class MessageStore {
       if (!all[dto.conversationId]) {
         return all;
       }
-      const next = { ...all };
-      delete next[dto.conversationId];
-      return next;
+      return Object.fromEntries(Object.entries(all).filter(([id]) => id !== dto.conversationId));
     });
   }
 

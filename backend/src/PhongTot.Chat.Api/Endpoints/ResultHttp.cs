@@ -26,6 +26,7 @@ public static class ResultHttp
     {
         "unsupported_file_type" => StatusCodes.Status415UnsupportedMediaType,
         "file_too_large" => StatusCodes.Status413PayloadTooLarge,
+        "invalid_credentials" => StatusCodes.Status401Unauthorized,
         _ => error.Kind.ToStatusCode(),
     };
 

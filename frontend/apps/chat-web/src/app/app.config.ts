@@ -1,6 +1,6 @@
 import { type ApplicationConfig, inject, provideAppInitializer, provideZonelessChangeDetection } from '@angular/core';
 import { provideRouter, withComponentInputBinding, withHashLocation } from '@angular/router';
-import { ChatSession, provideChatCore } from '@phongtot/chat-core';
+import { ChatSession, TemplateStore, provideChatCore } from '@phongtot/chat-core';
 import { CHAT_WEB_ROUTES } from './app.routes';
 import { type LaunchOptions } from './core/launch-options';
 import { LAUNCH_OPTIONS_TOKEN } from './core/launch-token';
@@ -32,6 +32,8 @@ export function chatWebConfig(launch: LaunchOptions): ApplicationConfig {
       provideAppInitializer(() => {
         // Không chặn bootstrap: kết nối hub tự thử lại ở nền.
         void inject(ChatSession).start();
+        // Câu hỏi gợi ý + mẫu tin cá nhân (không chặn khởi động).
+        void inject(TemplateStore).load();
       }),
     ],
   };

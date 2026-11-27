@@ -12,6 +12,12 @@ public sealed class PhongTotOptions
 
     public string ApiBaseUrl { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Gốc pfr-api dùng cho ĐĂNG NHẬP WEB (<c>POST /User/Login</c>, vd. https://pfr.phongtot.com). Rỗng → dùng <see cref="ApiBaseUrl"/>
+    /// (khi không dùng dữ liệu giả). Đặt được cả khi <see cref="UseFake"/> = true: đăng nhập tài khoản Phòng Tốt thật trên môi trường dev.
+    /// </summary>
+    public string LoginBaseUrl { get; set; } = string.Empty;
+
     /// <summary>Token máy-với-máy gửi kèm header Authorization: Bearer.</summary>
     public string ServiceToken { get; set; } = string.Empty;
 

@@ -1,24 +1,40 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, type ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  type ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   BridgeFacade,
   ChatSession,
   ContextType,
   type ConversationListItemDto,
+  ConversationRoomStore,
   ConversationStore,
   MessageStatus,
   MessageStore,
-  MessageType,
-  buildMessageRows,
   formatClock,
   initialsOf,
-  presenceLine,
   roleKind,
   roleLabel,
-  toMessageView,
+  toConversationHeaderView,
 } from '@phongtot/chat-core';
 import { ChatThreadComponent } from '@phongtot/chat-feature';
-import { AvatarComponent, type ComposerTemplate, ContextBannerComponent, PtIconComponent, RoleTagComponent } from '@phongtot/chat-ui';
+import {
+  AvatarComponent,
+  type ComposerTemplate,
+  ContextBannerComponent,
+  ConversationHeaderComponent,
+  PtIconComponent,
+} from '@phongtot/chat-ui';
 import { AdminStore } from '../../core/admin.store';
 
 interface FlaggedItem {
@@ -47,7 +63,7 @@ const WORK_WEB = 'https://work.phongtot.com';
  */
 @Component({
   selector: 'pt-admin-conversation-page',
-  imports: [AvatarComponent, PtIconComponent, RoleTagComponent, ContextBannerComponent, ChatThreadComponent],
+  imports: [AvatarComponent, PtIconComponent, ConversationHeaderComponent, ContextBannerComponent, ChatThreadComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-conversation.page.html',
   styleUrl: './admin-conversation.page.scss',
@@ -62,6 +78,7 @@ export class AdminConversationPage {
   private readonly messages = inject(MessageStore);
   private readonly bridge = inject(BridgeFacade);
   private readonly admin = inject(AdminStore);
+  private readonly rooms = inject(ConversationRoomStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -77,31 +94,11 @@ export class AdminConversationPage {
   protected readonly initials = computed(() => initialsOf(this.cp()?.displayName, this.cp()?.appType));
   protected readonly role = computed(() => roleKind(this.cp()?.appType));
   protected readonly roleText = computed(() => roleLabel(this.cp()?.appType, true));
-  protected readonly presence = computed(() => {
-    const cp = this.cp();
-    return cp ? presenceLine(cp.appType, cp.isOnline) : '';
-  });
-  /** Giám sát: tiêu đề là cặp "A ↔ B". */
-  protected readonly pairTitle = computed(() => {
-    const c = this.conv();
-    return c?.secondParty ? `${c.counterpart.displayName} ↔ ${c.secondParty.displayName}` : this.name();
-  });
+  /** Header dùng chung: giám sát → "A ↔ B" + "Giám sát · chỉ đọc"; hộp thư → tên + nhãn vai trò + trạng thái. */
+  protected readonly header = computed(() => toConversationHeaderView(this.conv(), { admin: true, monitor: this.readOnly() }));
 
-  protected readonly rows = computed(() => {
-    const handled = this.admin.handledFlags();
-    const rows = buildMessageRows(this.messages.messagesOf(this.id()), {
-      conversation: this.conv(),
-      signedUrls: this.messages.signedUrls(),
-      readStates: this.messages.readStates()[this.id()],
-      showSenderNames: true,
-      admin: true,
-      monitor: this.readOnly(),
-    });
-    // Tin đã "Ẩn"/"Bỏ qua" trong phiên → bỏ khung đỏ ngay, không chờ sự kiện messageUpdated.
-    return handled.length === 0
-      ? rows
-      : rows.map((r) => (r.message && handled.includes(r.message.messageId) ? { ...r, message: { ...r.message, flagReason: null } } : r));
-  });
+  /** Tin đã "Ẩn"/"Bỏ qua" trong phiên → khung chat bỏ khung đỏ ngay. */
+  protected readonly handledFlags = this.admin.handledFlags;
 
   protected readonly flagged = computed<FlaggedItem[]>(() => {
     const handled = this.admin.handledFlags();
@@ -122,21 +119,8 @@ export class AdminConversationPage {
   );
   protected readonly placeholder = computed(() => `Nhắn cho ${this.cp()?.displayName ?? ''} với tư cách Phòng Tốt Hỗ trợ...`);
 
-  /** Phòng liên quan: thẻ phòng mới nhất trong hội thoại, hoặc ngữ cảnh. */
-  protected readonly room = computed(() => {
-    const c = this.conv();
-    const list = this.messages.messagesOf(this.id());
-    for (let i = list.length - 1; i >= 0; i--) {
-      const m = list[i];
-      if (m?.type === MessageType.RoomCard) {
-        const v = toMessageView(m, false, { conversation: c, signedUrls: {} });
-        if (v.room) return v.room;
-      }
-    }
-    return c?.contextType === ContextType.Room && c.contextId
-      ? { roomId: c.contextId, buildingId: null, title: c.contextTitle ?? 'Phòng', address: '', price: '', availability: '', thumbUrl: null, tags: [] }
-      : null;
-  });
+  /** Phòng liên quan — cùng nguồn với khung chat (ConversationRoomStore: pfr-api trực tiếp → thẻ phòng → ngữ cảnh). */
+  protected readonly room = computed(() => this.rooms.roomOf(this.id(), this.conv()));
 
   /** "Nhắn riêng cho người liên quan": người ở các hội thoại khác cùng ngữ cảnh phòng. */
   protected readonly related = computed<RelatedPerson[]>(() => {
@@ -144,7 +128,10 @@ export class AdminConversationPage {
     if (!c?.contextId) return [];
     const seen = new Set<number>([c.counterpart.participantId]);
     const out: RelatedPerson[] = [];
-    const push = (x: { participantId: number; displayName: string; appType: ConversationListItemDto['counterpart']['appType'] }, convId: string | null): void => {
+    const push = (
+      x: { participantId: number; displayName: string; appType: ConversationListItemDto['counterpart']['appType'] },
+      convId: string | null,
+    ): void => {
       if (seen.has(x.participantId)) return;
       seen.add(x.participantId);
       out.push({
@@ -196,16 +183,7 @@ export class AdminConversationPage {
     void this.router.navigate(['..'], { relativeTo: this.route });
   }
 
-  // Gửi chữ / ảnh / tệp, trả lời tin, xem ảnh lớn, gửi lại, tải tin cũ: <pt-chat-thread> (libs/chat-feature).
-
-  protected sendRoomCard(): void {
-    const r = this.room();
-    if (r) {
-      void this.messages.sendPayload(this.id(), MessageType.RoomCard, { roomId: r.roomId });
-    } else {
-      this.flash('Hội thoại chưa gắn phòng.');
-    }
-  }
+  // Gửi chữ / ảnh / tệp, trả lời, xem ảnh lớn, tải tệp, vị trí, "đang nhập", thẻ phòng: <pt-chat-thread> (libs/chat-feature).
 
   protected openRoomAdmin(roomId: string): void {
     window.open(`${WORK_WEB}/rooms/${encodeURIComponent(roomId)}`, '_blank', 'noopener');
@@ -229,18 +207,6 @@ export class AdminConversationPage {
     const phone = this.cp()?.phoneMasked;
     if (phone) this.bridge.call(phone);
     else this.flash('Không có số điện thoại.');
-  }
-
-  protected async download(attachmentId: number): Promise<void> {
-    try {
-      const dto = await this.session.getDownloadUrl(attachmentId);
-      await this.bridge.downloadFile(
-        { id: String(attachmentId), url: dto.url, fileName: dto.fileName, mime: dto.mime, kind: 'document', sizeBytes: dto.sizeBytes },
-        async () => (await this.session.getDownloadUrl(attachmentId)).url,
-      );
-    } catch {
-      this.flash('Không tải được tệp.');
-    }
   }
 
   protected async resolve(): Promise<void> {
@@ -329,7 +295,7 @@ export class AdminConversationPage {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  private flash(text: string): void {
+  protected flash(text: string): void {
     this.notice.set(text);
     setTimeout(() => {
       if (this.notice() === text) this.notice.set(null);
