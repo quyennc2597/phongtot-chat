@@ -1,8 +1,8 @@
-import { Injectable, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { ChatApiService } from '../api/chat-api.service';
+import { inject } from '../di';
 import { formatPriceFrom } from '../format';
 import { ContextType, type ConversationListItemDto, MessageType } from '../models';
+import { signal } from '../reactivity';
 import type { RoomCardView } from '../view/view-models';
 import { toMessageView } from '../view/view-mappers';
 import { MessageStore } from './message.store';
@@ -12,7 +12,6 @@ import { MessageStore } from './message.store';
  * Thứ tự ưu tiên: dữ liệu pfr-api trực tiếp (`GET /api/conversations/{id}/room`, giá/ảnh mới nhất)
  * → thẻ phòng mới nhất trong hội thoại (đúng phòng ngữ cảnh) → dựng tối thiểu từ ngữ cảnh.
  */
-@Injectable({ providedIn: 'root' })
 export class ConversationRoomStore {
   private readonly api = inject(ChatApiService);
   private readonly messages = inject(MessageStore);
@@ -28,7 +27,8 @@ export class ConversationRoomStore {
       return;
     }
     this.requested.add(key);
-    firstValueFrom(this.api.getConversationRoom(conv.id))
+    this.api
+      .getConversationRoom(conv.id)
       .then((r) =>
         this.live.update((m) => ({
           ...m,
@@ -65,7 +65,7 @@ export class ConversationRoomStore {
         }
       }
     }
-    if (conv?.contextType === ContextType.Room && conv.contextId) {
+    if (conv?.contextTypeId === ContextType.Room && conv.contextId) {
       return {
         roomId: conv.contextId,
         buildingId: null,
@@ -82,7 +82,7 @@ export class ConversationRoomStore {
 }
 
 function liveKey(conv: ConversationListItemDto | null): string | null {
-  return conv && (conv.contextType === ContextType.Room || conv.contextType === ContextType.Building) && conv.contextId
+  return conv && (conv.contextTypeId === ContextType.Room || conv.contextTypeId === ContextType.Building) && conv.contextId
     ? `${conv.id}|${conv.contextId}`
     : null;
 }

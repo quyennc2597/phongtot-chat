@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using PhongTot.Chat.Api.Endpoints;
 using PhongTot.Chat.Repository.Enums;
 using PhongTot.Chat.Service.Abstractions;
 using PhongTot.Chat.Service.Common;
@@ -26,14 +27,14 @@ public static class DevTokenEndpoint
             {
                 if (string.IsNullOrWhiteSpace(userId) || userId.Length > 64)
                 {
-                    return Results.Problem("userId không hợp lệ.", statusCode: 400);
+                    return ApiResults.Fail(StatusCodes.Status400BadRequest, "validation", "userId không hợp lệ.");
                 }
 
                 var appType = PhongTotApps.Parse(app) ?? AppType.Customer;
                 var created = DevTokenFactory.Create(options.Value, devAuth.Value, clock, userId, userName, name, DevTokenFactory.RolesFor([appType]), hours ?? 12);
                 return created is { } t
-                    ? Results.Ok(new DevTokenResponse(t.Token, t.ExpiresAt, userId, PhongTotApps.ToCode(appType)))
-                    : Results.Problem("Dev token chỉ hỗ trợ HS256 với Jwt:SigningKey.", statusCode: 400);
+                    ? ApiResults.Ok(new DevTokenResponse(t.Token, t.ExpiresAt, userId, PhongTotApps.ToCode(appType)))
+                    : ApiResults.Fail(StatusCodes.Status400BadRequest, "unsupported", "Dev token chỉ hỗ trợ HS256 với Jwt:SigningKey.");
             })
             .WithTags("Dev")
             .AllowAnonymous()

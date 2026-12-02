@@ -7,14 +7,14 @@ namespace PhongTot.Chat.Service.Participants;
 /// Ánh xạ người dùng JWT (UserId, AppType) → ChatParticipants (upsert). Gọi khi request / kết nối Hub.
 /// Hồ sơ (tên, avatar, SĐT) lấy từ claim; thiếu tên thì gọi pfr-api qua <see cref="Abstractions.IUserDirectory"/>.
 /// </summary>
-public sealed record EnsureParticipantCommand(string UserId, string? UserName, AppType AppType, string? DisplayName, string? AvatarUrl, string? Phone);
+public sealed record EnsureParticipantCommand(string UserId, string? UserName, AppType AppTypeId, string? DisplayName, string? AvatarUrl, string? Phone);
 
 public sealed class EnsureParticipantValidator : AbstractValidator<EnsureParticipantCommand>
 {
     public EnsureParticipantValidator()
     {
         RuleFor(x => x.UserId).NotEmpty().MaximumLength(64);
-        RuleFor(x => x.AppType).IsInEnum();
+        RuleFor(x => x.AppTypeId).IsInEnum();
     }
 }
 
@@ -28,7 +28,7 @@ public sealed partial class ParticipantService
             return Error.Validation("invalid_identity", validation.Errors[0].ErrorMessage);
         }
 
-        var participant = await participants.FindByUserAsync(command.UserId, command.AppType, ct);
+        var participant = await participants.FindByUserAsync(command.UserId, command.AppTypeId, ct);
         var displayName = command.DisplayName;
         if (participant is null && string.IsNullOrWhiteSpace(displayName))
         {
@@ -38,7 +38,7 @@ public sealed partial class ParticipantService
 
         if (participant is null)
         {
-            participant = ChatParticipant.Create(command.UserId, command.UserName, command.AppType, displayName, command.AvatarUrl, command.Phone, clock.UtcNow);
+            participant = ChatParticipant.Create(command.UserId, command.UserName, command.AppTypeId, displayName, command.AvatarUrl, command.Phone, clock.UtcNow);
             participants.Add(participant);
             try
             {
@@ -48,7 +48,7 @@ public sealed partial class ParticipantService
             {
                 // Hai kết nối đồng thời cùng tạo participant: lấy bản đã có.
                 unitOfWork.ClearTracking();
-                participant = await participants.FindByUserAsync(command.UserId, command.AppType, ct);
+                participant = await participants.FindByUserAsync(command.UserId, command.AppTypeId, ct);
                 if (participant is null)
                 {
                     throw;
@@ -65,11 +65,11 @@ public sealed partial class ParticipantService
             }
         }
 
-        if (participant.Status == ParticipantStatus.Banned)
+        if (participant.StatusId == ParticipantStatus.Banned)
         {
             return Error.Forbidden("participant_banned", "Tài khoản đã bị khóa khỏi Phòng Tốt Chat.");
         }
 
-        return new Actor(participant.Id, participant.UserId, participant.AppType, participant.DisplayName, participant.Status);
+        return new Actor(participant.Id, participant.UserId, participant.AppTypeId, participant.DisplayName, participant.StatusId);
     }
 }

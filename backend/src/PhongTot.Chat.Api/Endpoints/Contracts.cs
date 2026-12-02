@@ -7,7 +7,7 @@ namespace PhongTot.Chat.Api.Endpoints;
 /// Gửi tin (Hub SendMessage và REST POST /api/conversations/{id}/messages). Payload là JSON object theo loại tin.
 /// <c>ReplyToMessageId</c> (tuỳ chọn): trả lời một tin cùng hội thoại.
 /// </summary>
-public sealed record SendMessageRequest(Guid ConversationId, Guid ClientMsgId, MessageType Type, string? Content, JsonElement? Payload, long? ReplyToMessageId = null)
+public sealed record SendMessageRequest(Guid ConversationId, Guid ClientMsgId, MessageType TypeId, string? Content, JsonElement? Payload, long? ReplyToMessageId = null)
 {
     /// <summary>Payload object → chuỗi JSON lưu DB; chấp nhận cả chuỗi JSON.</summary>
     public string? PayloadJson() => Payload switch
@@ -35,12 +35,12 @@ public sealed record ResolveRequest(bool Resolved = true, bool Unflag = false);
 
 public sealed record AssignRequest(long? AdminParticipantId);
 
-public sealed record RestrictRequest(ParticipantStatus Status, string? Reason, bool ForceLogout = false);
+public sealed record RestrictRequest(ParticipantStatus StatusId, string? Reason, bool ForceLogout = false);
 
 public sealed record ResolveReportRequest(bool Accepted, bool HideMessage = false);
 
-/// <summary>Mẫu tin admin (Kind = AdminReply, mặc định) hoặc câu hỏi gợi ý (Kind = QuickQuestion — TargetAppType = vai trò người THẤY).</summary>
-public sealed record TemplateRequest(string Title, string Body, AppType? TargetAppType, bool IsActive = true, int SortOrder = 0, TemplateKind? Kind = null);
+/// <summary>Mẫu tin admin (TypeId = AdminReply, mặc định) hoặc câu hỏi gợi ý (TypeId = QuickQuestion — TargetAppTypeId = vai trò người THẤY).</summary>
+public sealed record TemplateRequest(string Title, string Body, AppType? TargetAppTypeId, bool IsActive = true, int SortOrder = 0, TemplateKind? TypeId = null);
 
 /// <summary>Lời chào riêng của môi giới / chủ nhà (rỗng = dùng lời chào mặc định của admin).</summary>
 public sealed record GreetingRequest(string? Text);

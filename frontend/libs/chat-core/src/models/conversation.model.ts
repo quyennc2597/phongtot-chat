@@ -5,7 +5,7 @@ export interface CounterpartDto {
   participantId: number;
   displayName: string;
   avatarUrl?: string | null;
-  appType: AppType;
+  appTypeId: AppType;
   phoneMasked?: string | null;
   isOnline: boolean;
   userId?: string | null;
@@ -14,9 +14,9 @@ export interface CounterpartDto {
 /** Khớp `ConversationListItemDto`. Thời gian là chuỗi ISO UTC. */
 export interface ConversationListItemDto {
   id: string;
-  type: ConversationType;
-  status: ConversationStatus;
-  contextType: ContextType;
+  typeId: ConversationType;
+  statusId: ConversationStatus;
+  contextTypeId: ContextType;
   contextId?: string | null;
   contextTitle?: string | null;
   lastMessageId?: number | null;
@@ -67,7 +67,7 @@ export type ConversationFilterKey = 'all' | 'unread' | 'support';
 export interface StartConversationRequest {
   targetParticipantId?: number | null;
   targetUserId?: string | null;
-  targetAppType?: AppType | null;
-  contextType: ContextType;
+  targetAppTypeId?: AppType | null;
+  contextTypeId: ContextType;
   contextId?: string | null;
 }

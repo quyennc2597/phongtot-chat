@@ -12,10 +12,10 @@ public enum AppType : byte
 /// <summary>Loại mẫu tin (bảng MessageTemplates).</summary>
 public enum TemplateKind : byte
 {
-    /// <summary>Mẫu tin admin dùng khi nhắn với tư cách Phòng Tốt Hỗ trợ (TargetAppType = loại NGƯỜI NHẬN).</summary>
+    /// <summary>Mẫu tin admin dùng khi nhắn với tư cách Phòng Tốt Hỗ trợ (TargetAppTypeId = loại NGƯỜI NHẬN).</summary>
     AdminReply = 1,
 
-    /// <summary>Câu hỏi gợi ý do admin đặt, hiện thành chip trên ô soạn tin (TargetAppType = vai trò NGƯỜI THẤY; NULL = mọi vai trò).</summary>
+    /// <summary>Câu hỏi gợi ý do admin đặt, hiện thành chip trên ô soạn tin (TargetAppTypeId = vai trò NGƯỜI THẤY; NULL = mọi vai trò).</summary>
     QuickQuestion = 2,
 
     /// <summary>Mẫu tin riêng của một người (môi giới / chủ nhà) — OwnerParticipantId.</summary>
@@ -23,7 +23,7 @@ public enum TemplateKind : byte
 
     /// <summary>
     /// Lời chào mở đầu hội thoại (hiện cho người mở chat, không lưu thành tin). OwnerParticipantId = lời chào riêng của môi giới / chủ nhà;
-    /// NULL = lời chào mặc định admin đặt, TargetAppType = bên chào (Admin = Phòng Tốt Hỗ trợ, Broker, Host).
+    /// NULL = lời chào mặc định admin đặt, TargetAppTypeId = bên chào (Admin = Phòng Tốt Hỗ trợ, Broker, Host).
     /// </summary>
     Greeting = 4,
 }

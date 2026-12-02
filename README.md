@@ -5,7 +5,7 @@ Tính năng nhắn tin dùng chung cho hệ sinh thái Phòng Tốt — nhúng v
 | Phần | Công nghệ | Thư mục |
 |---|---|---|
 | Backend | ASP.NET Core **.NET 8**, SignalR, EF Core + Dapper, SQL Server, Hangfire, tusdotnet, FCM | `backend/` |
-| Frontend | Angular 20 (standalone, Signals, OnPush) — `chat-web`, `admin` | `frontend/` |
+| Frontend | Vue 3 + Vite (ADR-0026) — `chat-web`, `admin`, lib dùng chung `chat-core` / `chat-ui` / `chat-feature` | `frontend/` |
 | Cầu nối mobile | `@phongtot/pt-bridge` (WebView ↔ React Native) | `frontend/libs/pt-bridge`, `docs/MOBILE_INTEGRATION.md` |
 
 ## Kiến trúc backend — 3 lớp kiểu pfr-api ([ADR-0019](docs/adr/0019-ba-lop-kieu-pfr-api.md))
@@ -26,7 +26,8 @@ Quy tắc được kiểm tra tự động bởi `ArchitectureTests`. Quy tắc 
 
 1. Mở **`PhongTot.Chat.sln`** ở thư mục gốc (Visual Studio 2022 17.8+, có workload ASP.NET).
 2. Project chạy: **PhongTot.Chat.Api**, profile **"Phòng Tốt Chat"** (SQL Server `.\SQLEXPRESS`, cổng 5080).
-   Dùng SQL trong Docker thì chọn profile "Phòng Tốt Chat (SQL Docker)".
+   Mọi cấu hình (chuỗi kết nối DB, khoá dev…) lấy từ `appsettings.Development.json`; production từ `appsettings.Production.json` cạnh file .exe.
+   Đổi DB (vd SQL trong Docker) thì sửa `ConnectionStrings:ChatDb` trong `appsettings.Development.json`.
 3. Bấm **▶ / F5**. Lần build đầu tự build giao diện (cần Node.js ở `C:\Program Files\nodejs`); các lần sau chỉ build lại khi mã giao diện đổi.
    Trình duyệt mở `http://localhost:5080/` (web chat) — admin ở `http://localhost:5080/admin/`.
 4. Đăng nhập bằng tài khoản Phòng Tốt thật (gọi `https://pfr.phongtot.com/User/Login` — `PhongTot:LoginBaseUrl`, ADR-0023).
@@ -66,9 +67,9 @@ npm install
 npm run gen:api            # sinh libs/api-client bằng NSwag từ OPENAPI_URL (mặc định http://localhost:5080/swagger/v1/swagger.json)
 npm run start:chat-web     # http://localhost:4200  (?app=customer|broker|host, ?embed=1 để ẩn tab bar khi nhúng WebView)
 npm run start:admin        # http://localhost:4300
-npm run lint && npm run test && npm run stylelint && npm run build
+npm run lint && npm run typecheck && npm run test && npm run stylelint && npm run build
 ```
-Workspace dùng Angular CLI multi-project (không Nx — ADR-0011), nên lệnh là `npm run ...` thay cho `nx serve`.
+Workspace Vue 3 + Vite nhiều app/lib (không Nx — ADR-0026), nên lệnh là `npm run ...` thay cho `nx serve`.
 
 ## Liên thông pfr-api (tài khoản Phòng Tốt)
 Chat **không có màn đăng nhập riêng** — kiểm tra JWT do SSO Phòng Tốt cấp (cùng khóa với pfr-api).

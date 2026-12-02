@@ -11,8 +11,8 @@ internal sealed class ConversationConfiguration : IEntityTypeConfiguration<Conve
     {
         builder.ToTable("Conversations", t =>
         {
-            t.HasCheckConstraint("CK_Conversations_Type", "[Type] IN (1, 2)");
-            t.HasCheckConstraint("CK_Conversations_PairKey", "([Type] = 1 AND [PairKey] IS NOT NULL) OR ([Type] = 2 AND [PairKey] IS NULL)");
+            t.HasCheckConstraint("CK_Conversations_Type", "[TypeId] IN (1, 2)");
+            t.HasCheckConstraint("CK_Conversations_PairKey", "([TypeId] = 1 AND [PairKey] IS NOT NULL) OR ([TypeId] = 2 AND [PairKey] IS NULL)");
         });
 
         builder.HasKey(c => c.Id).HasName("PK_Conversations");
@@ -21,15 +21,15 @@ internal sealed class ConversationConfiguration : IEntityTypeConfiguration<Conve
         // DEFAULT NEWSEQUENTIALID() giữ cho INSERT tay/script cũng tăng dần.
         builder.Property(c => c.Id).ValueGeneratedNever().HasDefaultValueSql("NEWSEQUENTIALID()");
 
-        builder.Property(c => c.Type).HasColumnType("tinyint").IsRequired();
+        builder.Property(c => c.TypeId).HasColumnType("tinyint").IsRequired();
         builder.Property(c => c.PairKey).HasMaxLength(120);
-        builder.Property(c => c.ContextType).HasColumnType("tinyint").HasDefaultValue(ContextType.None).IsRequired();
+        builder.Property(c => c.ContextTypeId).HasColumnType("tinyint").HasDefaultValue(ContextType.None).IsRequired();
         builder.Property(c => c.ContextId).HasMaxLength(64);
         builder.Property(c => c.ContextTitle).HasMaxLength(200);
-        builder.Property(c => c.Status).HasColumnType("tinyint").HasDefaultValue(ConversationStatus.Open).HasSentinel((ConversationStatus)0);
+        builder.Property(c => c.StatusId).HasColumnType("tinyint").HasDefaultValue(ConversationStatus.Open).HasSentinel((ConversationStatus)0);
         builder.Property(c => c.LastMessagePreview).HasMaxLength(200);
         builder.Property(c => c.IsFlagged).HasDefaultValue(false);
-        builder.Property(c => c.CreatedAt).IsRequired();
+        builder.Property(c => c.CreatedDate).IsRequired();
 
         builder.HasOne<ChatParticipant>()
             .WithMany()
@@ -72,16 +72,21 @@ internal sealed class ConversationConfiguration : IEntityTypeConfiguration<Conve
         // Hộp thư hỗ trợ của admin: Support chưa gán / gán cho tôi.
         builder.HasIndex(c => new { c.AssignedAdminParticipantId, c.LastMessageAt, c.Id })
             .IsDescending(false, true, true)
-            .HasFilter("[Type] = 2")
+            .HasFilter("[TypeId] = 2")
             .HasDatabaseName("IX_Conversations_Support_Assigned");
 
         // Hộp thư admin: Direct do admin mở là của chung đội (quyết định #2/#13) — mọi admin đều thấy.
         builder.HasIndex(c => new { c.LastMessageAt, c.Id }, "IX_Conversations_AdminShared")
             .IsDescending(true, true)
-            .HasFilter("[Type] = 1 AND [AssignedAdminParticipantId] IS NOT NULL");
+            .HasFilter("[TypeId] = 1 AND [AssignedAdminParticipantId] IS NOT NULL");
 
         // Tìm hội thoại hỗ trợ đang mở của người dùng (FindOpenSupportConversationAsync), thay index FK mặc định.
-        builder.HasIndex(c => new { c.CreatedByParticipantId, c.Type, c.ContextType })
+        // Báo cáo theo khoảng ngày (D-038): hội thoại mới, hội thoại hỗ trợ.
+        builder.HasIndex(c => c.CreatedDate)
+            .IncludeProperties(c => new { c.TypeId, c.StatusId })
+            .HasDatabaseName("IX_Conversations_CreatedDate");
+
+        builder.HasIndex(c => new { c.CreatedByParticipantId, c.TypeId, c.ContextTypeId })
             .HasDatabaseName("IX_Conversations_CreatedBy");
     }
 }

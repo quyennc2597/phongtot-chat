@@ -1,9 +1,8 @@
-import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { ChatApiService } from '../api/chat-api.service';
+import { HttpError } from '../api/chat-http';
 import { APP_TYPE_HEADER, AuthTokenProvider } from '../auth/auth-token.provider';
 import { CHAT_CONFIG } from '../config/chat-config';
+import { inject } from '../di';
 import { type UploadFileResult } from '../models';
 import { processImage, readVideoInfo } from './image-processing';
 
@@ -28,7 +27,6 @@ export const FILE_MAX_BYTES = 20 * 1024 * 1024;
  *   tus KHÔNG nhận thumbnail (server không xử lý video) → video chưa có ảnh bìa.
  * Trường multipart theo thứ tự: conversationId, width?, height?, durationSec?, thumbnail?, file (cuối cùng).
  */
-@Injectable({ providedIn: 'root' })
 export class UploadService {
   private readonly api = inject(ChatApiService);
   private readonly auth = inject(AuthTokenProvider);
@@ -116,13 +114,13 @@ export class UploadService {
     let lastErr: unknown = null;
     for (const delay of delays) {
       try {
-        const res = await firstValueFrom(this.api.getTusResult(fileId));
+        const res = await this.api.getTusResult(fileId);
         if (res.result) {
           return { attachmentId: res.result.attachmentId, key: res.result.key, thumbKey: res.result.thumbKey ?? null };
         }
         throw new Error(res.errorCode ?? 'tus_upload_failed');
       } catch (err: unknown) {
-        if (!(err instanceof HttpErrorResponse) || err.status !== 404) {
+        if (!(err instanceof HttpError) || err.status !== 404) {
           throw err instanceof Error ? err : new Error('tus_result_failed');
         }
         lastErr = err;
@@ -132,25 +130,18 @@ export class UploadService {
     throw lastErr instanceof Error ? lastErr : new Error('tus_result_timeout');
   }
 
-  private postForm(form: FormData, onProgress: ProgressFn): Promise<UploadedAttachment> {
-    return new Promise((resolve, reject) => {
-      this.api.uploadFile(form).subscribe({
-        next: (ev) => {
-          if (ev.type === HttpEventType.UploadProgress) {
-            onProgress(ev.total ? Math.round((ev.loaded / ev.total) * 100) : 0);
-          } else if (ev.type === HttpEventType.Response) {
-            const body: UploadFileResult | null = ev.body;
-            if (!body) {
-              reject(new Error('upload_empty_response'));
-              return;
-            }
-            onProgress(100);
-            resolve({ attachmentId: body.attachmentId, key: body.key, thumbKey: body.thumbKey ?? null });
-          }
-        },
-        error: (err: unknown) => reject(err instanceof Error ? err : new Error('upload_failed')),
-      });
-    });
+  private async postForm(form: FormData, onProgress: ProgressFn): Promise<UploadedAttachment> {
+    let body: UploadFileResult | undefined;
+    try {
+      body = await this.api.uploadFile(form, onProgress);
+    } catch (err: unknown) {
+      throw err instanceof Error ? err : new Error('upload_failed');
+    }
+    if (!body) {
+      throw new Error('upload_empty_response');
+    }
+    onProgress(100);
+    return { attachmentId: body.attachmentId, key: body.key, thumbKey: body.thumbKey ?? null };
   }
 
   private jpegName(name: string): string {

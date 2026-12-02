@@ -51,7 +51,7 @@ public abstract class RepositoryBase(ChatDbContext db, SqlConnectionFactory conn
         if (cursorAt is { } at && cursorId is { } id)
         {
             // DbType.DateTime2: tránh SqlClient gửi kiểu datetime (làm tròn 1/300s) → so sánh keyset sai.
-            parameters.Add("CursorAt", DateTime.SpecifyKind(at, DateTimeKind.Unspecified), DbType.DateTime2);
+            parameters.Add("CursorAt", DbTime.ToDb(at), DbType.DateTime2);
             parameters.Add("CursorId", id, DbType.Guid);
         }
 
@@ -69,5 +69,6 @@ public abstract class RepositoryBase(ChatDbContext db, SqlConnectionFactory conn
         .Replace("_", "\\_", StringComparison.Ordinal)
         .Replace("[", "\\[", StringComparison.Ordinal);
 
-    protected static DateTime? AsUtc(DateTime? value) => value is null ? null : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
+    /// <summary>Cột thời gian đọc bằng Dapper (giờ máy chủ) → UTC.</summary>
+    protected static DateTime? AsUtc(DateTime? value) => DbTime.FromDb(value);
 }

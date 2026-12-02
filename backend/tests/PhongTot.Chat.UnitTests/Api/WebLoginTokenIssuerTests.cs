@@ -89,4 +89,41 @@ public sealed class WebLoginTokenIssuerTests
 
         new JsonWebTokenHandler().ReadJsonWebToken(token).ValidTo.Should().Be(_now.AddHours(12));
     }
+
+    [Fact]
+    public async Task Token_khach_chi_co_vai_tro_khach_thue_va_dung_han()
+    {
+        var token = Create().IssueGuest("guest-abc", "0912345678", "Khách 0912 345 678", TimeSpan.FromDays(30));
+
+        token.Should().NotBeNull();
+        var result = await new JsonWebTokenHandler().ValidateTokenAsync(token, new TokenValidationParameters
+        {
+            ValidIssuer = "https://chat.phongtot.com/web-login",
+            ValidAudience = "https://phongtot.com",
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_chatKey)),
+            ValidateLifetime = false,
+        });
+
+        result.IsValid.Should().BeTrue(result.Exception?.Message);
+        var jwt = (JsonWebToken)result.SecurityToken;
+        jwt.GetClaim("sub").Value.Should().Be("guest-abc");
+        jwt.GetClaim("app").Value.Should().Be("PFR", "khách chỉ được dùng vai trò khách thuê");
+        jwt.GetClaim("guest").Value.Should().Be("1");
+        jwt.GetClaim("phone_number").Value.Should().Be("0912345678");
+        jwt.TryGetClaim("roles", out _).Should().BeFalse("khách không có role Phòng Tốt");
+        jwt.ValidTo.Should().Be(_now.AddDays(30));
+    }
+
+    [Fact]
+    public void RS256_khong_cap_token_khach()
+    {
+        var issuer = new WebLoginTokenIssuer(
+            Options.Create(new JwtOptions { Algorithm = "RS256", Authority = "https://sso.example", Audience = "https://phongtot.com" }),
+            Options.Create(new DevAuthOptions()),
+            new ConfigurationBuilder().Build(),
+            new Env(),
+            new FakeClock(_now));
+
+        issuer.IssueGuest("guest-abc", "0912345678", "Khách", TimeSpan.FromDays(1)).Should().BeNull();
+    }
 }

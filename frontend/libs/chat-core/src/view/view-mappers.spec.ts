@@ -17,9 +17,9 @@ const at = (h: number, m: number, d = 19): string => new Date(2026, 10, d, h, m)
 
 const conv: ConversationListItemDto = {
   id: 'c1',
-  type: ConversationType.Direct,
-  status: ConversationStatus.Open,
-  contextType: ContextType.Room,
+  typeId: ConversationType.Direct,
+  statusId: ConversationStatus.Open,
+  contextTypeId: ContextType.Room,
   contextTitle: 'Suha Home Phú Mỹ - Nam Từ Liêm',
   lastMessageId: 5,
   lastMessageAt: at(16, 40),
@@ -27,7 +27,7 @@ const conv: ConversationListItemDto = {
   lastMessageIsMine: true,
   unreadCount: 2,
   isFlagged: false,
-  counterpart: { participantId: 2, displayName: 'Nguyễn Minh Tuấn', appType: AppType.Broker, isOnline: true },
+  counterpart: { participantId: 2, displayName: 'Nguyễn Minh Tuấn', appTypeId: AppType.Broker, isOnline: true },
 };
 
 function msg(id: number, patch: Partial<ChatMessage> = {}): ChatMessage {
@@ -69,10 +69,10 @@ describe('isMine', () => {
     expect(isMine(msg(1, { senderParticipantId: 9 }), conv)).toBe(true);
     expect(isMine(msg(1, { localOrigin: true }), conv)).toBe(true);
     expect(isMine(msg(1, { type: MessageType.System, senderParticipantId: 9 }), conv)).toBe(false);
-    const support = { ...conv, counterpart: { ...conv.counterpart, participantId: 0, appType: AppType.Admin } };
+    const support = { ...conv, counterpart: { ...conv.counterpart, participantId: 0, appTypeId: AppType.Admin } };
     expect(isMine(msg(1, { senderAppType: AppType.Admin, senderParticipantId: 50 }), support)).toBe(false);
     expect(isMine(msg(1, { senderAppType: AppType.Customer, senderParticipantId: 9 }), support)).toBe(true);
-    const monitor = { ...conv, secondParty: { participantId: 3, displayName: 'Chị Lan', appType: AppType.Host, isOnline: false } };
+    const monitor = { ...conv, secondParty: { participantId: 3, displayName: 'Chị Lan', appTypeId: AppType.Host, isOnline: false } };
     expect(isMine(msg(1, { senderParticipantId: 3 }), monitor, true)).toBe(true);
     expect(isMine(msg(1), null)).toBe(false);
   });
@@ -198,8 +198,8 @@ describe('trả lời tin', () => {
   it('bong bóng có trích dẫn; tin gốc đã ẩn hiện "không còn hiển thị"', () => {
     const rows = buildMessageRows(
       [
-        msg(1, { replyTo: { id: 9, senderDisplayName: 'Tuấn', type: MessageType.Text, preview: 'Còn phòng nhé', unavailable: false } }),
-        msg(2, { replyTo: { id: 8, senderDisplayName: 'Tuấn', type: MessageType.Text, preview: null, unavailable: true } }),
+        msg(1, { replyTo: { id: 9, senderDisplayName: 'Tuấn', typeId: MessageType.Text, preview: 'Còn phòng nhé', unavailable: false } }),
+        msg(2, { replyTo: { id: 8, senderDisplayName: 'Tuấn', typeId: MessageType.Text, preview: null, unavailable: true } }),
       ],
       { conversation: conv, signedUrls: {}, now: NOW },
     );
@@ -210,7 +210,7 @@ describe('trả lời tin', () => {
 
   it('ảnh có trích dẫn KHÔNG gộp vào lưới ảnh trước; messageIds gom id các ảnh trong lưới', () => {
     const rows = buildMessageRows(
-      [img(4), img(5), img(6, { replyTo: { id: 1, senderDisplayName: 'Tuấn', type: MessageType.Text, preview: 'x', unavailable: false } })],
+      [img(4), img(5), img(6, { replyTo: { id: 1, senderDisplayName: 'Tuấn', typeId: MessageType.Text, preview: 'x', unavailable: false } })],
       { conversation: conv, signedUrls: {}, now: NOW },
     );
     const grids = rows.filter((r) => r.message?.kind === 'images').map((r) => r.message);

@@ -15,7 +15,9 @@ coverage/
 # Runtime data
 backend/src/PhongTot.Chat.Api/logs/
 backend/src/PhongTot.Chat.Api/App_Data/
-storage/
+# Neo vào gốc: `storage/` trần sẽ nuốt cả mã nguồn `Repository/Storage`, `Integrations/Storage` (CI đỏ).
+/storage/
+/backend/storage/
 *.log
 # Secrets
 .env
@@ -42,3 +44,6 @@ backend/src/PhongTot.Chat.Api/wwwroot/
 *.pfx
 *.pem
 *.key
+
+# Cấu hình máy chủ chứa secret (mẫu: appsettings.Production.template.json)
+appsettings.Production.json

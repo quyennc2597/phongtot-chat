@@ -1,17 +1,20 @@
 /**
- * CHỈ DÙNG KHI DEV (ng serve). Giả lập phiên Phòng Tốt for Work bằng `/dev/token` (app=admin) của backend dev.
+ * CHỈ DÙNG KHI DEV (vite dev server / build --mode development). Giả lập phiên Phòng Tốt for Work bằng `/dev/token` (app=admin) của backend dev.
  * Chỉ khi có `?as=<userId>` (vào nhanh cho test E2E; chỉ userId, KHÔNG phải token). Không có → màn đăng nhập thật.
  * Token chỉ giữ trong bộ nhớ.
  */
 const DEV_API = 'http://localhost:5080';
 
-/** Thử qua proxy của ng serve (cùng origin) trước, không có thì gọi thẳng API dev (CORS cho localhost:4200/4300). */
+/** Thử qua proxy của vite dev server (cùng origin) trước, không có thì gọi thẳng API dev (CORS cho localhost:4200/4300). */
 async function fetchDevToken(path: string): Promise<{ accessToken: string; expiresAt: string }> {
   for (const base of ['', DEV_API]) {
     try {
       const res = await fetch(base + path);
       if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) {
-        return (await res.json()) as { accessToken: string; expiresAt: string };
+        const body = (await res.json()) as { data?: { accessToken: string; expiresAt: string } };
+        if (body.data) {
+          return body.data; // mẫu response chung (D-036)
+        }
       }
     } catch {
       // thử nguồn tiếp theo

@@ -1,7 +1,6 @@
-import { Injector } from '@angular/core';
-import { type Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatApiService } from '../api/chat-api.service';
+import { inject, provide, resetInjector } from '../di';
 import {
   AppType,
   ContextType,
@@ -26,9 +25,9 @@ const CONV_ID = '00000000-0000-0000-0000-000000000001';
 function conv(id: string, at: string, patch: Partial<ConversationListItemDto> = {}): ConversationListItemDto {
   return {
     id,
-    type: ConversationType.Direct,
-    status: ConversationStatus.Open,
-    contextType: ContextType.Room,
+    typeId: ConversationType.Direct,
+    statusId: ConversationStatus.Open,
+    contextTypeId: ContextType.Room,
     contextTitle: 'Suha Home Phú Mỹ - Nam Từ Liêm',
     lastMessageId: 10,
     lastMessageAt: at,
@@ -36,7 +35,7 @@ function conv(id: string, at: string, patch: Partial<ConversationListItemDto> = 
     lastMessageIsMine: false,
     unreadCount: 0,
     isFlagged: false,
-    counterpart: { participantId: 2, displayName: 'Nguyễn Minh Tuấn', appType: AppType.Broker, isOnline: false },
+    counterpart: { participantId: 2, displayName: 'Nguyễn Minh Tuấn', appTypeId: AppType.Broker, isOnline: false },
     ...patch,
   };
 }
@@ -47,10 +46,10 @@ function dto(id: number, clientMsgId: string, patch: Partial<MessageDto> = {}): 
     conversationId: CONV_ID,
     clientMsgId,
     senderParticipantId: 2,
-    senderAppType: AppType.Broker,
-    type: MessageType.Text,
+    senderAppTypeId: AppType.Broker,
+    typeId: MessageType.Text,
     content: `tin ${id}`,
-    status: MessageStatus.Sent,
+    statusId: MessageStatus.Sent,
     createdAt: new Date(Date.UTC(2026, 10, 19, 9, id)).toISOString(),
     ...patch,
   };
@@ -99,25 +98,23 @@ function setup(apiOverrides: Partial<Record<keyof ChatApiService, unknown>> = {}
   const queue = new FakeQueue();
   const api = {
     getConversations: vi.fn(() =>
-      of({ items: [conv('a', '2026-11-19T09:00:00Z'), conv('b', '2026-11-19T10:00:00Z', { unreadCount: 2 })], nextCursor: 'c1' }),
+      Promise.resolve({
+        items: [conv('a', '2026-11-19T09:00:00Z'), conv('b', '2026-11-19T10:00:00Z', { unreadCount: 2 })],
+        nextCursor: 'c1',
+      }),
     ),
-    getMessages: vi.fn((): Observable<MessagePage> => of({ items: [dto(2, 'm2'), dto(1, 'm1')], nextBefore: 1 })),
-    signFileUrls: vi.fn(() => of({})),
-    startConversation: vi.fn(() => of(conv('new', '2026-11-19T11:00:00Z'))),
+    getMessages: vi.fn((): Promise<MessagePage> => Promise.resolve({ items: [dto(2, 'm2'), dto(1, 'm1')], nextBefore: 1 })),
+    signFileUrls: vi.fn(() => Promise.resolve({})),
+    startConversation: vi.fn(() => Promise.resolve(conv('new', '2026-11-19T11:00:00Z'))),
   };
   Object.assign(api, apiOverrides);
   const upload = { uploadImage: vi.fn(), uploadVideo: vi.fn(), uploadFile: vi.fn() };
-  const injector = Injector.create({
-    providers: [
-      { provide: ChatApiService, useValue: api },
-      { provide: ChatHubService, useValue: hub },
-      { provide: OfflineQueue, useValue: queue },
-      { provide: UploadService, useValue: upload },
-      { provide: MessageStore, useClass: MessageStore },
-      { provide: ConversationStore, useClass: ConversationStore },
-    ],
-  });
-  return { injector, hub, queue, api, upload, messages: injector.get(MessageStore), conversations: injector.get(ConversationStore) };
+  resetInjector();
+  provide(ChatApiService, api as unknown as ChatApiService);
+  provide(ChatHubService, hub as unknown as ChatHubService);
+  provide(OfflineQueue, queue as unknown as OfflineQueue);
+  provide(UploadService, upload as unknown as UploadService);
+  return { hub, queue, api, upload, messages: inject(MessageStore), conversations: inject(ConversationStore) };
 }
 
 describe('helpers', () => {
@@ -138,9 +135,9 @@ describe('helpers', () => {
   });
 
   it('previewOf', () => {
-    expect(previewOf({ type: MessageType.Image, content: null })).toBe('[Ảnh]');
-    expect(previewOf({ type: MessageType.Text, content: 'hi' })).toBe('hi');
-    expect(previewOf({ type: MessageType.Deposit, content: null })).toBe('[Phiếu đặt cọc]');
+    expect(previewOf({ typeId: MessageType.Image, content: null })).toBe('[Ảnh]');
+    expect(previewOf({ typeId: MessageType.Text, content: 'hi' })).toBe('hi');
+    expect(previewOf({ typeId: MessageType.Deposit, content: null })).toBe('[Phiếu đặt cọc]');
   });
 });
 
@@ -174,7 +171,7 @@ describe('ConversationStore', () => {
 
   it('applyMessage cập nhật preview, unread và đưa lên đầu', async () => {
     await s.conversations.load();
-    s.conversations.applyMessage(dto(50, 'x', { conversationId: 'a', type: MessageType.Image, createdAt: '2026-11-19T12:00:00Z' }), false);
+    s.conversations.applyMessage(dto(50, 'x', { conversationId: 'a', typeId: MessageType.Image, createdAt: '2026-11-19T12:00:00Z' }), false);
     const first = s.conversations.conversations()[0];
     expect(first?.id).toBe('a');
     expect(first?.lastMessagePreview).toBe('[Ảnh]');
@@ -198,7 +195,7 @@ describe('ConversationStore', () => {
     await s.conversations.load();
     s.conversations.applyPresence({ participantId: 2, isOnline: true });
     expect(s.conversations.conversations().every((c) => c.counterpart.isOnline)).toBe(true);
-    const c = await s.conversations.open({ contextType: ContextType.Room, contextId: 'r1' });
+    const c = await s.conversations.open({ contextTypeId: ContextType.Room, contextId: 'r1' });
     expect(c.id).toBe('new');
     expect(s.conversations.selectedId()).toBe('new');
   });
@@ -210,7 +207,7 @@ describe('ConversationStore', () => {
   });
 
   it('load lỗi → error', async () => {
-    const t = setup({ getConversations: vi.fn(() => throwError(() => new Error('x'))) });
+    const t = setup({ getConversations: vi.fn(() => Promise.reject(new Error('x'))) });
     await expect(t.conversations.load()).rejects.toThrow();
     expect(t.conversations.error()).not.toBeNull();
   });
@@ -275,7 +272,7 @@ describe('MessageStore', () => {
 
   it('flushOutbox khôi phục tin từ phiên trước', async () => {
     await s.queue.enqueue(
-      { conversationId: CONV_ID, clientMsgId: 'old-1', type: MessageType.Text, content: 'cũ', payload: null },
+      { conversationId: CONV_ID, clientMsgId: 'old-1', typeId: MessageType.Text, content: 'cũ', payload: null },
       '2026-11-19T08:00:00Z',
     );
     await s.messages.flushOutbox();
@@ -310,13 +307,13 @@ describe('MessageStore', () => {
     expect(s.messages.typingIn(CONV_ID, 2000)).toBe('Tuấn');
     expect(s.messages.typingIn(CONV_ID, 7000)).toBeNull();
 
-    s.messages.applyUpdated(dto(2, 'm2', { status: MessageStatus.HiddenByAdmin, content: null }));
+    s.messages.applyUpdated(dto(2, 'm2', { statusId: MessageStatus.HiddenByAdmin, content: null }));
     expect(s.messages.messagesOf(CONV_ID)[1]?.status).toBe(MessageStatus.HiddenByAdmin);
   });
 
   it('loadOlder dùng nextBefore', async () => {
     await s.messages.load(CONV_ID);
-    s.api.getMessages.mockReturnValueOnce(of({ items: [dto(1, 'm1')], nextBefore: null }));
+    s.api.getMessages.mockReturnValueOnce(Promise.resolve({ items: [dto(1, 'm1')], nextBefore: null }));
     await s.messages.loadOlder(CONV_ID);
     expect(s.messages.pageOf(CONV_ID)?.nextBefore).toBeNull();
   });

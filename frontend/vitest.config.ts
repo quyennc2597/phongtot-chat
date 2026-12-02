@@ -1,13 +1,15 @@
 import { fileURLToPath } from 'node:url';
+import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vitest/config';
 
 const r = (p: string): string => fileURLToPath(new URL(p, import.meta.url));
 
 /**
- * Unit test cho logic thuần (format, store) — không cần Angular compiler AOT.
- * Store dùng `inject()` được dựng bằng `Injector.create` (JIT, xem vitest.setup.ts).
+ * Unit test cho logic thuần (format, store, view-mapper) của chat-core — TS thuần + reactivity của Vue (ADR-0026).
+ * Store dùng `inject()` của chat-core/di: test gọi `resetInjector()` rồi `provide(Token, fake)`.
  */
 export default defineConfig({
+  plugins: [vue()],
   resolve: {
     alias: {
       '@phongtot/chat-core': r('./libs/chat-core/src/index.ts'),
@@ -22,7 +24,14 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    include: ['libs/chat-core/src/**/*.spec.ts', 'libs/design-tokens/src/**/*.spec.ts'],
+    include: [
+      'libs/chat-core/src/**/*.spec.ts',
+      'libs/design-tokens/src/**/*.spec.ts',
+      // Component Vue: file test tự khai `// @vitest-environment jsdom`.
+      'libs/chat-ui/src/**/*.spec.ts',
+      'libs/chat-feature/src/**/*.spec.ts',
+      'apps/*/src/**/*.spec.ts',
+    ],
     setupFiles: ['./vitest.setup.ts'],
     coverage: {
       provider: 'v8',

@@ -24,6 +24,7 @@ public static class AuthSetup
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<DevAuthOptions>(configuration.GetSection(DevAuthOptions.SectionName));
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
+        services.Configure<GuestChatOptions>(configuration.GetSection(GuestChatOptions.SectionName));
         var adminRoles = (configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>() ?? new AuthOptions()).EffectiveAdminRoles();
         var devAuth = DevAuthOptions.IsActive(configuration, environment);
 
@@ -109,7 +110,7 @@ public static class AuthSetup
                 {
                     var http = ctx.Resource as HttpContext;
                     var identity = ChatIdentityReader.Read(ctx.User, http, adminRoles);
-                    return identity.IsSuccess && identity.Value!.AppType == AppType.Admin;
+                    return identity.IsSuccess && identity.Value!.AppTypeId == AppType.Admin;
                 }));
 
         services.AddHttpContextAccessor();

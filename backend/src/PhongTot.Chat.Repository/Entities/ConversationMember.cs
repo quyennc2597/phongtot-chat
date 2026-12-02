@@ -1,7 +1,7 @@
 namespace PhongTot.Chat.Repository.Entities;
 
 /// <summary>Thành viên của hội thoại, giữ con trỏ đã đọc và bộ đếm chưa đọc.</summary>
-public sealed class ConversationMember
+public sealed class ConversationMember : AuditableEntity
 {
     private ConversationMember()
     {

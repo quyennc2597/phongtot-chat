@@ -32,6 +32,11 @@ public static class DevSeeder
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ChatDbContext>();
+        if (await db.Database.CanConnectAsync(ct))
+        {
+            await LegacySchemaUpgrade.ApplyAsync(db, ct);
+        }
+
         await db.Database.MigrateAsync(ct);
         if (seedDevData)
         {
@@ -46,7 +51,7 @@ public static class DevSeeder
     /// </summary>
     private static async Task SeedQuickQuestionsAsync(ChatDbContext db, CancellationToken ct)
     {
-        if (!await db.MessageTemplates.AnyAsync(t => t.Kind == TemplateKind.QuickQuestion, ct))
+        if (!await db.MessageTemplates.AnyAsync(t => t.TypeId == TemplateKind.QuickQuestion, ct))
         {
             string[] customer = ["Còn phòng trống không ạ?", "Giá điện nước?", "Có chỗ để xe không?", "Đặt cọc"];
             for (var i = 0; i < customer.Length; i++)
@@ -55,8 +60,8 @@ public static class DevSeeder
             }
         }
 
-        // Lời chào mặc định (bên chào = TargetAppType); {ten} = tên người mở chat.
-        if (!await db.MessageTemplates.AnyAsync(t => t.Kind == TemplateKind.Greeting && t.OwnerParticipantId == null, ct))
+        // Lời chào mặc định (bên chào = TargetAppTypeId); {ten} = tên người mở chat.
+        if (!await db.MessageTemplates.AnyAsync(t => t.TypeId == TemplateKind.Greeting && t.OwnerParticipantId == null, ct))
         {
             db.MessageTemplates.AddRange(
                 MessageTemplate.Create("Phòng Tốt Hỗ trợ", "Chào {ten}! Phòng Tốt Hỗ trợ có thể giúp gì cho bạn? Bạn cứ nhắn câu hỏi, nhân viên sẽ trả lời sớm nhất.", AppType.Admin, 1, TemplateKind.Greeting),

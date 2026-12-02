@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using PhongTot.Chat.Repository.Auditing;
 using PhongTot.Chat.Repository.Context;
 using PhongTot.Chat.Repository.Repositories;
 
@@ -21,6 +22,7 @@ public static class RepositoryServiceCollectionExtensions
             throw new InvalidOperationException($"Thiếu cấu hình ConnectionStrings:{ConnectionStringName}.");
         }
 
+        services.AddScoped<AuditUser>();
         services.AddDbContext<ChatDbContext>(options => options.UseSqlServer(connectionString, ConfigureSqlServer));
         services.AddSingleton(new SqlConnectionFactory(connectionString));
 
@@ -32,6 +34,7 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<IModerationRepository, ModerationRepositoryImpl>();
         services.AddScoped<IDeviceRepository, DeviceRepositoryImpl>();
         services.AddScoped<IAdminRepository, AdminRepositoryImpl>();
+        services.AddScoped<IReportRepository, ReportRepositoryImpl>();
         return services;
     }
 

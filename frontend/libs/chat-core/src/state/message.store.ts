@@ -1,6 +1,5 @@
-import { Injectable, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { ChatApiService } from '../api/chat-api.service';
+import { inject } from '../di';
 import {
   type ChatMessage,
   type MemberReadStateDto,
@@ -15,6 +14,7 @@ import {
   parsePayload,
 } from '../models';
 import { OfflineQueue } from '../offline/offline-queue';
+import { signal } from '../reactivity';
 import { ChatHubService } from '../realtime/chat-hub.service';
 import { UploadService } from '../upload/upload.service';
 import { newClientMsgId } from '../util/ids';
@@ -55,11 +55,11 @@ export function fromDto(dto: MessageDto): ChatMessage {
     senderParticipantId: dto.senderParticipantId ?? null,
     senderDisplayName: dto.senderDisplayName ?? null,
     senderStaffName: dto.senderStaffName ?? null,
-    senderAppType: dto.senderAppType ?? null,
-    type: dto.type,
+    senderAppType: dto.senderAppTypeId ?? null,
+    type: dto.typeId,
     content: dto.content ?? null,
     payload: dto.payload ?? null,
-    status: dto.status,
+    status: dto.statusId,
     flagReason: dto.flagReason ?? null,
     createdAt: dto.createdAt,
     local: 'sent',
@@ -82,7 +82,6 @@ function isConnectivityError(err: unknown): boolean {
  * Store tin nhắn (signals): messagesByConv, optimistic send, ghép theo clientMsgId, hàng đợi offline.
  * Mọi thay đổi đi qua các method `apply*` (từ Hub/API) hoặc `send*` (từ người dùng) — luồng một chiều.
  */
-@Injectable({ providedIn: 'root' })
 export class MessageStore {
   private readonly api = inject(ChatApiService);
   private readonly hub = inject(ChatHubService);
@@ -123,7 +122,7 @@ export class MessageStore {
     }
     this.patchConv(conversationId, { loading: true });
     try {
-      const page = await firstValueFrom(this.api.getMessages(conversationId, null, PAGE_SIZE));
+      const page = await this.api.getMessages(conversationId, null, PAGE_SIZE);
       this.mergeDtos(conversationId, page.items);
       this.patchConv(conversationId, { loading: false, loaded: true, nextBefore: page.nextBefore ?? null });
     } catch (err: unknown) {
@@ -139,7 +138,7 @@ export class MessageStore {
     }
     this.patchConv(conversationId, { loading: true });
     try {
-      const page = await firstValueFrom(this.api.getMessages(conversationId, cur.nextBefore, PAGE_SIZE));
+      const page = await this.api.getMessages(conversationId, cur.nextBefore, PAGE_SIZE);
       this.mergeDtos(conversationId, page.items);
       this.patchConv(conversationId, { loading: false, nextBefore: page.nextBefore ?? null });
     } catch (err: unknown) {
@@ -164,7 +163,7 @@ export class MessageStore {
       return;
     }
     try {
-      const urls = await firstValueFrom(this.api.signFileUrls(missing));
+      const urls = await this.api.signFileUrls(missing);
       this.signedUrls.update((all) => ({ ...all, ...urls }));
     } catch (err: unknown) {
       console.warn('[chat] ký URL tệp lỗi', err);
@@ -243,7 +242,7 @@ export class MessageStore {
         if (!this.find(item.clientMsgId)) {
           // Tin còn trong IndexedDB từ phiên trước → hiện lại dạng "Đang gửi…".
           this.insertLocal({
-            ...this.blankLocal(item.conversationId, item.type, item.content, item.payload),
+            ...this.blankLocal(item.conversationId, item.typeId, item.content, item.payload),
             clientMsgId: item.clientMsgId,
             createdAt: item.createdAt,
           });
@@ -367,7 +366,7 @@ export class MessageStore {
     return {
       conversationId: msg.conversationId,
       clientMsgId: msg.clientMsgId,
-      type: msg.type,
+      typeId: msg.type,
       content: msg.content,
       payload: msg.payload,
       replyToMessageId: msg.replyTo?.id ?? null,
@@ -450,10 +449,10 @@ export class MessageStore {
     });
     const keys: string[] = [];
     for (const dto of dtos) {
-      const parsed = parsePayload(dto.type, dto.payload);
+      const parsed = parsePayload(dto.typeId, dto.payload);
       if (parsed.kind === 'attachment') {
         keys.push(parsed.data.thumbKey ?? parsed.data.key);
-        if (dto.type === MessageType.Image) {
+        if (dto.typeId === MessageType.Image) {
           keys.push(parsed.data.key);
         }
       }

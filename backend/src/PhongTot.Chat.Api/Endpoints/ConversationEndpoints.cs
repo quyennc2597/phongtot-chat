@@ -31,38 +31,38 @@ public static class ConversationEndpoints
                 return (await conversations.GetMyAsync(actor, query, ct)).ToHttp();
             })
             .WithName("GetMyConversations")
-            .Produces<ConversationPage>()
+            .Produces<ResponseDto<ConversationPage>>()
             .ProducesErrors();
 
         api.MapPost("/conversations", async (StartConversationCommand body, ICurrentUser user, IConversationService conversations, CancellationToken ct) =>
                 (await conversations.StartAsync(await user.GetActorAsync(ct), body, ct)).ToHttp())
             .WithName("StartConversation")
-            .Produces<ConversationListItemDto>()
+            .Produces<ResponseDto<ConversationListItemDto>>()
             .ProducesErrors();
 
         api.MapGet("/conversations/{id:guid}", async (Guid id, ICurrentUser user, IConversationService conversations, CancellationToken ct) =>
                 (await conversations.GetAsync(await user.GetActorAsync(ct), new GetConversationQuery(id), ct)).ToHttp())
             .WithName("GetConversation")
-            .Produces<ConversationDetailDto>()
+            .Produces<ResponseDto<ConversationDetailDto>>()
             .ProducesErrors();
 
         api.MapGet("/conversations/{id:guid}/room", async (Guid id, ICurrentUser user, IConversationService conversations, CancellationToken ct) =>
                 (await conversations.GetRoomAsync(await user.GetActorAsync(ct), new GetConversationRoomQuery(id), ct)).ToHttp())
             .WithName("GetConversationRoom")
-            .Produces<ConversationRoomDto>()
+            .Produces<ResponseDto<ConversationRoomDto>>()
             .ProducesErrors();
 
         api.MapGet("/conversations/{id:guid}/messages", async (Guid id, long? before, int? limit, ICurrentUser user, IMessageService messages, CancellationToken ct) =>
                 (await messages.GetMessagesAsync(await user.GetActorAsync(ct), new GetMessagesQuery(id, before, limit ?? 30), ct)).ToHttp())
             .WithName("GetMessages")
-            .Produces<MessagePage>()
+            .Produces<ResponseDto<MessagePage>>()
             .ProducesErrors();
 
         api.MapPost("/conversations/{id:guid}/messages", async (Guid id, SendMessageRequest body, ICurrentUser user, IMessageService messages, ChatMetrics metrics, CancellationToken ct) =>
             {
                 var result = await messages.SendAsync(
                     await user.GetActorAsync(ct),
-                    new SendMessageCommand(id, body.ClientMsgId, body.Type, body.Content, body.PayloadJson(), body.ReplyToMessageId),
+                    new SendMessageCommand(id, body.ClientMsgId, body.TypeId, body.Content, body.PayloadJson(), body.ReplyToMessageId),
                     ct);
                 if (result is { IsSuccess: true, Value.Duplicate: false })
                 {
@@ -73,31 +73,31 @@ public static class ConversationEndpoints
             })
             .WithName("SendMessage")
             .RequireRateLimiting(RateLimitPolicies.Send)
-            .Produces<SendMessageResult>()
+            .Produces<ResponseDto<SendMessageResult>>()
             .ProducesErrors();
 
         api.MapPost("/conversations/{id:guid}/read", async (Guid id, MarkReadRequest body, ICurrentUser user, IMessageService messages, CancellationToken ct) =>
                 (await messages.MarkReadAsync(await user.GetActorAsync(ct), new MarkReadCommand(id, body.LastMessageId), ct)).ToNoContent())
             .WithName("MarkRead")
-            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ResponseDto<object>>()
             .ProducesErrors();
 
         api.MapGet("/unread-count", async (ICurrentUser user, IMessageService messages, CancellationToken ct) =>
                 (await messages.GetUnreadCountAsync(await user.GetActorAsync(ct), new GetUnreadCountQuery(), ct)).ToHttp())
             .WithName("GetUnreadCount")
-            .Produces<UnreadCountDto>();
+            .Produces<ResponseDto<UnreadCountDto>>();
 
         api.MapGet("/sync", async (long? sinceMessageId, ICurrentUser user, IMessageService messages, CancellationToken ct) =>
                 (await messages.SyncAsync(await user.GetActorAsync(ct), new SyncMessagesQuery(sinceMessageId ?? 0), ct)).ToHttp())
             .WithName("Sync")
-            .Produces<SyncResult>()
+            .Produces<ResponseDto<SyncResult>>()
             .ProducesErrors();
 
         api.MapPost("/messages/{id:long}/report", async (long id, ReportRequest body, ICurrentUser user, IModerationService moderation, CancellationToken ct) =>
                 (await moderation.ReportAsync(await user.GetActorAsync(ct), new ReportMessageCommand(id, body.Reason, body.Note), ct)).ToHttp())
             .WithName("ReportMessage")
             .WithTags("Moderation")
-            .Produces<ReportMessageResult>()
+            .Produces<ResponseDto<ReportMessageResult>>()
             .ProducesErrors();
 
         return app;

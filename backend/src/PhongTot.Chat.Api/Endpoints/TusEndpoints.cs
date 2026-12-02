@@ -43,13 +43,13 @@ public static class TusEndpoints
             {
                 var actor = await user.GetActorAsync(ct);
                 return cache.TryGetValue(CacheKey(fileId), out StoredResult? stored) && stored is not null && stored.ParticipantId == actor.ParticipantId
-                    ? Results.Ok(stored.Value)
+                    ? ApiResults.Ok(stored.Value)
                     : Error.NotFound("Chưa có kết quả upload (đang xử lý hoặc đã hết hạn).").ToProblem();
             })
             .RequireAuthorization(ChatPolicies.ChatUser)
             .WithTags("Files")
             .WithName("GetTusUploadResult")
-            .Produces<TusUploadResult>()
+            .Produces<ResponseDto<TusUploadResult>>()
             .ProducesErrors();
         return app;
     }

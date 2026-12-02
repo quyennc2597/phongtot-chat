@@ -7,7 +7,7 @@
   //   Bấm Stop (■) là tắt hẳn, không để lại tiến trình giữ cổng.
   //   Sửa giao diện: bấm Restart (Ctrl+Shift+F5) để build lại.
   //
-  // Nhóm "Tách riêng": chạy giao diện bằng ng serve (hot reload khi sửa giao diện liên tục).
+  // Nhóm "Tách riêng": chạy giao diện bằng Vite dev server (hot reload khi sửa giao diện liên tục).
   "version": "0.2.0",
   "configurations": [
     {
@@ -21,8 +21,7 @@
       "cwd": "${workspaceFolder}/backend/src/PhongTot.Chat.Api",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "ASPNETCORE_URLS": "http://localhost:5080",
-        "ConnectionStrings__ChatDb": "Server=.\\SQLEXPRESS;Database=PhongTotChat;Trusted_Connection=True;TrustServerCertificate=True"
+        "ASPNETCORE_URLS": "http://localhost:5080"
       },
       "console": "internalConsole",
       "serverReadyAction": {
@@ -44,7 +43,6 @@
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "ASPNETCORE_URLS": "http://localhost:5080",
-        "ConnectionStrings__ChatDb": "Server=.\\SQLEXPRESS;Database=PhongTotChat;Trusted_Connection=True;TrustServerCertificate=True",
         // Chỉ GET /Apartment/Detail (chỉ đọc). Hội thoại gắn TÒA NHÀ sẽ gọi /Building/Detail → pfr ghi lượt xem.
         "PhongTot__UseRealRoomCatalog": "true",
         "PhongTot__ApiBaseUrl": "https://pfr.phongtot.com"
@@ -69,7 +67,7 @@
       "presentation": { "group": "1-chinh", "order": 3 }
     },
     {
-      "name": "Tách riêng: API + Web chat (ng serve 4200)",
+      "name": "Tách riêng: API + Web chat (Vite 4200)",
       "type": "chrome",
       "request": "launch",
       "preLaunchTask": "dev: API + chat-web",

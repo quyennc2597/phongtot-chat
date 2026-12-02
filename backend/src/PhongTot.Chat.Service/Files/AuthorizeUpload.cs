@@ -30,7 +30,7 @@ public sealed partial class FileService
             return denied;
         }
 
-        if (conversation.Type == ConversationType.Direct && conversation.IsMember(sender.Id))
+        if (conversation.TypeId == ConversationType.Direct && conversation.IsMember(sender.Id))
         {
             var other = conversation.Members.First(m => m.ParticipantId != sender.Id).ParticipantId;
             if (await moderation.IsBlockedEitherWayAsync(sender.Id, other, ct))

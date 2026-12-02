@@ -5,30 +5,30 @@ using PhongTot.Chat.Service.Participants;
 namespace PhongTot.Chat.Service.Conversations;
 
 /// <summary>
-/// Mở hoặc tạo hội thoại 1-1. Người nhận chỉ định bằng <c>TargetParticipantId</c> hoặc <c>TargetUserId + TargetAppType</c>.
-/// <c>TargetAppType = Admin</c> → hội thoại hỗ trợ. Có ngữ cảnh Phòng mà không có người nhận → tự tìm môi giới (khách) / chủ nhà (môi giới) của phòng từ pfr-api.
+/// Mở hoặc tạo hội thoại 1-1. Người nhận chỉ định bằng <c>TargetParticipantId</c> hoặc <c>TargetUserId + TargetAppTypeId</c>.
+/// <c>TargetAppTypeId = Admin</c> → hội thoại hỗ trợ. Có ngữ cảnh Phòng mà không có người nhận → tự tìm môi giới (khách) / chủ nhà (môi giới) của phòng từ pfr-api.
 /// Khách nhắn theo phòng mà phòng CHƯA có môi giới (hoặc không tìm thấy môi giới) → mặc định mở hội thoại với Phòng Tốt Hỗ trợ, giữ ngữ cảnh phòng.
 /// </summary>
 public sealed record StartConversationCommand(
     long? TargetParticipantId,
     string? TargetUserId,
-    AppType? TargetAppType,
-    ContextType ContextType,
+    AppType? TargetAppTypeId,
+    ContextType ContextTypeId,
     string? ContextId);
 
 public sealed class StartConversationValidator : AbstractValidator<StartConversationCommand>
 {
     public StartConversationValidator()
     {
-        RuleFor(x => x.ContextType).IsInEnum();
+        RuleFor(x => x.ContextTypeId).IsInEnum();
         RuleFor(x => x.ContextId).MaximumLength(64);
-        RuleFor(x => x.ContextId).NotEmpty().When(x => x.ContextType != ContextType.None);
+        RuleFor(x => x.ContextId).NotEmpty().When(x => x.ContextTypeId != ContextType.None);
         RuleFor(x => x.TargetUserId).MaximumLength(64);
         RuleFor(x => x)
             .Must(x => x.TargetParticipantId is > 0
-                || (!string.IsNullOrWhiteSpace(x.TargetUserId) && x.TargetAppType is not null)
-                || x.TargetAppType == AppType.Admin
-                || (x.ContextType == ContextType.Room && !string.IsNullOrWhiteSpace(x.ContextId)))
+                || (!string.IsNullOrWhiteSpace(x.TargetUserId) && x.TargetAppTypeId is not null)
+                || x.TargetAppTypeId == AppType.Admin
+                || (x.ContextTypeId == ContextType.Room && !string.IsNullOrWhiteSpace(x.ContextId)))
             .WithMessage("Cần chỉ định người nhận.");
     }
 }
@@ -50,9 +50,9 @@ public sealed partial class ConversationService
         }
 
         Result<Conversation> opened;
-        if (command.TargetAppType == AppType.Admin && command.TargetParticipantId is null)
+        if (command.TargetAppTypeId == AppType.Admin && command.TargetParticipantId is null)
         {
-            opened = await opener.OpenSupportAsync(sender, command.ContextType, command.ContextId, ct);
+            opened = await opener.OpenSupportAsync(sender, command.ContextTypeId, command.ContextId, ct);
         }
         else
         {
@@ -66,12 +66,12 @@ public sealed partial class ConversationService
             var target = targetRef.Value is { } r ? await resolver.ResolveAsync(r, ct) : Error.NotFound("Phòng chưa có môi giới.");
             if (target.IsSuccess)
             {
-                opened = await opener.OpenDirectAsync(sender, target.Value!, command.ContextType, command.ContextId, ct);
+                opened = await opener.OpenDirectAsync(sender, target.Value!, command.ContextTypeId, command.ContextId, ct);
             }
-            else if (fromRoom && actor.AppType == AppType.Customer)
+            else if (fromRoom && actor.AppTypeId == AppType.Customer)
             {
                 // Không có môi giới để nhắn → Phòng Tốt Hỗ trợ tiếp nhận (khách không bị bỏ lại).
-                opened = await opener.OpenSupportAsync(sender, command.ContextType, command.ContextId, ct);
+                opened = await opener.OpenSupportAsync(sender, command.ContextTypeId, command.ContextId, ct);
             }
             else
             {
@@ -93,7 +93,7 @@ public sealed partial class ConversationService
     {
         if (command.TargetParticipantId is > 0 || !string.IsNullOrWhiteSpace(command.TargetUserId))
         {
-            return new ParticipantRef(command.TargetParticipantId, command.TargetUserId, command.TargetAppType);
+            return new ParticipantRef(command.TargetParticipantId, command.TargetUserId, command.TargetAppTypeId);
         }
 
         // "Nhắn môi giới" từ màn chi tiết phòng: người nhận suy ra từ phòng.
@@ -103,7 +103,7 @@ public sealed partial class ConversationService
             return Error.NotFound("Không tìm thấy phòng.");
         }
 
-        return actor.AppType switch
+        return actor.AppTypeId switch
         {
             AppType.Customer when room.BrokerUserId is not null || room.BrokerUserName is not null => new ParticipantRef(null, room.BrokerUserId, AppType.Broker, room.BrokerUserName),
             AppType.Customer => Result<ParticipantRef?>.Ok(null),

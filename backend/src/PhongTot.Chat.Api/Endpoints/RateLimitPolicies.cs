@@ -52,10 +52,7 @@ public static class RateLimitPolicies
                     ctx.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retry.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
 
-                await TypedResults.Problem(
-                        title: "Bạn thao tác quá nhanh, vui lòng thử lại sau.",
-                        statusCode: StatusCodes.Status429TooManyRequests,
-                        extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { ["code"] = "rate_limited" })
+                await ApiResults.Fail(StatusCodes.Status429TooManyRequests, "rate_limited", "Bạn thao tác quá nhanh, vui lòng thử lại sau.")
                     .ExecuteAsync(ctx.HttpContext);
             };
         });

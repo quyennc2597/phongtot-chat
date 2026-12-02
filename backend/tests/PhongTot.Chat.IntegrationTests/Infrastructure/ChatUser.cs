@@ -50,7 +50,7 @@ public sealed class ChatUser : IDisposable
     }
 
     public Task<HttpResponseMessage> StartConversationAsync(long targetParticipantId) =>
-        Http.PostAsJsonAsync("/api/conversations", new { targetParticipantId, contextType = "none" });
+        Http.PostAsJsonAsync("/api/conversations", new { targetParticipantId, contextTypeId = "none" });
 
     /// <summary>Mở hội thoại 1-1 (phải thành công) và trả Id.</summary>
     public async Task<Guid> OpenConversationWithAsync(ChatUser target)
@@ -58,11 +58,11 @@ public sealed class ChatUser : IDisposable
         var response = await StartConversationAsync(target.ParticipantId);
         var body = await response.Content.ReadAsStringAsync();
         response.IsSuccessStatusCode.Should().BeTrue(body);
-        return JsonNode.Parse(body)!["id"]!.GetValue<Guid>();
+        return JsonNode.Parse(body)!["data"]!["id"]!.GetValue<Guid>();
     }
 
     public Task<HttpResponseMessage> SendAsync(Guid conversationId, string content, Guid? clientMsgId = null) =>
-        Http.PostAsJsonAsync($"/api/conversations/{conversationId}/messages", new { clientMsgId = clientMsgId ?? Guid.NewGuid(), type = "text", content });
+        Http.PostAsJsonAsync($"/api/conversations/{conversationId}/messages", new { clientMsgId = clientMsgId ?? Guid.NewGuid(), typeId = "text", content });
 
     /// <summary>Gửi tin (phải thành công) và trả messageId.</summary>
     public async Task<long> SendOkAsync(Guid conversationId, string content, Guid? clientMsgId = null)
@@ -70,7 +70,7 @@ public sealed class ChatUser : IDisposable
         var response = await SendAsync(conversationId, content, clientMsgId);
         var body = await response.Content.ReadAsStringAsync();
         response.IsSuccessStatusCode.Should().BeTrue(body);
-        return JsonNode.Parse(body)!["messageId"]!.GetValue<long>();
+        return JsonNode.Parse(body)!["data"]!["messageId"]!.GetValue<long>();
     }
 
     /// <summary>Kết nối Hub qua TestServer (long polling; token qua AccessTokenProvider, app qua query như client thật).</summary>
@@ -87,7 +87,7 @@ public sealed class ChatUser : IDisposable
     public void Dispose() => Http.Dispose();
 }
 
-/// <summary>Đọc ProblemDetails / JSON trả về.</summary>
+/// <summary>Đọc response theo mẫu chung ResponseDto { isSuccess, statusCode, errorCode, message, data, errors, traceId }.</summary>
 public static class HttpAssertions
 {
     public static async Task<string?> ProblemCodeAsync(this HttpResponseMessage response)
@@ -100,7 +100,7 @@ public static class HttpAssertions
 
         try
         {
-            return JsonNode.Parse(body)?["code"]?.GetValue<string>();
+            return JsonNode.Parse(body)?["errorCode"]?.GetValue<string>();
         }
         catch (JsonException)
         {
@@ -112,6 +112,8 @@ public static class HttpAssertions
     {
         var body = await response.Content.ReadAsStringAsync();
         response.IsSuccessStatusCode.Should().BeTrue($"{(int)response.StatusCode}: {body}");
-        return JsonNode.Parse(body)!;
+        var root = JsonNode.Parse(body)!;
+        root["isSuccess"]!.GetValue<bool>().Should().BeTrue(body);
+        return root["data"]!;
     }
 }

@@ -7,11 +7,12 @@ và migration `Persistence/Migrations/*_InitialCreate.cs`. Đặc tả: PROMPT m
 
 | Quy ước | Cách làm |
 |---|---|
-| Schema | `chat` (kể cả `chat.__EFMigrationsHistory`) |
+| Schema | `dbo` (kể cả `dbo.__EFMigrationsHistory`) — D-035 |
+| Cột chung mọi bảng | `CreatedBy varchar(256)`, `CreatedDate datetime default getdate()`, `UpdatedBy varchar(256)`, `UpdatedDate datetime default getdate()`, `IsDeleted bit default 0` (all NOT NULL; class `AuditableEntity`). Giờ trong DB = giờ máy chủ |
 | Collation DB | `Vietnamese_100_CI_AS_SC_UTF8` — `modelBuilder.UseCollation` (EF tạo DB kèm `COLLATE`); DB tạo sẵn khác collation thì migration thử `ALTER DATABASE CURRENT COLLATE` (cần không có kết nối khác, lỗi chỉ PRINT cảnh báo) |
 | Chuỗi | `NVARCHAR(n)` (convention `AreUnicode()`) |
 | Thời gian | `DATETIME2(3)`, **UTC**. `UtcDateTimeConverter`: ghi đổi Local→UTC, đọc gắn `Kind=Utc`. Dapper: gắn `Kind=Utc` khi ánh xạ; tham số thời gian gửi `DbType.DateTime2` (không dùng `datetime` vì làm tròn 1/300 s → hỏng keyset) |
-| Enum | `TINYINT` (enum C# `: byte`) + CHECK cho AppType / Type |
+| Enum | `TINYINT` (enum C# `: byte`) + CHECK cho AppTypeId / Type |
 | JSON | `NVARCHAR(MAX)` + `CHECK ([col] IS NULL OR ISJSON([col]) = 1)` (Messages.Payload, AdminAuditLogs.Data) |
 | Khóa | `BIGINT IDENTITY`; riêng `Conversations.Id` là `UNIQUEIDENTIFIER` do app sinh (`SequentialGuid`) + `DEFAULT NEWSEQUENTIALID()` cho INSERT tay |
 | FK | Không cascade trừ Conversation→Members và Participant→DeviceTokens |
@@ -39,29 +40,29 @@ erDiagram
         bigint Id PK
         nvarchar64 UserId "sub/nameid"
         nvarchar100 UserName "unique_name (pfr-api), NULL"
-        tinyint AppType "1 Customer 2 Broker 3 Host 4 Admin"
+        tinyint AppTypeId "1 Customer 2 Broker 3 Host 4 Admin"
         nvarchar150 DisplayName
         nvarchar500 AvatarUrl
         nvarchar20 PhoneMasked
-        tinyint Status "1 Active 2 Restricted 3 Banned"
+        tinyint StatusId "1 Active 2 Restricted 3 Banned"
         datetime2 LastSeenAt
-        datetime2 CreatedAt
+        datetime CreatedDate
     }
     Conversations {
         uniqueidentifier Id PK
-        tinyint Type "1 Direct 2 Support"
+        tinyint TypeId "1 Direct 2 Support"
         nvarchar120 PairKey "chỉ Direct"
-        tinyint ContextType
+        tinyint ContextTypeId
         nvarchar64 ContextId
         nvarchar200 ContextTitle
         bigint CreatedByParticipantId FK
         bigint AssignedAdminParticipantId FK
-        tinyint Status "1 Open 2 Resolved 3 Locked"
+        tinyint StatusId "1 Open 2 Resolved 3 Locked"
         bigint LastMessageId
         datetime2 LastMessageAt
         nvarchar200 LastMessagePreview
         bit IsFlagged
-        datetime2 CreatedAt
+        datetime CreatedDate
     }
     ConversationMembers {
         uniqueidentifier ConversationId PK
@@ -77,14 +78,12 @@ erDiagram
         uniqueidentifier ConversationId FK
         bigint SenderParticipantId FK
         uniqueidentifier ClientMsgId
-        tinyint Type
+        tinyint TypeId
         nvarchar4000 Content "Full-Text"
         nvarcharMAX Payload "ISJSON"
-        tinyint Status
+        tinyint StatusId
         nvarchar100 FlagReason
-        datetime2 CreatedAt
-        datetime2 EditedAt
-        datetime2 DeletedAt
+        datetime CreatedDate
     }
     Attachments {
         bigint Id PK
@@ -100,13 +99,13 @@ erDiagram
         int Height
         int DurationSec
         binary32 Sha256
-        tinyint Status "1 Pending 2 Attached 3 Deleted"
-        datetime2 CreatedAt
+        tinyint StatusId "1 Pending 2 Attached 3 Deleted"
+        datetime CreatedDate
     }
     UserBlocks {
         bigint BlockerParticipantId PK
         bigint BlockedParticipantId PK
-        datetime2 CreatedAt
+        datetime CreatedDate
     }
     MessageReports {
         bigint Id PK
@@ -114,9 +113,9 @@ erDiagram
         bigint ReporterParticipantId FK
         tinyint Reason
         nvarchar500 Note
-        tinyint Status
+        tinyint StatusId
         bigint HandledByParticipantId FK
-        datetime2 CreatedAt
+        datetime CreatedDate
         datetime2 HandledAt
     }
     DeviceTokens {
@@ -131,7 +130,7 @@ erDiagram
         int Id PK
         nvarchar100 Title
         nvarchar2000 Body
-        tinyint TargetAppType
+        tinyint TargetAppTypeId
         bit IsActive
         int SortOrder
     }
@@ -139,9 +138,9 @@ erDiagram
         bigint Id PK
         nvarchar200 Title
         nvarchar2000 Body
-        nvarchar50 TargetAppTypes "1,2,3"
+        nvarchar50 TargetAppTypeIds "1,2,3"
         datetime2 ScheduledAt
-        tinyint Status
+        tinyint StatusId
         bigint CreatedByAdmin FK
         int SentCount
     }
@@ -152,7 +151,7 @@ erDiagram
         nvarchar50 TargetType
         nvarchar64 TargetId
         nvarcharMAX Data "ISJSON"
-        datetime2 CreatedAt
+        datetime CreatedDate
     }
 ```
 
@@ -163,14 +162,14 @@ Ngoài đặc tả 6.1: `ChatParticipants.UserName NVARCHAR(100) NULL` (quyết 
 
 | Bảng | Index | Định nghĩa | Phục vụ |
 |---|---|---|---|
-| ChatParticipants | `UX_Participants_User_App` | UNIQUE (UserId, AppType) | Ánh xạ JWT → participant; chống tạo trùng khi 2 request đồng thời |
-| ChatParticipants | `IX_Participants_AppType` | (AppType, Id) INCLUDE (DisplayName, Status) | Tìm người nhận theo loại; broadcast keyset `Id > @After` |
+| ChatParticipants | `UX_Participants_User_App` | UNIQUE (UserId, AppTypeId) | Ánh xạ JWT → participant; chống tạo trùng khi 2 request đồng thời |
+| ChatParticipants | `IX_Participants_AppType` | (AppTypeId, Id) INCLUDE (DisplayName, StatusId) | Tìm người nhận theo loại; broadcast keyset `Id > @After` |
 | Conversations | `PK_Conversations` | CLUSTERED (Id) — GUID tuần tự | Id tăng dần → không phân mảnh page split |
 | Conversations | `UX_Conversations_PairKey` | UNIQUE (PairKey) WHERE PairKey IS NOT NULL | Một cặp + một ngữ cảnh = một hội thoại 1-1; Support (NULL) không đụng |
 | Conversations | `IX_Conversations_LastMessageAt` | (LastMessageAt DESC, Id DESC) | Giám sát toàn hệ thống, keyset `(LastMessageAt, Id)` |
 | Conversations | `IX_Conversations_Flagged` | (IsFlagged, LastMessageAt DESC, Id DESC) WHERE IsFlagged = 1 | Tab "Bị gắn cờ"; index nhỏ vì ít hàng |
 | Conversations | `IX_Conversations_Support_Assigned` | (AssignedAdminParticipantId, LastMessageAt DESC, Id DESC) WHERE Type = 2 | Hộp thư admin: Support chưa gán / gán cho tôi |
-| Conversations | `IX_Conversations_CreatedBy` | (CreatedByParticipantId, Type, ContextType) | `FindOpenSupportConversationAsync`; index FK |
+| Conversations | `IX_Conversations_CreatedBy` | (CreatedByParticipantId, Type, ContextTypeId) | `FindOpenSupportConversationAsync`; index FK |
 | ConversationMembers | `PK_ConversationMembers` | CLUSTERED (ConversationId, ParticipantId) | Tải thành viên của 1 hội thoại |
 | ConversationMembers | `IX_Members_Participant` | (ParticipantId) INCLUDE (ConversationId, UnreadCount, LastReadMessageId, IsArchived) | Danh sách "của tôi", tổng chưa đọc, `/sync` — covering, không key lookup |
 | Messages | `PK_Messages` | **NONCLUSTERED** (Id) | Tìm tin theo Id (báo cáo, ẩn, realtime); KEY INDEX của Full-Text |
@@ -181,14 +180,14 @@ Ngoài đặc tả 6.1: `ChatParticipants.UserName NVARCHAR(100) NULL` (quyết 
 | Attachments | `UX_Attachments_StorageKey` | UNIQUE (StorageKey) | `/files/{key}` |
 | Attachments | `UX_Attachments_ThumbnailKey` | UNIQUE (ThumbnailKey) WHERE NOT NULL | `/files/{thumbKey}` |
 | Attachments | `IX_Attachments_Conversation` | (ConversationId, Id DESC) | "Ảnh và tệp đã gửi" |
-| Attachments | `IX_Attachments_Pending` | (CreatedAt) WHERE Status = 1 | Job dọn file mồ côi > 24h |
+| Attachments | `IX_Attachments_Pending` | (CreatedDate) WHERE StatusId = 1 | Job dọn file mồ côi > 24h |
 | Attachments | `IX_Attachments_Message`, `IX_Attachments_Uploader` | FK | |
 | UserBlocks | PK (Blocker, Blocked) + `IX_UserBlocks_Blocked` (Blocked, Blocker) | | `IsBlockedEitherWay` = 2 seek |
 | MessageReports | `UX_MessageReports_Message_Reporter` | UNIQUE (MessageId, Reporter) | Một người báo cáo một tin một lần |
-| MessageReports | `IX_MessageReports_Open` | (Status, CreatedAt) WHERE Status = 1 | Hàng đợi báo cáo |
+| MessageReports | `IX_MessageReports_Open` | (StatusId, CreatedDate) WHERE StatusId = 1 | Hàng đợi báo cáo |
 | DeviceTokens | `UX_DeviceTokens_Token` UNIQUE, `IX_DeviceTokens_Participant` INCLUDE (Token) | | Đăng ký token, gửi push |
 | Broadcasts | `IX_Broadcasts_Status_ScheduledAt` | | Job quét broadcast đến hạn |
-| AdminAuditLogs | `IX_AdminAuditLogs_Admin` (Admin, CreatedAt), `IX_AdminAuditLogs_Target` (TargetType, TargetId, CreatedAt) | | Tra nhật ký theo người / đối tượng |
+| AdminAuditLogs | `IX_AdminAuditLogs_Admin` (Admin, CreatedDate), `IX_AdminAuditLogs_Target` (TargetType, TargetId, CreatedDate) | | Tra nhật ký theo người / đối tượng |
 
 **Vì sao Messages clustered theo (ConversationId, Id)?** Mọi truy vấn nóng (mở hội thoại, cuộn lên, sync) đều lọc
 theo một hội thoại; dữ liệu một hội thoại nằm liền trang → ít I/O. Đổi lại INSERT rải nhiều điểm (mỗi hội thoại một
@@ -204,7 +203,7 @@ theo một hội thoại; dữ liệu một hội thoại nằm liền trang →
 - Góc nhìn người xem:
   - Người dùng: hội thoại Support hoặc người bên kia là Admin → `Counterpart = "Phòng Tốt Hỗ trợ"` (participantId 0).
   - Admin (thành viên / Support): Counterpart = người dùng thật (ưu tiên thành viên không phải admin).
-  - Admin giám sát (không là thành viên): `Counterpart` = bên có AppType nhỏ hơn, `SecondParty` = bên còn lại
+  - Admin giám sát (không là thành viên): `Counterpart` = bên có AppTypeId nhỏ hơn, `SecondParty` = bên còn lại
     → lọc cặp `Pair = "1-2"` (Customer↔Broker), `"2-3"` (Broker↔Host).
   - Hộp thư admin = hội thoại admin là thành viên (không lưu trữ) ∪ Support chưa gán/gán cho mình. Support mà admin
     chưa là thành viên: `UnreadCount` = số tin của người hỏi sau lần trả lời gần nhất của đội hỗ trợ.
@@ -216,9 +215,9 @@ theo một hội thoại; dữ liệu một hội thoại nằm liền trang →
 ## Dữ liệu mẫu (Development) — `Persistence/Seed/DevSeeder.cs`
 
 Gọi: `await app.Services.InitializeChatDatabaseAsync(seedDevData: app.Environment.IsDevelopment(), ct)` (migrate + seed).
-Idempotent (đã có `UserId LIKE 'seed-%'` thì bỏ qua). Dùng UserId + AppType dưới đây với `/dev/token`.
+Idempotent (đã có `UserId LIKE 'seed-%'` thì bỏ qua). Dùng UserId + AppTypeId dưới đây với `/dev/token`.
 
-| UserId | UserName | AppType | Tên hiển thị | SĐT (che) |
+| UserId | UserName | AppTypeId | Tên hiển thị | SĐT (che) |
 |---|---|---|---|---|
 | `seed-broker-tuan` | tuan.broker | 2 Broker | Nguyễn Minh Tuấn | 091•••• 678 |
 | `seed-broker-thuha` | thuha.broker | 2 Broker | Trần Thu Hà | 098•••• 321 |

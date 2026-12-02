@@ -1,9 +1,8 @@
-import { DestroyRef, Injectable, effect, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { firstValueFrom } from 'rxjs';
 import { ChatApiService } from '../api/chat-api.service';
 import { BridgeFacade } from '../bridge/bridge.facade';
+import { inject } from '../di';
 import { type DownloadUrlDto, type MessageDto } from '../models';
+import { effect, signal } from '../reactivity';
 import { ConversationStore } from '../state/conversation.store';
 import { MessageStore } from '../state/message.store';
 import { isMine } from '../view/view-mappers';
@@ -13,8 +12,8 @@ import { ChatHubService, type HubEvent } from './chat-hub.service';
  * Điều phối phiên chat: nối sự kiện ChatHubService → ConversationStore/MessageStore (luồng một chiều),
  * gửi lại hàng đợi offline khi kết nối (lại), đồng bộ badge chưa đọc sang app native.
  * Expose các signal tổng hợp theo PROMPT 11: `conversations`, `messagesByConv`, `connectionState`.
+ * Singleton sống cùng app: đăng ký hub + effect một lần, không huỷ.
  */
-@Injectable({ providedIn: 'root' })
 export class ChatSession {
   private readonly hub = inject(ChatHubService);
   private readonly conversationsStore = inject(ConversationStore);
@@ -31,7 +30,7 @@ export class ChatSession {
   readonly connectionState = this.hub.connectionState;
 
   constructor() {
-    this.hub.events$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe((e) => this.handle(e));
+    this.hub.on((e) => this.handle(e));
 
     // Badge chưa đọc cho app native (WebView) — PROMPT 1: native lấy qua bridge `unread:count`.
     effect(() => {
@@ -66,7 +65,8 @@ export class ChatSession {
   /** Mở 1 hội thoại: chọn, tải chi tiết (read state, canSend), tải tin, đánh dấu đã đọc. */
   async openConversation(conversationId: string): Promise<void> {
     this.conversationsStore.select(conversationId);
-    const detailTask = firstValueFrom(this.api.getConversation(conversationId))
+    const detailTask = this.api
+      .getConversation(conversationId)
       .then((d) => {
         if (!this.watched.has(conversationId) || this.conversationsStore.byId(conversationId)) {
           this.conversationsStore.upsert(d.conversation);
@@ -107,7 +107,7 @@ export class ChatSession {
 
   /** URL tải có chữ ký (15 phút) cho tệp đính kèm. */
   getDownloadUrl(attachmentId: number): Promise<DownloadUrlDto> {
-    return firstValueFrom(this.api.getDownloadUrl(attachmentId));
+    return this.api.getDownloadUrl(attachmentId);
   }
 
   private readonly lastMarked = new Map<string, number>();
@@ -146,7 +146,7 @@ export class ChatSession {
   /** Tải lại 1 hội thoại và cập nhật danh sách (+ read state, canSend). */
   async refreshConversation(conversationId: string): Promise<void> {
     try {
-      const d = await firstValueFrom(this.api.getConversation(conversationId));
+      const d = await this.api.getConversation(conversationId);
       if (!d?.conversation?.id) {
         return;
       }

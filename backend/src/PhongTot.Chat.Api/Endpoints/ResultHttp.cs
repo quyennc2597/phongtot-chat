@@ -2,14 +2,15 @@ using PhongTot.Chat.Service.Common;
 
 namespace PhongTot.Chat.Api.Endpoints;
 
-/// <summary>Result&lt;T&gt; → HTTP. Lỗi → ProblemDetails có <c>code</c> ổn định.</summary>
+/// <summary>Result&lt;T&gt; → HTTP theo mẫu chung <see cref="ResponseDto{T}"/> (lỗi có <c>errorCode</c> ổn định).</summary>
 public static class ResultHttp
 {
     public static IResult ToHttp<T>(this Result<T> result) =>
-        result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error!.ToProblem();
+        result.IsSuccess ? ApiResults.Ok(result.Value) : result.Error!.ToProblem();
 
+    /// <summary>Thao tác không có dữ liệu trả về → 200, <c>data = null</c> (mẫu chung không dùng 204).</summary>
     public static IResult ToNoContent<T>(this Result<T> result) =>
-        result.IsSuccess ? TypedResults.NoContent() : result.Error!.ToProblem();
+        result.IsSuccess ? ApiResults.Done() : result.Error!.ToProblem();
 
     public static int ToStatusCode(this ErrorKind kind) => kind switch
     {
@@ -31,15 +32,11 @@ public static class ResultHttp
     };
 
     public static IResult ToProblem(this Error error, int? statusCode = null) =>
-        TypedResults.Problem(
-            title: error.Message,
-            statusCode: statusCode ?? error.ToStatusCode(),
-            type: $"https://chat.phongtot.com/errors/{error.Code}",
-            extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { ["code"] = error.Code });
+        ApiResults.Fail(statusCode ?? error.ToStatusCode(), error.Code, error.Message);
 
     /// <summary>Khai báo response lỗi chung cho OpenAPI.</summary>
     public static RouteHandlerBuilder ProducesErrors(this RouteHandlerBuilder builder) =>
-        builder.ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+        builder.Produces<ResponseDto<object>>(StatusCodes.Status400BadRequest)
+            .Produces<ResponseDto<object>>(StatusCodes.Status403Forbidden)
+            .Produces<ResponseDto<object>>(StatusCodes.Status404NotFound);
 }

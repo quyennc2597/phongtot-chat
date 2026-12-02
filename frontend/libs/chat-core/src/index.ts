@@ -1,10 +1,14 @@
 // Public API của @phongtot/chat-core (type:data) — ViewModel dùng chung, KHÔNG chứa UI.
+export * from './reactivity';
+export { inject, provide, InjectionToken, resetInjector, type Type, type Token } from './di';
+export { isDevMode } from './env';
 export * from './models';
 export * from './format';
 export * from './config/chat-config';
 export * from './provide-chat-core';
 export * from './auth/auth-token.provider';
 export * from './auth/web-login';
+export * from './api/chat-http';
 export * from './api/chat-api.service';
 export * from './bridge/bridge.facade';
 export * from './realtime/chat-hub.service';

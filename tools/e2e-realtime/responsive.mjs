@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SEED_NAMES, unwrap } from './lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BASE = process.env.BASE_URL ?? 'http://localhost:5080';
@@ -19,14 +20,15 @@ const SIZES = [
 ];
 
 async function apiToken(userId, app) {
-  const r = await fetch(`${BASE}/dev/token?userId=${userId}&app=${app}`);
-  return (await r.json()).accessToken;
+  const q = new URLSearchParams({ userId, app, ...(SEED_NAMES[userId] ? { name: SEED_NAMES[userId] } : {}) });
+  const r = await fetch(`${BASE}/dev/token?${q}`);
+  return unwrap(await r.json()).accessToken;
 }
 
 async function firstConversation(userId, app) {
   const t = await apiToken(userId, app);
   const r = await fetch(`${BASE}/api/conversations?limit=5`, { headers: { Authorization: `Bearer ${t}`, 'X-App-Type': app } });
-  return (await r.json()).items[0]?.id;
+  return unwrap(await r.json()).items[0]?.id;
 }
 
 const webConv = await firstConversation('seed-customer-hoanganh', 'customer');

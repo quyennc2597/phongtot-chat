@@ -9,7 +9,7 @@ namespace PhongTot.Chat.Service.Messages;
 /// Gửi tin (REST hoặc Hub). Gửi lại cùng ClientMsgId trả về tin đã có — không tạo trùng.
 /// <paramref name="ReplyToMessageId"/>: trả lời một tin CÙNG hội thoại (khác hội thoại → 400 reply_not_found).
 /// </summary>
-public sealed record SendMessageCommand(Guid ConversationId, Guid ClientMsgId, MessageType Type, string? Content, string? Payload, long? ReplyToMessageId = null);
+public sealed record SendMessageCommand(Guid ConversationId, Guid ClientMsgId, MessageType TypeId, string? Content, string? Payload, long? ReplyToMessageId = null);
 
 public sealed class SendMessageValidator : AbstractValidator<SendMessageCommand>
 {
@@ -17,11 +17,11 @@ public sealed class SendMessageValidator : AbstractValidator<SendMessageCommand>
     {
         RuleFor(x => x.ConversationId).NotEmpty();
         RuleFor(x => x.ClientMsgId).NotEmpty();
-        RuleFor(x => x.Type).IsInEnum().NotEqual(MessageType.System);
+        RuleFor(x => x.TypeId).IsInEnum().NotEqual(MessageType.System);
         RuleFor(x => x.Content).MaximumLength(Message.MaxContentLength);
-        RuleFor(x => x.Content).NotEmpty().When(x => x.Type == MessageType.Text).WithMessage("Nội dung tin trống.");
+        RuleFor(x => x.Content).NotEmpty().When(x => x.TypeId == MessageType.Text).WithMessage("Nội dung tin trống.");
         RuleFor(x => x.Payload).MaximumLength(PayloadNormalizer.MaxPayloadLength);
-        RuleFor(x => x.Payload).NotEmpty().When(x => x.Type != MessageType.Text).WithMessage("Thiếu Payload.");
+        RuleFor(x => x.Payload).NotEmpty().When(x => x.TypeId != MessageType.Text).WithMessage("Thiếu Payload.");
         RuleFor(x => x.ReplyToMessageId).GreaterThan(0).When(x => x.ReplyToMessageId is not null);
     }
 }
@@ -57,7 +57,7 @@ public sealed partial class MessageService
         var duplicate = await messages.FindByClientIdAsync(command.ConversationId, command.ClientMsgId, ct);
         if (duplicate is not null)
         {
-            return new SendMessageResult(duplicate.Id, duplicate.ClientMsgId, duplicate.CreatedAt, Duplicate: true);
+            return new SendMessageResult(duplicate.Id, duplicate.ClientMsgId, duplicate.CreatedDate, Duplicate: true);
         }
 
         if (ChatPolicy.CheckSend(actor, sender, conversation) is { } denied)
@@ -75,7 +75,7 @@ public sealed partial class MessageService
             }
         }
 
-        if (conversation.Type == ConversationType.Direct && conversation.IsMember(sender.Id))
+        if (conversation.TypeId == ConversationType.Direct && conversation.IsMember(sender.Id))
         {
             var other = conversation.Members.First(m => m.ParticipantId != sender.Id).ParticipantId;
             if (await moderation.IsBlockedEitherWayAsync(sender.Id, other, ct))
@@ -84,7 +84,7 @@ public sealed partial class MessageService
             }
         }
 
-        var normalized = await payloads.NormalizeAsync(actor, conversation.Id, command.Type, command.Payload, ct);
+        var normalized = await payloads.NormalizeAsync(actor, conversation.Id, command.TypeId, command.Payload, ct);
         if (!normalized.IsSuccess)
         {
             return normalized.Error!;
@@ -116,7 +116,7 @@ public sealed partial class MessageService
                     var joined = false;
 
                     // Support: admin trả lời được thêm làm thành viên. Direct của chung đội admin: KHÔNG thêm.
-                    if (actor.IsAdmin && conv.Type == ConversationType.Support && !conv.IsMember(me.Id))
+                    if (actor.IsAdmin && conv.TypeId == ConversationType.Support && !conv.IsMember(me.Id))
                     {
                         conv.EnsureMember(me.Id, clock.UtcNow);
                         conv.AssignTo(me.Id);
@@ -124,7 +124,7 @@ public sealed partial class MessageService
                     }
 
                     // 1. INSERT Messages  2. UPDATE Conversations (LastMessage*)  3. UPDATE Members (UnreadCount += 1)
-                    var created = Message.Create(conv.Id, me.Id, command.ClientMsgId, command.Type, command.Content, payload, clock.UtcNow, command.ReplyToMessageId);
+                    var created = Message.Create(conv.Id, me.Id, command.ClientMsgId, command.TypeId, command.Content, payload, clock.UtcNow, command.ReplyToMessageId);
                     var flag = moderator.Evaluate(created.Content);
                     if (flag is not null)
                     {
@@ -158,7 +158,7 @@ public sealed partial class MessageService
                 throw;
             }
 
-            return new SendMessageResult(existing.Id, existing.ClientMsgId, existing.CreatedAt, Duplicate: true);
+            return new SendMessageResult(existing.Id, existing.ClientMsgId, existing.CreatedDate, Duplicate: true);
         }
         catch (DomainException ex)
         {
@@ -175,7 +175,7 @@ public sealed partial class MessageService
         var message = outcome.Message!;
         // 4. Đã commit → 5. phát realtime → 6. enqueue push cho người offline.
         await PublishAsync(outcome.Conversation!, message, outcome.JoinedNow, ct);
-        return new SendMessageResult(message.Id, message.ClientMsgId, message.CreatedAt, Duplicate: false);
+        return new SendMessageResult(message.Id, message.ClientMsgId, message.CreatedDate, Duplicate: false);
     }
 
     private async Task PublishAsync(Conversation conversation, Message message, bool joinedNow, CancellationToken ct)
@@ -197,7 +197,7 @@ public sealed partial class MessageService
             await notifier.ConversationUpdatedAsync(conversation.Id, memberIds, ct);
 
             // H-03: hộp thư chung của đội admin (Support, Direct do admin mở) → báo mọi admin online.
-            if (conversation.Type == ConversationType.Support || conversation.IsAdminShared)
+            if (conversation.TypeId == ConversationType.Support || conversation.IsAdminShared)
             {
                 await notifier.AdminInboxUpdatedAsync(conversation.Id, ct);
             }

@@ -3,8 +3,8 @@
 // Chạy:   cd tools/e2e-realtime && npm install && npm test
 // Biến môi trường (tuỳ chọn):
 //   API_URL   (mặc định http://localhost:5080)  — backend Development (có /dev/token)
-//   WEB_URL   (mặc định http://localhost:4200)  — chat-web (ng serve)
-//   ADMIN_URL (mặc định http://localhost:4300)  — admin (ng serve)
+//   WEB_URL   (mặc định http://localhost:4200)  — chat-web (Vite dev server)
+//   ADMIN_URL (mặc định http://localhost:4300)  — admin (Vite dev server)
 //   OUT_DIR   (mặc định ../../docs/test-reports/<ngày>-realtime)
 //   HEADED=1  — mở Chrome có giao diện để xem trực tiếp
 //
@@ -15,6 +15,7 @@ import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SEED_NAMES, unwrap } from './lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const API = process.env.API_URL ?? 'http://localhost:5080';
@@ -63,11 +64,11 @@ async function shot(agent, caption) {
 }
 
 // ---------------------------------------------------------------- API helpers
-async function devToken(userId, app, name) {
+async function devToken(userId, app, name = SEED_NAMES[userId]) {
   const q = new URLSearchParams({ userId, app, ...(name ? { name } : {}) });
   const res = await fetch(`${API}/dev/token?${q}`);
   if (!res.ok) throw new Error(`/dev/token ${res.status}`);
-  return (await res.json()).accessToken;
+  return unwrap(await res.json()).accessToken;
 }
 
 async function api(userId, app, path) {
@@ -75,7 +76,7 @@ async function api(userId, app, path) {
     headers: { Authorization: `Bearer ${await devToken(userId, app)}`, 'X-App-Type': app },
   });
   if (!res.ok) throw new Error(`${path} ${res.status}`);
-  return res.json();
+  return unwrap(await res.json());
 }
 
 /** Hội thoại chung của 2 người (giao danh sách hội thoại của mỗi bên). */

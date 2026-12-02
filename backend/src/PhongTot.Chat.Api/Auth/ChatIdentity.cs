@@ -12,7 +12,7 @@ public sealed record ChatIdentity(
     string? DisplayName,
     string? AvatarUrl,
     string? Phone,
-    AppType AppType,
+    AppType AppTypeId,
     IReadOnlyCollection<string> Roles,
     long? ExpiresAtUnix);
 
@@ -20,7 +20,7 @@ public sealed record ChatIdentity(
 /// Ánh xạ claim pfr-api (MapInboundClaims = false nên tên claim giữ nguyên):
 /// UserId = sub ?? nameid · UserName = unique_name · tên = name ?? given_name ?? unique_name · avatar ·
 /// phone_number ?? mobile · roles (chuỗi JSON array) + role.
-/// AppType: claim <c>app</c> (SSO cấp, tin cậy) → header <c>X-App-Type</c> / query <c>app</c> (client chọn, PHẢI có role tương ứng)
+/// AppTypeId: claim <c>app</c> (SSO cấp, tin cậy) → header <c>X-App-Type</c> / query <c>app</c> (client chọn, PHẢI có role tương ứng)
 /// → suy từ role như pfr-api <c>AppTypes.FromRoles</c>.
 /// </summary>
 public static class ChatIdentityReader

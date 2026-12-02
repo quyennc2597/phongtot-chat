@@ -7,16 +7,16 @@ namespace PhongTot.Chat.Service.Admin;
 /// (Admin) Đổi trạng thái tài khoản chat: Active / Restricted (không gửi được tin) / Banned.
 /// <c>ForceLogout</c> (hoặc Banned) → phát "forceLogout" tới mọi kết nối của người đó.
 /// </summary>
-public sealed record RestrictParticipantCommand(long ParticipantId, ParticipantStatus Status, string? Reason, bool ForceLogout);
+public sealed record RestrictParticipantCommand(long ParticipantId, ParticipantStatus StatusId, string? Reason, bool ForceLogout);
 
-public sealed record ParticipantStateDto(long ParticipantId, ParticipantStatus Status);
+public sealed record ParticipantStateDto(long ParticipantId, ParticipantStatus StatusId);
 
 public sealed class RestrictParticipantValidator : AbstractValidator<RestrictParticipantCommand>
 {
     public RestrictParticipantValidator()
     {
         RuleFor(x => x.ParticipantId).GreaterThan(0);
-        RuleFor(x => x.Status).IsInEnum();
+        RuleFor(x => x.StatusId).IsInEnum();
         RuleFor(x => x.Reason).MaximumLength(500);
     }
 }
@@ -46,8 +46,8 @@ public sealed partial class AdminService
             return Error.Validation("cannot_restrict_admin", "Không hạn chế được tài khoản quản trị.");
         }
 
-        var previous = participant.Status;
-        switch (command.Status)
+        var previous = participant.StatusId;
+        switch (command.StatusId)
         {
             case ParticipantStatus.Restricted:
                 participant.Restrict();
@@ -60,11 +60,11 @@ public sealed partial class AdminService
                 break;
         }
 
-        var forceLogout = command.ForceLogout || command.Status == ParticipantStatus.Banned;
+        var forceLogout = command.ForceLogout || command.StatusId == ParticipantStatus.Banned;
         audit.Record(actor, AdminActions.RestrictParticipant, AuditTargets.Participant, participant.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), new
         {
             from = previous,
-            to = participant.Status,
+            to = participant.StatusId,
             reason = command.Reason,
             forceLogout,
         });
@@ -72,9 +72,9 @@ public sealed partial class AdminService
 
         if (forceLogout)
         {
-            await notifier.ForceLogoutAsync(participant.Id, command.Status == ParticipantStatus.Banned ? "banned" : "restricted", ct);
+            await notifier.ForceLogoutAsync(participant.Id, command.StatusId == ParticipantStatus.Banned ? "banned" : "restricted", ct);
         }
 
-        return new ParticipantStateDto(participant.Id, participant.Status);
+        return new ParticipantStateDto(participant.Id, participant.StatusId);
     }
 }

@@ -3,6 +3,20 @@ import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** Tên thật của tài khoản seed — token thiếu `name` làm backend lấy userId làm tên hiển thị và GHI ĐÈ vào DB dev. */
+export const SEED_NAMES = {
+  'seed-broker-tuan': 'Nguyễn Minh Tuấn',
+  'seed-broker-thuha': 'Trần Thu Hà',
+  'seed-broker-nam': 'Lê Văn Nam',
+  'seed-quocbao': 'Phạm Quốc Bảo',
+  'seed-customer-hoanganh': 'Hoàng Anh',
+  'seed-customer-ngocmai': 'Ngọc Mai',
+  'seed-customer-duchuy': 'Đức Huy',
+  'seed-host-lan': 'Nguyễn Thị Lan',
+  'seed-host-thanhthu': 'Vũ Thanh Thu',
+  'seed-admin-thuha': 'Thu Hà',
+};
+
 export const TIMEOUT = 15_000;
 export const stamp = () => new Date().toLocaleTimeString('vi-VN', { hour12: false });
 export const uniq = (label) => `${label} #${Math.random().toString(36).slice(2, 6)} ${stamp()}`;
@@ -55,11 +69,11 @@ export function createRun({ title, outDir, api, web, admin }) {
     note(heading, html) {
       notes.push({ heading, html });
     },
-    async devToken(userId, app, name) {
+    async devToken(userId, app, name = SEED_NAMES[userId]) {
       const q = new URLSearchParams({ userId, app, ...(name ? { name } : {}) });
       const res = await fetch(`${api}/dev/token?${q}`);
       if (!res.ok) throw new Error(`/dev/token ${res.status}`);
-      return (await res.json()).accessToken;
+      return unwrap(await res.json()).accessToken;
     },
     async call(agentOrUser, method, path, body) {
       const { userId, app, name } = agentOrUser;
@@ -69,7 +83,9 @@ export function createRun({ title, outDir, api, web, admin }) {
         body: body ? JSON.stringify(body) : undefined,
       });
       const text = await res.text();
-      return { status: res.status, body: text ? JSON.parse(text) : null };
+      const json = text ? JSON.parse(text) : null;
+      // Mẫu response chung (D-036): thành công → body = data; lỗi → giữ cả khối (errorCode, message…).
+      return { status: res.status, body: json?.isSuccess === true ? json.data : json, raw: json };
     },
     async agent(o) {
       const a = await createAgent(browser, run, o);
@@ -217,4 +233,9 @@ ${body}${notesHtml}
 </main></body></html>`,
   );
   console.log(`\nĐạt ${count('pass')} · Cảnh báo ${count('warn')} · Lỗi ${count('fail')}\nBáo cáo: ${join(outDir, 'report.html')}`);
+}
+
+/** Bóc `data` của mẫu response chung (D-036) — `{ isSuccess, statusCode, errorCode, message, data, errors, traceId }`. */
+export function unwrap(json) {
+  return json && typeof json === 'object' && 'isSuccess' in json ? json.data : json;
 }

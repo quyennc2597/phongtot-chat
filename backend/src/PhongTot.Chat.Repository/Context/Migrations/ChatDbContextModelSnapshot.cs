@@ -17,7 +17,7 @@ namespace PhongTot.Chat.Repository.Context.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasDefaultSchema("chat")
+                .HasDefaultSchema("dbo")
                 .UseCollation("Vietnamese_100_CI_AS_SC_UTF8")
                 .HasAnnotation("ProductVersion", "8.0.11")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
@@ -41,13 +41,26 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                     b.Property<long>("AdminParticipantId")
                         .HasColumnType("bigint");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasPrecision(3)
-                        .HasColumnType("datetime2(3)");
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
 
                     b.Property<string>("Data")
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("TargetId")
                         .IsRequired()
@@ -61,16 +74,28 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("UpdatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
+
                     b.HasKey("Id")
                         .HasName("PK_AdminAuditLogs");
 
-                    b.HasIndex("AdminParticipantId", "CreatedAt")
+                    b.HasIndex("AdminParticipantId", "CreatedDate")
                         .HasDatabaseName("IX_AdminAuditLogs_Admin");
 
-                    b.HasIndex("TargetType", "TargetId", "CreatedAt")
+                    b.HasIndex("TargetType", "TargetId", "CreatedDate")
                         .HasDatabaseName("IX_AdminAuditLogs_Target");
 
-                    b.ToTable("AdminAuditLogs", "chat", t =>
+                    b.ToTable("AdminAuditLogs", "dbo", t =>
                         {
                             t.HasCheckConstraint("CK_AdminAuditLogs_Data_IsJson", "[Data] IS NULL OR ISJSON([Data]) = 1");
                         });
@@ -93,15 +118,28 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasPrecision(3)
-                        .HasColumnType("datetime2(3)");
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
 
                     b.Property<int?>("DurationSec")
                         .HasColumnType("int");
 
                     b.Property<int?>("Height")
                         .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<long?>("MessageId")
                         .HasColumnType("bigint");
@@ -118,7 +156,7 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint");
 
-                    b.Property<byte>("Status")
+                    b.Property<byte>("StatusId")
                         .HasColumnType("tinyint");
 
                     b.Property<string>("StorageKey")
@@ -132,6 +170,18 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(400)");
 
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("UpdatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
+
                     b.Property<long>("UploaderParticipantId")
                         .HasColumnType("bigint");
 
@@ -141,9 +191,9 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                     b.HasKey("Id")
                         .HasName("PK_Attachments");
 
-                    b.HasIndex("CreatedAt")
+                    b.HasIndex("CreatedDate")
                         .HasDatabaseName("IX_Attachments_Pending")
-                        .HasFilter("[Status] = 1");
+                        .HasFilter("[StatusId] = 1");
 
                     b.HasIndex("MessageId")
                         .HasDatabaseName("IX_Attachments_Message")
@@ -165,7 +215,7 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .IsDescending(false, true)
                         .HasDatabaseName("IX_Attachments_Conversation");
 
-                    b.ToTable("Attachments", "chat", t =>
+                    b.ToTable("Attachments", "dbo", t =>
                         {
                             t.HasCheckConstraint("CK_Attachments_SizeBytes", "[SizeBytes] >= 0");
                         });
@@ -185,8 +235,25 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
                     b.Property<long>("CreatedByAdmin")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<DateTime>("ScheduledAt")
                         .HasPrecision(3)
@@ -197,12 +264,12 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
-                    b.Property<byte>("Status")
+                    b.Property<byte>("StatusId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint")
                         .HasDefaultValue((byte)1);
 
-                    b.Property<string>("TargetAppTypes")
+                    b.Property<string>("TargetAppTypeIds")
                         .IsRequired()
                         .HasMaxLength(50)
                         .IsUnicode(true)
@@ -214,16 +281,28 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("UpdatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
+
                     b.HasKey("Id")
                         .HasName("PK_Broadcasts");
 
                     b.HasIndex("CreatedByAdmin")
                         .HasDatabaseName("IX_Broadcasts_CreatedByAdmin");
 
-                    b.HasIndex("Status", "ScheduledAt")
+                    b.HasIndex("StatusId", "ScheduledAt")
                         .HasDatabaseName("IX_Broadcasts_Status_ScheduledAt");
 
-                    b.ToTable("Broadcasts", "chat");
+                    b.ToTable("Broadcasts", "dbo");
                 });
 
             modelBuilder.Entity("PhongTot.Chat.Repository.Entities.ChatParticipant", b =>
@@ -234,7 +313,7 @@ namespace PhongTot.Chat.Repository.Context.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
-                    b.Property<byte>("AppType")
+                    b.Property<byte>("AppTypeId")
                         .HasColumnType("tinyint");
 
                     b.Property<string>("AvatarUrl")
@@ -242,15 +321,28 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasPrecision(3)
-                        .HasColumnType("datetime2(3)");
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(150)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(150)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<DateTime?>("LastSeenAt")
                         .HasPrecision(3)
@@ -261,10 +353,22 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<byte>("Status")
+                    b.Property<byte>("StatusId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint")
                         .HasDefaultValue((byte)1);
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("UpdatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
 
                     b.Property<string>("UserId")
                         .IsRequired()
@@ -280,18 +384,18 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                     b.HasKey("Id")
                         .HasName("PK_ChatParticipants");
 
-                    b.HasIndex("AppType", "Id")
+                    b.HasIndex("AppTypeId", "Id")
                         .HasDatabaseName("IX_Participants_AppType");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("AppType", "Id"), new[] { "DisplayName", "Status" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("AppTypeId", "Id"), new[] { "DisplayName", "StatusId" });
 
-                    b.HasIndex("UserId", "AppType")
+                    b.HasIndex("UserId", "AppTypeId")
                         .IsUnique()
                         .HasDatabaseName("UX_Participants_User_App");
 
-                    b.ToTable("ChatParticipants", "chat", t =>
+                    b.ToTable("ChatParticipants", "dbo", t =>
                         {
-                            t.HasCheckConstraint("CK_ChatParticipants_AppType", "[AppType] BETWEEN 1 AND 4");
+                            t.HasCheckConstraint("CK_ChatParticipants_AppType", "[AppTypeId] BETWEEN 1 AND 4");
                         });
                 });
 
@@ -314,17 +418,30 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<byte>("ContextType")
+                    b.Property<byte>("ContextTypeId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint")
                         .HasDefaultValue((byte)0);
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasPrecision(3)
-                        .HasColumnType("datetime2(3)");
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
 
                     b.Property<long>("CreatedByParticipantId")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<bool>("IsFlagged")
                         .ValueGeneratedOnAdd()
@@ -348,16 +465,33 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(120)");
 
-                    b.Property<byte>("Status")
+                    b.Property<byte>("StatusId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint")
                         .HasDefaultValue((byte)1);
 
-                    b.Property<byte>("Type")
+                    b.Property<byte>("TypeId")
                         .HasColumnType("tinyint");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("UpdatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
 
                     b.HasKey("Id")
                         .HasName("PK_Conversations");
+
+                    b.HasIndex("CreatedDate")
+                        .HasDatabaseName("IX_Conversations_CreatedDate");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CreatedDate"), new[] { "TypeId", "StatusId" });
 
                     b.HasIndex("PairKey")
                         .IsUnique()
@@ -367,9 +501,9 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                     b.HasIndex("AssignedAdminParticipantId", "LastMessageAt", "Id")
                         .IsDescending(false, true, true)
                         .HasDatabaseName("IX_Conversations_Support_Assigned")
-                        .HasFilter("[Type] = 2");
+                        .HasFilter("[TypeId] = 2");
 
-                    b.HasIndex("CreatedByParticipantId", "Type", "ContextType")
+                    b.HasIndex("CreatedByParticipantId", "TypeId", "ContextTypeId")
                         .HasDatabaseName("IX_Conversations_CreatedBy");
 
                     b.HasIndex("IsFlagged", "LastMessageAt", "Id")
@@ -379,16 +513,16 @@ namespace PhongTot.Chat.Repository.Context.Migrations
 
                     b.HasIndex(new[] { "LastMessageAt", "Id" }, "IX_Conversations_AdminShared")
                         .IsDescending()
-                        .HasFilter("[Type] = 1 AND [AssignedAdminParticipantId] IS NOT NULL");
+                        .HasFilter("[TypeId] = 1 AND [AssignedAdminParticipantId] IS NOT NULL");
 
                     b.HasIndex(new[] { "LastMessageAt", "Id" }, "IX_Conversations_LastMessageAt")
                         .IsDescending();
 
-                    b.ToTable("Conversations", "chat", t =>
+                    b.ToTable("Conversations", "dbo", t =>
                         {
-                            t.HasCheckConstraint("CK_Conversations_PairKey", "([Type] = 1 AND [PairKey] IS NOT NULL) OR ([Type] = 2 AND [PairKey] IS NULL)");
+                            t.HasCheckConstraint("CK_Conversations_PairKey", "([TypeId] = 1 AND [PairKey] IS NOT NULL) OR ([TypeId] = 2 AND [PairKey] IS NULL)");
 
-                            t.HasCheckConstraint("CK_Conversations_Type", "[Type] IN (1, 2)");
+                            t.HasCheckConstraint("CK_Conversations_Type", "[TypeId] IN (1, 2)");
                         });
                 });
 
@@ -400,7 +534,24 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                     b.Property<long>("ParticipantId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
+
                     b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
@@ -423,6 +574,18 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("UpdatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
+
                     b.HasKey("ConversationId", "ParticipantId")
                         .HasName("PK_ConversationMembers");
 
@@ -431,7 +594,7 @@ namespace PhongTot.Chat.Repository.Context.Migrations
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("ParticipantId"), new[] { "ConversationId", "UnreadCount", "LastReadMessageId", "IsArchived" });
 
-                    b.ToTable("ConversationMembers", "chat");
+                    b.ToTable("ConversationMembers", "dbo");
                 });
 
             modelBuilder.Entity("PhongTot.Chat.Repository.Entities.DeviceToken", b =>
@@ -446,6 +609,23 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .HasMaxLength(50)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<DateTime>("LastSeenAt")
                         .HasPrecision(3)
@@ -463,6 +643,18 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(400)");
 
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("UpdatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
+
                     b.HasKey("Id")
                         .HasName("PK_DeviceTokens");
 
@@ -473,9 +665,10 @@ namespace PhongTot.Chat.Repository.Context.Migrations
 
                     b.HasIndex("Token")
                         .IsUnique()
-                        .HasDatabaseName("UX_DeviceTokens_Token");
+                        .HasDatabaseName("UX_DeviceTokens_Token")
+                        .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("DeviceTokens", "chat");
+                    b.ToTable("DeviceTokens", "dbo");
                 });
 
             modelBuilder.Entity("PhongTot.Chat.Repository.Entities.Message", b =>
@@ -497,22 +690,27 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasPrecision(3)
-                        .HasColumnType("datetime2(3)");
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
 
-                    b.Property<DateTime?>("DeletedAt")
-                        .HasPrecision(3)
-                        .HasColumnType("datetime2(3)");
-
-                    b.Property<DateTime?>("EditedAt")
-                        .HasPrecision(3)
-                        .HasColumnType("datetime2(3)");
+                    b.Property<DateTime>("CreatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
 
                     b.Property<string>("FlagReason")
                         .HasMaxLength(100)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Payload")
                         .IsUnicode(true)
@@ -524,18 +722,35 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                     b.Property<long?>("SenderParticipantId")
                         .HasColumnType("bigint");
 
-                    b.Property<byte>("Status")
+                    b.Property<byte>("StatusId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint")
                         .HasDefaultValue((byte)1);
 
-                    b.Property<byte>("Type")
+                    b.Property<byte>("TypeId")
                         .HasColumnType("tinyint");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("UpdatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
 
                     b.HasKey("Id")
                         .HasName("PK_Messages");
 
                     SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id"), false);
+
+                    b.HasIndex("CreatedDate")
+                        .HasDatabaseName("IX_Messages_CreatedDate");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CreatedDate"), new[] { "ConversationId", "SenderParticipantId", "TypeId", "StatusId", "IsDeleted" });
 
                     b.HasIndex("SenderParticipantId")
                         .HasDatabaseName("IX_Messages_Sender")
@@ -550,11 +765,11 @@ namespace PhongTot.Chat.Repository.Context.Migrations
 
                     SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("ConversationId", "Id"));
 
-                    b.ToTable("Messages", "chat", t =>
+                    b.ToTable("Messages", "dbo", t =>
                         {
                             t.HasCheckConstraint("CK_Messages_Payload_IsJson", "[Payload] IS NULL OR ISJSON([Payload]) = 1");
 
-                            t.HasCheckConstraint("CK_Messages_Type", "[Type] BETWEEN 1 AND 9");
+                            t.HasCheckConstraint("CK_Messages_Type", "[TypeId] BETWEEN 1 AND 9");
                         });
                 });
 
@@ -566,9 +781,17 @@ namespace PhongTot.Chat.Repository.Context.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasPrecision(3)
-                        .HasColumnType("datetime2(3)");
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
 
                     b.Property<DateTime?>("HandledAt")
                         .HasPrecision(3)
@@ -576,6 +799,11 @@ namespace PhongTot.Chat.Repository.Context.Migrations
 
                     b.Property<long?>("HandledByParticipantId")
                         .HasColumnType("bigint");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<long>("MessageId")
                         .HasColumnType("bigint");
@@ -591,10 +819,22 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                     b.Property<long>("ReporterParticipantId")
                         .HasColumnType("bigint");
 
-                    b.Property<byte>("Status")
+                    b.Property<byte>("StatusId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint")
                         .HasDefaultValue((byte)1);
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("UpdatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
 
                     b.HasKey("Id")
                         .HasName("PK_MessageReports");
@@ -610,11 +850,11 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_MessageReports_Message_Reporter");
 
-                    b.HasIndex("Status", "CreatedAt")
+                    b.HasIndex("StatusId", "CreatedDate")
                         .HasDatabaseName("IX_MessageReports_Open")
-                        .HasFilter("[Status] = 1");
+                        .HasFilter("[StatusId] = 1");
 
-                    b.ToTable("MessageReports", "chat");
+                    b.ToTable("MessageReports", "dbo");
                 });
 
             modelBuilder.Entity("PhongTot.Chat.Repository.Entities.MessageTemplate", b =>
@@ -631,12 +871,25 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
-                    b.Property<byte>("Kind")
-                        .HasColumnType("tinyint")
-                        .HasDefaultValue((byte)1);
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<long?>("OwnerParticipantId")
                         .HasColumnType("bigint");
@@ -646,7 +899,7 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
-                    b.Property<byte?>("TargetAppType")
+                    b.Property<byte?>("TargetAppTypeId")
                         .HasColumnType("tinyint");
 
                     b.Property<string>("Title")
@@ -655,13 +908,29 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<byte>("TypeId")
+                        .HasColumnType("tinyint")
+                        .HasDefaultValue((byte)1);
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("UpdatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
+
                     b.HasKey("Id")
                         .HasName("PK_MessageTemplates");
 
-                    b.HasIndex("Kind", "OwnerParticipantId")
+                    b.HasIndex("TypeId", "OwnerParticipantId")
                         .HasDatabaseName("IX_MessageTemplates_Kind_Owner");
 
-                    b.ToTable("MessageTemplates", "chat");
+                    b.ToTable("MessageTemplates", "dbo");
                 });
 
             modelBuilder.Entity("PhongTot.Chat.Repository.Entities.UserBlock", b =>
@@ -672,9 +941,34 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                     b.Property<long>("BlockedParticipantId")
                         .HasColumnType("bigint");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasPrecision(3)
-                        .HasColumnType("datetime2(3)");
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
+                        .HasDefaultValue("system");
+
+                    b.Property<DateTime>("UpdatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("getdate()");
 
                     b.HasKey("BlockerParticipantId", "BlockedParticipantId")
                         .HasName("PK_UserBlocks");
@@ -682,7 +976,7 @@ namespace PhongTot.Chat.Repository.Context.Migrations
                     b.HasIndex("BlockedParticipantId", "BlockerParticipantId")
                         .HasDatabaseName("IX_UserBlocks_Blocked");
 
-                    b.ToTable("UserBlocks", "chat", t =>
+                    b.ToTable("UserBlocks", "dbo", t =>
                         {
                             t.HasCheckConstraint("CK_UserBlocks_NotSelf", "[BlockerParticipantId] <> [BlockedParticipantId]");
                         });

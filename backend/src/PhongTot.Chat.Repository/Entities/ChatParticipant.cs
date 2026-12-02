@@ -4,7 +4,7 @@ using PhongTot.Chat.Repository.Exceptions;
 namespace PhongTot.Chat.Repository.Entities;
 
 /// <summary>Người tham gia chat. Một tài khoản Phòng Tốt có thể có nhiều participant (mỗi app một bản ghi).</summary>
-public sealed class ChatParticipant
+public sealed class ChatParticipant : AuditableEntity
 {
     private const string DefaultName = "Người dùng Phòng Tốt";
 
@@ -20,7 +20,7 @@ public sealed class ChatParticipant
     /// <summary>Claim <c>unique_name</c> (tên đăng nhập pfr-api) — dùng để gọi /User/GetProfile?userName=.</summary>
     public string? UserName { get; private set; }
 
-    public AppType AppType { get; private set; }
+    public AppType AppTypeId { get; private set; }
 
     public string DisplayName { get; private set; } = string.Empty;
 
@@ -28,13 +28,11 @@ public sealed class ChatParticipant
 
     public string? PhoneMasked { get; private set; }
 
-    public ParticipantStatus Status { get; private set; } = ParticipantStatus.Active;
+    public ParticipantStatus StatusId { get; private set; } = ParticipantStatus.Active;
 
     public DateTime? LastSeenAt { get; private set; }
 
-    public DateTime CreatedAt { get; private set; }
-
-    public bool IsAdmin => AppType == AppType.Admin;
+    public bool IsAdmin => AppTypeId == AppType.Admin;
 
     public static ChatParticipant Create(string userId, string? userName, AppType appType, string? displayName, string? avatarUrl, string? phone, DateTime utcNow)
     {
@@ -46,8 +44,8 @@ public sealed class ChatParticipant
         var participant = new ChatParticipant
         {
             UserId = userId.Trim(),
-            AppType = appType,
-            CreatedAt = utcNow,
+            AppTypeId = appType,
+            CreatedDate = utcNow,
             LastSeenAt = utcNow,
         };
         participant.UpdateProfile(userName, displayName, avatarUrl, phone);
@@ -96,16 +94,16 @@ public sealed class ChatParticipant
 
     public void Touch(DateTime utcNow) => LastSeenAt = utcNow;
 
-    public void Restrict() => Status = ParticipantStatus.Restricted;
+    public void Restrict() => StatusId = ParticipantStatus.Restricted;
 
-    public void Ban() => Status = ParticipantStatus.Banned;
+    public void Ban() => StatusId = ParticipantStatus.Banned;
 
-    public void Activate() => Status = ParticipantStatus.Active;
+    public void Activate() => StatusId = ParticipantStatus.Active;
 
     /// <summary>Ném lỗi nếu tài khoản đang bị hạn chế / khóa.</summary>
     public void EnsureCanSend()
     {
-        if (Status != ParticipantStatus.Active)
+        if (StatusId != ParticipantStatus.Active)
         {
             throw new DomainException(DomainErrors.ParticipantRestricted, "Tài khoản đang bị hạn chế nhắn tin.");
         }

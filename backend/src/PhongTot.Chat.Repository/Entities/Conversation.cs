@@ -5,7 +5,7 @@ using PhongTot.Chat.Repository.ValueObjects;
 namespace PhongTot.Chat.Repository.Entities;
 
 /// <summary>Hội thoại 1-1 (Direct) hoặc hội thoại hỗ trợ (Support). Không có chat nhóm.</summary>
-public sealed class Conversation
+public sealed class Conversation : AuditableEntity
 {
     private readonly List<ConversationMember> _members = [];
 
@@ -15,11 +15,11 @@ public sealed class Conversation
 
     public Guid Id { get; private set; }
 
-    public ConversationType Type { get; private set; }
+    public ConversationType TypeId { get; private set; }
 
     public string? PairKey { get; private set; }
 
-    public ContextType ContextType { get; private set; }
+    public ContextType ContextTypeId { get; private set; }
 
     public string? ContextId { get; private set; }
 
@@ -29,7 +29,7 @@ public sealed class Conversation
 
     public long? AssignedAdminParticipantId { get; private set; }
 
-    public ConversationStatus Status { get; private set; } = ConversationStatus.Open;
+    public ConversationStatus StatusId { get; private set; } = ConversationStatus.Open;
 
     public long? LastMessageId { get; private set; }
 
@@ -38,8 +38,6 @@ public sealed class Conversation
     public string? LastMessagePreview { get; private set; }
 
     public bool IsFlagged { get; private set; }
-
-    public DateTime CreatedAt { get; private set; }
 
     public IReadOnlyCollection<ConversationMember> Members => _members;
 
@@ -57,11 +55,11 @@ public sealed class Conversation
         var conversation = new Conversation
         {
             Id = SequentialGuid.Create(utcNow),
-            Type = ConversationType.Direct,
+            TypeId = ConversationType.Direct,
             PairKey = pairKey.Value,
             CreatedByParticipantId = creator.Id,
             AssignedAdminParticipantId = creator.IsAdmin ? creator.Id : null,
-            CreatedAt = utcNow,
+            CreatedDate = utcNow,
         };
         conversation.ApplyContext(context);
         conversation._members.Add(ConversationMember.Create(creator.Id, utcNow));
@@ -80,10 +78,10 @@ public sealed class Conversation
         var conversation = new Conversation
         {
             Id = SequentialGuid.Create(utcNow),
-            Type = ConversationType.Support,
+            TypeId = ConversationType.Support,
             PairKey = null,
             CreatedByParticipantId = requester.Id,
-            CreatedAt = utcNow,
+            CreatedDate = utcNow,
         };
         conversation.ApplyContext(context);
         conversation._members.Add(ConversationMember.Create(requester.Id, utcNow));
@@ -94,7 +92,7 @@ public sealed class Conversation
     /// Hội thoại 1-1 do admin mở là của chung đội admin: admin khác được gửi vào (đứng tên "Phòng Tốt Hỗ trợ")
     /// nhưng KHÔNG được thêm làm thành viên (Direct luôn đúng 2 thành viên).
     /// </summary>
-    public bool IsAdminShared => Type == ConversationType.Direct && AssignedAdminParticipantId is not null;
+    public bool IsAdminShared => TypeId == ConversationType.Direct && AssignedAdminParticipantId is not null;
 
     public bool IsMember(long participantId) => _members.Exists(m => m.ParticipantId == participantId);
 
@@ -109,7 +107,7 @@ public sealed class Conversation
             return member;
         }
 
-        if (Type == ConversationType.Direct)
+        if (TypeId == ConversationType.Direct)
         {
             throw new DomainException(DomainErrors.NotMember, "Hội thoại 1-1 không thể thêm thành viên.");
         }
@@ -125,7 +123,7 @@ public sealed class Conversation
     /// </summary>
     public void AddMessage(Message message, ChatParticipant? sender)
     {
-        if (Status == ConversationStatus.Locked && message.Type != MessageType.System)
+        if (StatusId == ConversationStatus.Locked && message.TypeId != MessageType.System)
         {
             throw new DomainException(DomainErrors.ConversationLocked, "Cuộc trò chuyện đã bị khóa.");
         }
@@ -139,12 +137,12 @@ public sealed class Conversation
             }
         }
 
-        if (Status == ConversationStatus.Resolved && sender is { IsAdmin: false })
+        if (StatusId == ConversationStatus.Resolved && sender is { IsAdmin: false })
         {
-            Status = ConversationStatus.Open;
+            StatusId = ConversationStatus.Open;
         }
 
-        LastMessageAt = message.CreatedAt;
+        LastMessageAt = message.CreatedDate;
         LastMessagePreview = message.BuildPreview();
         foreach (var member in _members.Where(m => m.ParticipantId != message.SenderParticipantId))
         {
@@ -185,11 +183,11 @@ public sealed class Conversation
         return true;
     }
 
-    public void Lock() => Status = ConversationStatus.Locked;
+    public void Lock() => StatusId = ConversationStatus.Locked;
 
-    public void Resolve() => Status = ConversationStatus.Resolved;
+    public void Resolve() => StatusId = ConversationStatus.Resolved;
 
-    public void Reopen() => Status = ConversationStatus.Open;
+    public void Reopen() => StatusId = ConversationStatus.Open;
 
     public void AssignTo(long adminParticipantId) => AssignedAdminParticipantId = adminParticipantId;
 
@@ -205,7 +203,7 @@ public sealed class Conversation
 
     private void ApplyContext(ConversationContext context)
     {
-        ContextType = context.Type;
+        ContextTypeId = context.TypeId;
         ContextId = context.Id;
         SetContextTitle(context.Title);
     }

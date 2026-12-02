@@ -9,13 +9,13 @@ namespace PhongTot.Chat.Service.Participants;
 /// (Admin – "Nhắn tin mới") Tìm người nhận: DB chat (người đã từng vào chat) + pfr-api (người chưa từng vào chat).
 /// Gộp theo (UserId, AppType); bản ghi local được ưu tiên vì có ParticipantId.
 /// </summary>
-public sealed record SearchParticipantsQuery(AppType? AppType, string? Q, int Limit = 20);
+public sealed record SearchParticipantsQuery(AppType? AppTypeId, string? Q, int Limit = 20);
 
 public sealed class SearchParticipantsValidator : AbstractValidator<SearchParticipantsQuery>
 {
     public SearchParticipantsValidator()
     {
-        RuleFor(x => x.AppType).Must(t => t is null or AppType.Customer or AppType.Broker or AppType.Host)
+        RuleFor(x => x.AppTypeId).Must(t => t is null or AppType.Customer or AppType.Broker or AppType.Host)
             .WithMessage("Chỉ tìm Khách thuê, Môi giới hoặc Chủ nhà.");
         RuleFor(x => x.Q).MaximumLength(100);
         RuleFor(x => x.Limit).InclusiveBetween(1, 50);
@@ -39,13 +39,13 @@ public sealed partial class ParticipantService
         }
 
         var keyword = string.IsNullOrWhiteSpace(query.Q) ? null : query.Q.Trim();
-        var local = await participants.SearchAsync(query.AppType, keyword, query.Limit, ct);
-        var merged = local.Where(p => p.AppType != AppType.Admin).ToList();
+        var local = await participants.SearchAsync(query.AppTypeId, keyword, query.Limit, ct);
+        var merged = local.Where(p => p.AppTypeId != AppType.Admin).ToList();
         var seen = new HashSet<string>(merged.Select(Key), StringComparer.Ordinal);
 
         if (keyword is { Length: >= MinRemoteKeywordLength } && merged.Count < query.Limit)
         {
-            var apps = query.AppType is { } single ? [single] : _searchableApps;
+            var apps = query.AppTypeId is { } single ? [single] : _searchableApps;
             foreach (var app in apps)
             {
                 var remote = await directory.SearchAsync(app, keyword, query.Limit, ct);
@@ -56,7 +56,7 @@ public sealed partial class ParticipantService
                         ParticipantId = null,
                         UserId = profile.UserId,
                         UserName = profile.UserName,
-                        AppType = app,
+                        AppTypeId = app,
                         DisplayName = profile.DisplayName,
                         AvatarUrl = profile.AvatarUrl,
                         PhoneMasked = string.IsNullOrWhiteSpace(profile.Phone) ? null : ChatParticipant.MaskPhone(profile.Phone),
@@ -73,5 +73,5 @@ public sealed partial class ParticipantService
         return merged.Take(query.Limit).ToList();
     }
 
-    private static string Key(ParticipantDto p) => string.Create(CultureInfo.InvariantCulture, $"{p.UserId}|{(byte)p.AppType}");
+    private static string Key(ParticipantDto p) => string.Create(CultureInfo.InvariantCulture, $"{p.UserId}|{(byte)p.AppTypeId}");
 }

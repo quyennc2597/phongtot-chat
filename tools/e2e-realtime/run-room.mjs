@@ -45,10 +45,10 @@ try {
   // ------------------------------------------------------------- chuẩn bị
   const S0 = '0. Chuẩn bị dữ liệu';
   await run.step(S0, 'Tạo/mở hội thoại gắn phòng pfr (POST /api/conversations, contextType=Room)', async () => {
-    const a = await run.call(HUY, 'POST', '/api/conversations', { targetUserId: NAM.userId, targetAppType: 2, contextType: 1, contextId: ROOM_402.id });
+    const a = await run.call(HUY, 'POST', '/api/conversations', { targetUserId: NAM.userId, targetAppTypeId: 2, contextTypeId: 1, contextId: ROOM_402.id });
     if (a.status !== 200) throw new Error(`Khách→MG: HTTP ${a.status} ${JSON.stringify(a.body)}`);
     convHN = a.body.id;
-    const b = await run.call(NAM, 'POST', '/api/conversations', { targetUserId: 'seed-host-lan', targetAppType: 3, contextType: 1, contextId: ROOM_305.id });
+    const b = await run.call(NAM, 'POST', '/api/conversations', { targetUserId: 'seed-host-lan', targetAppTypeId: 3, contextTypeId: 1, contextId: ROOM_305.id });
     if (b.status !== 200) throw new Error(`MG→Chủ nhà: HTTP ${b.status} ${JSON.stringify(b.body)}`);
     convNL = b.body.id;
     return `Khách Huy ↔ MG Nam (phòng ${ROOM_402.id}): ${convHN} · contextTitle="${a.body.contextTitle}" | MG Nam ↔ Chủ nhà Lan (phòng ${ROOM_305.id}): ${convNL}`;
@@ -154,7 +154,7 @@ try {
   });
 
   await run.step(S4, 'Phòng không có trên pfr-api (id 999999) + có targetUserId → hành vi khi tạo hội thoại', async () => {
-    const r = await run.call(HUY, 'POST', '/api/conversations', { targetUserId: NAM.userId, targetAppType: 2, contextType: 1, contextId: '999999' });
+    const r = await run.call(HUY, 'POST', '/api/conversations', { targetUserId: NAM.userId, targetAppTypeId: 2, contextTypeId: 1, contextId: '999999' });
     if (r.status >= 400) return `bị từ chối: HTTP ${r.status}`;
     const room = await run.call(HUY, 'GET', `/api/conversations/${r.body.id}/room`);
     await openConversation(huy, r.body.id);
@@ -168,7 +168,7 @@ try {
   await run.step(S4, 'Hội thoại có phòng không tồn tại trên pfr (dữ liệu seed) → /room 404, giao diện vẫn hiện tên đã lưu', async () => {
     const HOANGANH = { userId: 'seed-customer-hoanganh', app: 'customer', name: 'Hoàng Anh' };
     const list = await run.call(HOANGANH, 'GET', '/api/conversations?limit=50');
-    const seeded = list.body.items.find((c) => c.contextType === 1 && c.contextTitle && !/^\d+$/.test(c.contextId ?? ''));
+    const seeded = list.body.items.find((c) => c.contextTypeId === 1 && c.contextTitle && !/^\d+$/.test(c.contextId ?? ''));
     if (!seeded) {
       run.warn('Không có hội thoại seed gắn phòng để kiểm tra');
       return;

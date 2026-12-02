@@ -55,7 +55,7 @@ public sealed class PayloadNormalizer(IAttachmentRepository attachments, IRoomCa
         if (attachment is null
             || attachment.UploaderParticipantId != actor.ParticipantId
             || attachment.ConversationId != conversationId
-            || attachment.Status != AttachmentStatus.Pending)
+            || attachment.StatusId != AttachmentStatus.Pending)
         {
             return Error.Validation("invalid_attachment", "Tệp đính kèm không hợp lệ.");
         }
@@ -146,7 +146,7 @@ public sealed class PayloadNormalizer(IAttachmentRepository attachments, IRoomCa
             ["appointmentId"] = appointment.Id,
             ["time"] = appointment.Time.ToString("O", CultureInfo.InvariantCulture),
             ["place"] = appointment.Place,
-            ["status"] = appointment.Status,
+            ["status"] = appointment.StatusId,
             ["roomId"] = appointment.RoomId,
         };
         return new NormalizedPayload(normalized.ToJsonString(), null);
@@ -166,7 +166,7 @@ public sealed class PayloadNormalizer(IAttachmentRepository attachments, IRoomCa
             ["depositId"] = deposit.Id,
             ["roomTitle"] = deposit.RoomTitle,
             ["amount"] = deposit.Amount,
-            ["status"] = deposit.Status,
+            ["status"] = deposit.StatusId,
             ["customerName"] = deposit.CustomerName,
         };
         return new NormalizedPayload(normalized.ToJsonString(), null);

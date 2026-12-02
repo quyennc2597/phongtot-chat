@@ -32,18 +32,18 @@ public sealed class ParticipantRepositoryImpl(ChatDbContext db, SqlConnectionFac
         Db.Participants.FirstOrDefaultAsync(p => p.Id == id, ct);
 
     public Task<ChatParticipant?> FindByUserAsync(string userId, AppType appType, CancellationToken ct) =>
-        Db.Participants.FirstOrDefaultAsync(p => p.UserId == userId && p.AppType == appType, ct);
+        Db.Participants.FirstOrDefaultAsync(p => p.UserId == userId && p.AppTypeId == appType, ct);
 
     public void Add(ChatParticipant participant) => Db.Participants.Add(participant);
 
     public async Task<IReadOnlyList<ParticipantDto>> SearchAsync(AppType? appType, string? keyword, int limit, CancellationToken ct)
     {
         var sql = new StringBuilder("""
-            SELECT TOP (@Limit) p.Id, p.UserId, p.UserName, p.AppType, p.DisplayName, p.AvatarUrl, p.PhoneMasked, p.Status
-            FROM chat.ChatParticipants p
-            WHERE p.Status <> 3
+            SELECT TOP (@Limit) p.Id, p.UserId, p.UserName, p.AppTypeId, p.DisplayName, p.AvatarUrl, p.PhoneMasked, p.StatusId
+            FROM dbo.ChatParticipants p
+            WHERE p.StatusId <> 3
             """);
-        sql.Append(appType is null ? " AND p.AppType <> 4" : " AND p.AppType = @AppType");
+        sql.Append(appType is null ? " AND p.AppTypeId <> 4" : " AND p.AppTypeId = @AppType");
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             sql.Append(" AND (p.DisplayName LIKE @Kw ESCAPE '\\' OR p.PhoneMasked LIKE @Kw ESCAPE '\\' OR p.UserId = @KwExact OR p.UserName = @KwExact)");
@@ -65,11 +65,11 @@ public sealed class ParticipantRepositoryImpl(ChatDbContext db, SqlConnectionFac
             ParticipantId = r.Id,
             UserId = r.UserId,
             UserName = r.UserName,
-            AppType = r.AppType,
+            AppTypeId = r.AppTypeId,
             DisplayName = r.DisplayName,
             AvatarUrl = r.AvatarUrl,
             PhoneMasked = r.PhoneMasked,
-            Status = r.Status,
+            StatusId = r.StatusId,
         }).ToList();
     }
 
@@ -83,8 +83,8 @@ public sealed class ParticipantRepositoryImpl(ChatDbContext db, SqlConnectionFac
         // Keyset theo Id (IX_Participants_AppType (AppType, Id)), không OFFSET.
         const string sql = """
             SELECT TOP (@Take) p.Id
-            FROM chat.ChatParticipants p
-            WHERE p.AppType IN @Types AND p.Id > @After AND p.Status <> 3
+            FROM dbo.ChatParticipants p
+            WHERE p.AppTypeId IN @Types AND p.Id > @After AND p.StatusId <> 3
             ORDER BY p.Id;
             """;
 

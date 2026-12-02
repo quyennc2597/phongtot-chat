@@ -35,10 +35,10 @@ export function toConversationItemView(c: ConversationListItemDto, opts: Convers
   return {
     id: c.id,
     name: cp.displayName,
-    initials: initialsOf(cp.displayName, cp.appType),
+    initials: initialsOf(cp.displayName, cp.appTypeId),
     avatarUrl: cp.avatarUrl ?? null,
-    role: roleKind(cp.appType),
-    roleLabel: roleLabel(cp.appType, opts.admin ?? false),
+    role: roleKind(cp.appTypeId),
+    roleLabel: roleLabel(cp.appTypeId, opts.admin ?? false),
     online: cp.isOnline,
     time: formatListTime(c.lastMessageAt, opts.now ?? new Date()),
     context: c.contextTitle ?? null,
@@ -59,7 +59,7 @@ export function isMine(m: ChatMessage, conv: ConversationListItemDto | null, mon
   if (m.type === MessageType.System || !conv) {
     return false;
   }
-  if (conv.counterpart.appType === AppType.Admin) {
+  if (conv.counterpart.appTypeId === AppType.Admin) {
     // Hội thoại hỗ trợ (góc nhìn người dùng): tin không phải của Hỗ trợ là của mình.
     return m.senderAppType !== AppType.Admin;
   }
@@ -152,7 +152,7 @@ export function replyRefOf(m: ChatMessage): MessageReplyDto {
   return {
     id: m.id,
     senderDisplayName: m.senderAppType === AppType.Admin ? 'Phòng Tốt Hỗ trợ' : m.senderDisplayName,
-    type: m.type,
+    typeId: m.type,
     preview: preview.length > 200 ? preview.slice(0, 200) : preview,
     unavailable: m.status !== MessageStatus.Sent,
   };
@@ -380,9 +380,9 @@ export function toConversationHeaderView(
     return { title: 'Đang tải…', initials: '', avatarUrl: null, role: null, roleLabel: null, online: false, subtitle: '' };
   }
   const base = {
-    initials: initialsOf(cp.displayName, cp.appType),
+    initials: initialsOf(cp.displayName, cp.appTypeId),
     avatarUrl: cp.avatarUrl ?? null,
-    role: roleKind(cp.appType),
+    role: roleKind(cp.appTypeId),
   };
   if (opts.monitor) {
     const title = conv.secondParty ? `${cp.displayName} ↔ ${conv.secondParty.displayName}` : cp.displayName;
@@ -391,8 +391,8 @@ export function toConversationHeaderView(
   return {
     ...base,
     title: cp.displayName,
-    roleLabel: opts.admin ? roleLabel(cp.appType, true) || null : null,
+    roleLabel: opts.admin ? roleLabel(cp.appTypeId, true) || null : null,
     online: cp.isOnline,
-    subtitle: presenceLine(cp.appType, cp.isOnline),
+    subtitle: presenceLine(cp.appTypeId, cp.isOnline),
   };
 }

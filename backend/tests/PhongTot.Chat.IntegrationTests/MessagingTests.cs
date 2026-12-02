@@ -59,7 +59,7 @@ public sealed class MessagingTests(ChatApiFactory factory)
         var ids = new List<long>();
         foreach (var r in responses)
         {
-            ids.Add((await r.Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonObject>())!["messageId"]!.GetValue<long>());
+            ids.Add((await r.Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonObject>())!["data"]!["messageId"]!.GetValue<long>());
         }
 
         ids.Distinct().Should().ContainSingle("mọi lần gửi trả cùng messageId");
@@ -77,7 +77,7 @@ public sealed class MessagingTests(ChatApiFactory factory)
 
         await using var hub = customer.CreateHub();
         await hub.StartAsync();
-        var viaHub = await hub.InvokeAsync<System.Text.Json.Nodes.JsonObject>("SendMessage", new { conversationId = conv, clientMsgId, type = "text", content = "qua hub" });
+        var viaHub = await hub.InvokeAsync<System.Text.Json.Nodes.JsonObject>("SendMessage", new { conversationId = conv, clientMsgId, typeId = "text", content = "qua hub" });
         var viaRest = await customer.SendOkAsync(conv, "qua hub", clientMsgId);
 
         viaRest.Should().Be(viaHub["messageId"]!.GetValue<long>());
@@ -112,7 +112,7 @@ public sealed class MessagingTests(ChatApiFactory factory)
         badge["count"]!.GetValue<int>().Should().Be(2);
 
         var read = await broker.Http.PostAsJsonAsync($"/api/conversations/{conv}/read", new { lastMessageId = last });
-        read.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        read.StatusCode.Should().Be(HttpStatusCode.OK);
         (await UnreadAsync(conv, broker.ParticipantId)).Should().Be(0);
     }
 
@@ -138,7 +138,7 @@ public sealed class MessagingTests(ChatApiFactory factory)
         await using (var hub = broker.CreateHub())
         {
             await hub.StartAsync();
-            var act = () => hub.InvokeAsync<object>("SendMessage", new { conversationId = conv, clientMsgId = Guid.NewGuid(), type = "text", content = "qua hub" });
+            var act = () => hub.InvokeAsync<object>("SendMessage", new { conversationId = conv, clientMsgId = Guid.NewGuid(), typeId = "text", content = "qua hub" });
             (await act.Should().ThrowAsync<HubException>()).Which.Message.Should().Contain("blocked");
         }
 

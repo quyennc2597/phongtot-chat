@@ -7,7 +7,7 @@ namespace PhongTot.Chat.Service.Participants;
 /// Tham chiếu tới người nhận: theo ParticipantId, hoặc theo UserId pfr-api + AppType,
 /// hoặc chỉ UserName + AppType (pfr-api /Building/Detail chỉ trả UserName — quyết định #18).
 /// </summary>
-public sealed record ParticipantRef(long? ParticipantId, string? UserId, AppType? AppType, string? UserName = null);
+public sealed record ParticipantRef(long? ParticipantId, string? UserId, AppType? AppTypeId, string? UserName = null);
 
 /// <summary>
 /// Tìm hoặc tạo ChatParticipant cho người nhận. Nếu người nhận chưa từng mở chat,
@@ -23,14 +23,14 @@ public sealed class ParticipantResolver(IParticipantRepository participants, IUn
             return byId is null ? Error.NotFound("Không tìm thấy người nhận.") : byId;
         }
 
-        if (target.AppType is null || (string.IsNullOrWhiteSpace(target.UserId) && string.IsNullOrWhiteSpace(target.UserName)))
+        if (target.AppTypeId is null || (string.IsNullOrWhiteSpace(target.UserId) && string.IsNullOrWhiteSpace(target.UserName)))
         {
             return Error.Validation("invalid_target", "Cần targetParticipantId hoặc targetUserId + appType.");
         }
 
         if (!string.IsNullOrWhiteSpace(target.UserId))
         {
-            var existing = await participants.FindByUserAsync(target.UserId, target.AppType.Value, ct);
+            var existing = await participants.FindByUserAsync(target.UserId, target.AppTypeId.Value, ct);
             if (existing is not null)
             {
                 return existing;
@@ -46,19 +46,19 @@ public sealed class ParticipantResolver(IParticipantRepository participants, IUn
 
         if (string.IsNullOrWhiteSpace(target.UserId))
         {
-            var byResolvedId = await participants.FindByUserAsync(profile.UserId, target.AppType.Value, ct);
+            var byResolvedId = await participants.FindByUserAsync(profile.UserId, target.AppTypeId.Value, ct);
             if (byResolvedId is not null)
             {
                 return byResolvedId;
             }
         }
 
-        if (!profile.Apps.Contains(target.AppType.Value))
+        if (!profile.Apps.Contains(target.AppTypeId.Value))
         {
             return Error.Validation("invalid_target_role", "Tài khoản không có vai trò được chọn.");
         }
 
-        var participant = ChatParticipant.Create(profile.UserId, profile.UserName, target.AppType.Value, profile.DisplayName, profile.AvatarUrl, profile.Phone, clock.UtcNow);
+        var participant = ChatParticipant.Create(profile.UserId, profile.UserName, target.AppTypeId.Value, profile.DisplayName, profile.AvatarUrl, profile.Phone, clock.UtcNow);
         participants.Add(participant);
         try
         {
@@ -68,7 +68,7 @@ public sealed class ParticipantResolver(IParticipantRepository participants, IUn
         catch (UniqueConstraintViolationException)
         {
             unitOfWork.ClearTracking();
-            var raced = await participants.FindByUserAsync(profile.UserId, target.AppType.Value, ct);
+            var raced = await participants.FindByUserAsync(profile.UserId, target.AppTypeId.Value, ct);
             return raced is null ? Error.Conflict("conflict", "Vui lòng thử lại.") : raced;
         }
     }

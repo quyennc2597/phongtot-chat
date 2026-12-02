@@ -1,0 +1,97 @@
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pt-space-2);
+  margin-top: var(--pt-space-3);
+}
+
+.tab {
+  min-height: var(--pt-touch);
+  padding: 0 var(--pt-space-4);
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius-chip);
+  font-size: var(--pt-fs-sub);
+  color: var(--pt-ink);
+  background: var(--pt-surface);
+}
+
+.tab.active {
+  border-color: var(--pt-navy);
+  font-weight: var(--pt-fw-semibold);
+  color: var(--pt-on-accent);
+  background: var(--pt-navy);
+}
+
+// ---------- Bảng mẫu tin (kiểu bảng chung .pt-table ở design-tokens/_base.scss) ----------
+.page {
+  max-width: 1120px;
+}
+
+.toolbar {
+  display: flex;
+  gap: var(--pt-space-4);
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-top: var(--pt-space-3);
+
+  .sub {
+    flex: 1;
+    margin: 0;
+  }
+}
+
+.pt-table-wrap {
+  margin-top: var(--pt-space-4);
+}
+
+.c-title {
+  width: 22%;
+}
+
+.c-target {
+  width: 18%;
+}
+
+.c-status {
+  width: 110px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pt-space-2);
+}
+
+.err {
+  color: var(--pt-danger-fg);
+}
+
+.confirm {
+  line-height: var(--pt-lh-body);
+}
+
+.toast {
+  position: fixed;
+  bottom: var(--pt-space-6);
+  left: 50%;
+  z-index: 60;
+  padding: var(--pt-space-2) var(--pt-space-4);
+  border-radius: var(--pt-radius-pill);
+  font-size: var(--pt-fs-sub);
+  color: var(--pt-on-accent);
+  background: var(--pt-ink);
+  transform: translateX(-50%);
+}
+
+@media (width < 768px) {
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .c-title,
+  .c-target,
+  .c-status {
+    width: auto;
+  }
+}

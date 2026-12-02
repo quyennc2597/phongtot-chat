@@ -1,6 +1,6 @@
 // Mobile (Main.png, 390×844): 1 cột. Desktop (WebChat.png, 1440): lưới 360px + phần còn lại, gap 16px, max 1360px.
 // Ô tìm kiếm, chip, danh sách: <pt-conversation-list> (libs/chat-ui) — không viết lại ở đây.
-:host {
+pt-inbox-page {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -98,7 +98,7 @@
 }
 
 @media (width >= 1024px) {
-  :host {
+  pt-inbox-page {
     display: grid;
     grid-template-columns: var(--pt-web-list-col) minmax(0, 1fr);
     gap: var(--pt-space-4);
@@ -128,7 +128,7 @@
     min-height: 0;
   }
 
-  .detail > :not(router-outlet, .placeholder) {
+  .detail > :not(.placeholder) {
     flex: 1;
     min-width: 0;
   }

@@ -23,7 +23,7 @@ public readonly record struct PairKey
         var max = Math.Max(participantA, participantB);
         var value = string.Create(
             CultureInfo.InvariantCulture,
-            $"{min}:{max}:{(byte)context.Type}:{context.Id ?? string.Empty}");
+            $"{min}:{max}:{(byte)context.TypeId}:{context.Id ?? string.Empty}");
         return new PairKey(value);
     }
 
@@ -40,7 +40,7 @@ public readonly record struct PairKey
 
         var value = string.Create(
             CultureInfo.InvariantCulture,
-            $"0:{targetParticipantId}:{(byte)context.Type}:{context.Id ?? string.Empty}");
+            $"0:{targetParticipantId}:{(byte)context.TypeId}:{context.Id ?? string.Empty}");
         return new PairKey(value);
     }
 

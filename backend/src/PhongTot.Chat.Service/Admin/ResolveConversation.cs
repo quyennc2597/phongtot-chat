@@ -23,7 +23,7 @@ public sealed partial class AdminService
             return Error.NotFound("Không tìm thấy cuộc trò chuyện.");
         }
 
-        if (conversation.Status == ConversationStatus.Locked)
+        if (conversation.StatusId == ConversationStatus.Locked)
         {
             return Error.Conflict(DomainErrors.ConversationLocked, "Hãy mở khóa trước khi đổi trạng thái.");
         }

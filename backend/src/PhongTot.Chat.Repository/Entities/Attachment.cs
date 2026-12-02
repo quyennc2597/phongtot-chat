@@ -5,7 +5,7 @@ using PhongTot.Chat.Repository.ValueObjects;
 namespace PhongTot.Chat.Repository.Entities;
 
 /// <summary>File đính kèm. DB chỉ lưu StorageKey; nội dung nằm trên IFileStorage.</summary>
-public sealed class Attachment
+public sealed class Attachment : AuditableEntity
 {
     private Attachment()
     {
@@ -38,9 +38,7 @@ public sealed class Attachment
 
     public byte[] Sha256 { get; private set; } = [];
 
-    public AttachmentStatus Status { get; private set; } = AttachmentStatus.Pending;
-
-    public DateTime CreatedAt { get; private set; }
+    public AttachmentStatus StatusId { get; private set; } = AttachmentStatus.Pending;
 
     public static Attachment CreatePending(
         Guid conversationId,
@@ -66,7 +64,7 @@ public sealed class Attachment
             OriginalFileName = SanitizeFileName(originalFileName),
             SizeBytes = sizeBytes,
             Sha256 = sha256,
-            CreatedAt = utcNow,
+            CreatedDate = utcNow,
         };
     }
 
@@ -85,16 +83,16 @@ public sealed class Attachment
             throw new DomainException(DomainErrors.NotAllowed, "Tệp không thuộc cuộc trò chuyện này.");
         }
 
-        if (Status != AttachmentStatus.Pending)
+        if (StatusId != AttachmentStatus.Pending)
         {
             throw new DomainException(DomainErrors.AlreadyHandled, "Tệp đã được gắn vào tin khác.");
         }
 
         MessageId = message.Id;
-        Status = AttachmentStatus.Attached;
+        StatusId = AttachmentStatus.Attached;
     }
 
-    public void MarkDeleted() => Status = AttachmentStatus.Deleted;
+    public void MarkDeleted() => StatusId = AttachmentStatus.Deleted;
 
     private static string? SanitizeFileName(string? name)
     {

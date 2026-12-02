@@ -18,7 +18,7 @@ public sealed class ConversationTests
     {
         var c = Conversation.StartDirect(_customer, _broker, ConversationContext.None, Now);
 
-        c.Type.Should().Be(ConversationType.Direct);
+        c.TypeId.Should().Be(ConversationType.Direct);
         c.Members.Select(m => m.ParticipantId).Should().BeEquivalentTo([1L, 2L]);
         c.PairKey.Should().Be("1:2:0:");
         c.IsAdminShared.Should().BeFalse();
@@ -157,10 +157,10 @@ public sealed class ConversationTests
         support.Resolve();
         support.EnsureMember(_admin.Id, Now);
         support.AddMessage(Text(support, _admin), _admin);
-        support.Status.Should().Be(ConversationStatus.Resolved);
+        support.StatusId.Should().Be(ConversationStatus.Resolved);
 
         support.AddMessage(Text(support, _customer), _customer);
-        support.Status.Should().Be(ConversationStatus.Open);
+        support.StatusId.Should().Be(ConversationStatus.Open);
     }
 
     [Fact]
@@ -220,9 +220,9 @@ public sealed class MessageTests
         byUser.Should().Throw<DomainException>().Which.Code.Should().Be(DomainErrors.NotAllowed);
 
         m.Hide(_admin, Now);
-        m.Status.Should().Be(MessageStatus.HiddenByAdmin);
+        m.StatusId.Should().Be(MessageStatus.HiddenByAdmin);
         m.IsVisible.Should().BeFalse();
-        m.EditedAt.Should().Be(Now);
+        m.IsDeleted.Should().BeFalse("ẩn bởi admin khác thu hồi; UpdatedBy/UpdatedDate do DbContext điền khi lưu");
 
         var again = () => m.Hide(_admin, Now);
         again.Should().Throw<DomainException>().Which.Code.Should().Be(DomainErrors.AlreadyHandled);
@@ -237,7 +237,8 @@ public sealed class MessageTests
         var act = () => m.DeleteBySender(_broker.Id, Now);
         act.Should().Throw<DomainException>();
         m.DeleteBySender(_customer.Id, Now);
-        m.Status.Should().Be(MessageStatus.DeletedBySender);
+        m.StatusId.Should().Be(MessageStatus.DeletedBySender);
+        m.IsDeleted.Should().BeTrue();
     }
 
     [Fact]

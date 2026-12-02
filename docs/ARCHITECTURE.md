@@ -7,12 +7,12 @@
 
 ```mermaid
 flowchart TB
-  subgraph C[1 · Client — UI chat dùng chung Angular chat-web]
+  subgraph C[1 · Client — UI chat dùng chung Vue chat-web]
     A1[App Phòng Tốt<br/>Khách thuê · RN WebView + pt-bridge]
     A2[Phòng Tốt for Pro<br/>Môi giới · RN WebView + pt-bridge]
     A3[Phòng Tốt for Host<br/>Chủ nhà · RN WebView + pt-bridge]
     A4[Web phongtot.com<br/>nhúng chat-web / &lt;pt-chat&gt;]
-    A5[Phòng Tốt for Work<br/>Angular admin]
+    A5[Phòng Tốt for Work<br/>Vue admin]
   end
   GW[nginx / IIS · HTTPS + WebSocket · X-Accel-Redirect<br/>chat.phongtot.com]
   subgraph B[3 · Backend ASP.NET Core .NET 8]

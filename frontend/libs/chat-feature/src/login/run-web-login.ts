@@ -1,5 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
-import { createApplication } from '@angular/platform-browser';
+import { createApp, h, ref } from 'vue';
 import {
   type AppKey,
   type WebSessionInfo,
@@ -9,7 +8,8 @@ import {
   rememberWebApp,
   restoreWebToken,
 } from '@phongtot/chat-core';
-import { LoginPageComponent, type WebLoginOutcome } from './login-page.component';
+import PtLoginPage from './PtLoginPage.vue';
+import type { WebLoginOutcome } from './types';
 
 const ALL_APPS: readonly AppKey[] = ['customer', 'broker', 'host', 'admin'];
 
@@ -70,28 +70,37 @@ async function showLogin(
   options: StartWebSessionOptions,
   preset: { token: string; session: WebSessionInfo } | null,
 ): Promise<WebLoginOutcome> {
-  const host = document.createElement('pt-login-page');
+  const host = document.createElement('div');
+  host.className = 'pt-login-host';
   document.body.prepend(host);
-  const appRef = await createApplication({ providers: [provideZonelessChangeDetection()] });
-  const ref = appRef.bootstrap(LoginPageComponent, host);
-  ref.setInput('apiBaseUrl', options.apiBaseUrl ?? '');
-  ref.setInput('subtitle', options.subtitle);
-  ref.setInput('allowedApps', ALL_APPS);
-  ref.setInput('devAccounts', options.devAccounts ?? []);
-  ref.setInput('preferApp', options.here === 'admin' ? 'admin' : null);
   document.title = `Đăng nhập · Phòng Tốt ${options.subtitle}`;
-  if (preset) {
-    ref.instance.showRoles(preset.token, preset.session);
-    ref.changeDetectorRef.detectChanges();
-  }
 
   const outcome = await new Promise<WebLoginOutcome>((resolve) => {
-    const sub = ref.instance.done.subscribe((o) => {
-      sub.unsubscribe();
-      resolve(o);
+    const page = ref<InstanceType<typeof PtLoginPage> | null>(null);
+    const app = createApp({
+      mounted() {
+        if (preset) {
+          page.value?.showRoles(preset.token, preset.session);
+        }
+      },
+      render: () =>
+        h(PtLoginPage, {
+          ref: page,
+          apiBaseUrl: options.apiBaseUrl ?? '',
+          subtitle: options.subtitle,
+          allowedApps: ALL_APPS,
+          devAccounts: options.devAccounts ?? [],
+          preferApp: options.here === 'admin' ? 'admin' : null,
+          // ADR-0027: web chat cho khách nhập số điện thoại là chat ngay (admin thì không).
+          allowGuest: options.here === 'web',
+          onDone: (o: WebLoginOutcome) => {
+            app.unmount();
+            resolve(o);
+          },
+        }),
     });
+    app.mount(host);
   });
-  appRef.destroy();
   host.remove();
   return outcome;
 }

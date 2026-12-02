@@ -8,11 +8,11 @@ export interface MessageDto {
   senderParticipantId?: number | null;
   senderDisplayName?: string | null;
   senderStaffName?: string | null;
-  senderAppType?: AppType | null;
-  type: MessageType;
+  senderAppTypeId?: AppType | null;
+  typeId: MessageType;
   content?: string | null;
   payload?: string | null;
-  status: MessageStatus;
+  statusId: MessageStatus;
   flagReason?: string | null;
   createdAt: string;
   /** Tin được trả lời (trích dẫn). */
@@ -23,7 +23,7 @@ export interface MessageDto {
 export interface MessageReplyDto {
   id: number;
   senderDisplayName?: string | null;
-  type: MessageType;
+  typeId: MessageType;
   preview?: string | null;
   unavailable: boolean;
 }
@@ -44,7 +44,7 @@ export interface SyncResult {
 export interface SendMessageRequest {
   conversationId: string;
   clientMsgId: string;
-  type: MessageType;
+  typeId: MessageType;
   content: string | null;
   payload: string | null;
   /** Trả lời một tin cùng hội thoại. */

@@ -1,9 +1,8 @@
-import { Injectable, inject, signal } from '@angular/core';
 import { type HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
-import { Subject, firstValueFrom } from 'rxjs';
 import { ChatApiService } from '../api/chat-api.service';
 import { APP_TYPE_HEADER, AuthTokenProvider } from '../auth/auth-token.provider';
 import { CHAT_CONFIG } from '../config/chat-config';
+import { inject } from '../di';
 import {
   type ConversationUpdatedEvent,
   type ForceLogoutEvent,
@@ -16,6 +15,7 @@ import {
   type SyncResult,
   type TypingEvent,
 } from '../models';
+import { signal } from '../reactivity';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
 
@@ -45,9 +45,8 @@ const MAX_SYNC_ROUNDS = 10;
  * - `accessTokenFactory` luôn hỏi AuthTokenProvider → token mới nhất (WebView: từ bridge).
  * - App gửi qua query `app` (WebSocket không gửi được header) + header `X-App-Type` cho negotiate.
  * - `onreconnected` → gọi `/sync?sinceMessageId=` để lấy tin bị lỡ, phát ra `synced`.
- * Sự kiện phát qua `events$`; ChatSession chuyển vào store (luồng một chiều).
+ * Sự kiện phát qua `on(listener)` (trả hàm huỷ đăng ký); ChatSession chuyển vào store (luồng một chiều).
  */
-@Injectable({ providedIn: 'root' })
 export class ChatHubService {
   private readonly config = inject(CHAT_CONFIG);
   private readonly auth = inject(AuthTokenProvider);
@@ -60,11 +59,26 @@ export class ChatHubService {
   private retryAttempt = 0;
   private lastMessageId = 0;
   private readonly typingSentAt = new Map<string, number>();
-  private readonly events = new Subject<HubEvent>();
-
-  /** Luồng sự kiện realtime. */
-  readonly events$ = this.events.asObservable();
+  private readonly listeners = new Set<(e: HubEvent) => void>();
   readonly connectionState = signal<ConnectionState>('disconnected');
+
+  /** Đăng ký nhận sự kiện realtime. Trả hàm huỷ đăng ký. */
+  on(listener: (e: HubEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emit(e: HubEvent): void {
+    for (const l of [...this.listeners]) {
+      try {
+        l(e);
+      } catch (err: unknown) {
+        console.error('[chat] lỗi xử lý sự kiện hub', err);
+      }
+    }
+  }
 
   /** Ghi nhận id tin lớn nhất đã biết (dùng cho /sync sau khi kết nối lại). */
   noteMessageId(id: number | null | undefined): void {
@@ -92,7 +106,7 @@ export class ChatHubService {
       await conn.start();
       this.retryAttempt = 0;
       this.connectionState.set('connected');
-      this.events.next({ type: 'connected', reconnected: false });
+      this.emit({ type: 'connected', reconnected: false });
       if (this.lastMessageId > 0) {
         await this.syncMissed();
       }
@@ -152,7 +166,7 @@ export class ChatHubService {
 
   async markRead(conversationId: string, lastMessageId: number): Promise<void> {
     if (!this.isConnected() || !this.connection) {
-      await firstValueFrom(this.api.markRead(conversationId, lastMessageId));
+      await this.api.markRead(conversationId, lastMessageId);
       return;
     }
     await this.connection.invoke('MarkRead', conversationId, lastMessageId);
@@ -202,22 +216,22 @@ export class ChatHubService {
 
     conn.on('message', (m: MessageDto) => {
       this.noteMessageId(m.id);
-      this.events.next({ type: 'message', message: m });
+      this.emit({ type: 'message', message: m });
     });
-    conn.on('messageUpdated', (m: MessageDto) => this.events.next({ type: 'messageUpdated', message: m }));
-    conn.on('read', (e: ReadEvent) => this.events.next({ type: 'read', event: e }));
-    conn.on('typing', (e: TypingEvent) => this.events.next({ type: 'typing', event: e }));
+    conn.on('messageUpdated', (m: MessageDto) => this.emit({ type: 'messageUpdated', message: m }));
+    conn.on('read', (e: ReadEvent) => this.emit({ type: 'read', event: e }));
+    conn.on('typing', (e: TypingEvent) => this.emit({ type: 'typing', event: e }));
     conn.on('conversationUpdated', (e: ConversationUpdatedEvent) => {
       if (e && typeof e.conversationId === 'string') {
-        this.events.next({ type: 'conversationUpdated', conversationId: e.conversationId });
+        this.emit({ type: 'conversationUpdated', conversationId: e.conversationId });
       }
     });
     conn.on('presence', (e: RawPresenceEvent) =>
-      this.events.next({ type: 'presence', event: { participantId: e.participantId, isOnline: e.isOnline ?? e.online ?? false } }),
+      this.emit({ type: 'presence', event: { participantId: e.participantId, isOnline: e.isOnline ?? e.online ?? false } }),
     );
     conn.on('forceLogout', (e: ForceLogoutEvent | null) => {
       const reason = e?.reason ?? 'unknown';
-      this.events.next({ type: 'forceLogout', reason });
+      this.emit({ type: 'forceLogout', reason });
       if (isTokenExpired(reason)) {
         // Quyết định #25: token hết hạn → xin token mới rồi kết nối lại (không coi là đăng xuất).
         void this.reconnectWithFreshToken();
@@ -230,7 +244,7 @@ export class ChatHubService {
     conn.onreconnecting(() => this.connectionState.set('reconnecting'));
     conn.onreconnected(() => {
       this.connectionState.set('connected');
-      this.events.next({ type: 'connected', reconnected: true });
+      this.emit({ type: 'connected', reconnected: true });
       void this.syncMissed();
     });
     conn.onclose((err?: Error) => {
@@ -269,12 +283,12 @@ export class ChatHubService {
   private async syncMissed(): Promise<void> {
     try {
       for (let round = 0; round < MAX_SYNC_ROUNDS; round++) {
-        const result = await firstValueFrom(this.api.sync(this.lastMessageId));
+        const result = await this.api.sync(this.lastMessageId);
         for (const m of result.messages) {
           this.noteMessageId(m.id);
         }
         this.noteMessageId(result.lastMessageId);
-        this.events.next({ type: 'synced', result });
+        this.emit({ type: 'synced', result });
         if (!result.hasMore || result.messages.length === 0) {
           break;
         }

@@ -16,7 +16,7 @@ public sealed class LockConversationValidator : AbstractValidator<LockConversati
     }
 }
 
-public sealed record ConversationStateDto(Guid ConversationId, ConversationStatus Status, long? AssignedAdminParticipantId);
+public sealed record ConversationStateDto(Guid ConversationId, ConversationStatus StatusId, long? AssignedAdminParticipantId);
 
 public sealed partial class AdminService
 {
@@ -64,6 +64,6 @@ internal static class ConversationStatePublisher
     public static async Task<ConversationStateDto> PublishAsync(Conversation conversation, IRealtimeNotifier notifier, CancellationToken ct)
     {
         await notifier.ConversationUpdatedAsync(conversation.Id, conversation.Members.Select(m => m.ParticipantId).ToList(), ct);
-        return new ConversationStateDto(conversation.Id, conversation.Status, conversation.AssignedAdminParticipantId);
+        return new ConversationStateDto(conversation.Id, conversation.StatusId, conversation.AssignedAdminParticipantId);
     }
 }

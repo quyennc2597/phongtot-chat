@@ -4,7 +4,7 @@ using PhongTot.Chat.Repository.Exceptions;
 namespace PhongTot.Chat.Repository.Entities;
 
 /// <summary>Người dùng chặn người khác. Người bị chặn không gửi được tin cho người chặn.</summary>
-public sealed class UserBlock
+public sealed class UserBlock : AuditableEntity
 {
     private UserBlock()
     {
@@ -14,8 +14,6 @@ public sealed class UserBlock
 
     public long BlockedParticipantId { get; private set; }
 
-    public DateTime CreatedAt { get; private set; }
-
     public static UserBlock Create(long blocker, long blocked, DateTime utcNow)
     {
         if (blocker == blocked)
@@ -23,12 +21,12 @@ public sealed class UserBlock
             throw new DomainException(DomainErrors.NotAllowed, "Không thể tự chặn chính mình.");
         }
 
-        return new UserBlock { BlockerParticipantId = blocker, BlockedParticipantId = blocked, CreatedAt = utcNow };
+        return new UserBlock { BlockerParticipantId = blocker, BlockedParticipantId = blocked, CreatedDate = utcNow };
     }
 }
 
 /// <summary>Báo cáo tin nhắn (App Store Guideline 1.2).</summary>
-public sealed class MessageReport
+public sealed class MessageReport : AuditableEntity
 {
     private MessageReport()
     {
@@ -44,11 +42,9 @@ public sealed class MessageReport
 
     public string? Note { get; private set; }
 
-    public ReportStatus Status { get; private set; } = ReportStatus.Open;
+    public ReportStatus StatusId { get; private set; } = ReportStatus.Open;
 
     public long? HandledByParticipantId { get; private set; }
-
-    public DateTime CreatedAt { get; private set; }
 
     public DateTime? HandledAt { get; private set; }
 
@@ -58,7 +54,7 @@ public sealed class MessageReport
         ReporterParticipantId = reporterId,
         Reason = reason,
         Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim()[..Math.Min(note.Trim().Length, 500)],
-        CreatedAt = utcNow,
+        CreatedDate = utcNow,
     };
 
     public void Resolve(ChatParticipant admin, bool accepted, DateTime utcNow)
@@ -68,19 +64,19 @@ public sealed class MessageReport
             throw new DomainException(DomainErrors.NotAllowed, "Chỉ admin xử lý báo cáo.");
         }
 
-        if (Status != ReportStatus.Open)
+        if (StatusId != ReportStatus.Open)
         {
             throw new DomainException(DomainErrors.AlreadyHandled, "Báo cáo đã được xử lý.");
         }
 
-        Status = accepted ? ReportStatus.Resolved : ReportStatus.Rejected;
+        StatusId = accepted ? ReportStatus.Resolved : ReportStatus.Rejected;
         HandledByParticipantId = admin.Id;
         HandledAt = utcNow;
     }
 }
 
 /// <summary>Token FCM của thiết bị.</summary>
-public sealed class DeviceToken
+public sealed class DeviceToken : AuditableEntity
 {
     private DeviceToken()
     {

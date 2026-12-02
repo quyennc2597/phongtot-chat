@@ -1,3 +1,4 @@
+import { isApiResponse } from '../api/chat-http';
 import { initialsOf } from '../format/names';
 import { type AppKey, parseAppKey } from '../models';
 
@@ -18,7 +19,7 @@ export interface WebSessionInfo {
   expiresAt: string | null;
 }
 
-/** Lỗi đăng nhập có thông báo hiển thị được cho người dùng (lấy từ ProblemDetails `title`). */
+/** Lỗi đăng nhập có thông báo hiển thị được cho người dùng (lấy từ `message` của ApiResponse). */
 export class WebLoginError extends Error {
   constructor(
     message: string,
@@ -31,11 +32,17 @@ export class WebLoginError extends Error {
 
 async function problemOf(res: Response, fallback: string): Promise<WebLoginError> {
   try {
-    const body = (await res.json()) as { title?: string; code?: string };
-    return new WebLoginError(body.title || fallback, body.code ?? null);
+    const body: unknown = await res.json();
+    return isApiResponse(body) ? new WebLoginError(body.message || fallback, body.errorCode ?? null) : new WebLoginError(fallback, null);
   } catch {
     return new WebLoginError(fallback, null);
   }
+}
+
+/** `data` của ApiResponse thành công (mẫu response chung D-036). */
+async function dataOf<T>(res: Response): Promise<T> {
+  const body: unknown = await res.json();
+  return (isApiResponse(body) ? body.data : body) as T;
 }
 
 export async function loginWithPhongTot(apiBaseUrl: string, userName: string, password: string): Promise<string> {
@@ -56,7 +63,32 @@ export async function loginWithPhongTot(apiBaseUrl: string, userName: string, pa
   if (!res.ok) {
     throw await problemOf(res, 'Đăng nhập thất bại.');
   }
-  return ((await res.json()) as { accessToken: string }).accessToken;
+  return (await dataOf<{ accessToken: string }>(res)).accessToken;
+}
+
+/**
+ * ADR-0027 — khách chưa có tài khoản: chỉ nhập số điện thoại (tên không bắt buộc) là chat được.
+ * Server cấp danh tính khách MỚI (không phải tài khoản Phòng Tốt của số đó) và đặt cùng cookie phiên `pt_chat_session`.
+ */
+export async function startGuestChat(apiBaseUrl: string, phone: string, name: string | null): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(`${apiBaseUrl}/api/auth/guest`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone, name }),
+    });
+  } catch {
+    throw new WebLoginError('Không kết nối được máy chủ. Kiểm tra mạng và thử lại.', 'network');
+  }
+  if (res.status === 429) {
+    throw new WebLoginError('Bạn thử quá nhiều lần. Vui lòng đợi vài phút.', 'rate_limited');
+  }
+  if (!res.ok) {
+    throw await problemOf(res, 'Không bắt đầu chat được. Vui lòng thử lại.');
+  }
+  return (await dataOf<{ accessToken: string }>(res)).accessToken;
 }
 
 /** Header bắt buộc khi đổi cookie phiên lấy token (chống trang khác site). */
@@ -69,7 +101,7 @@ export async function restoreWebToken(apiBaseUrl: string): Promise<{ token: stri
     if (!res.ok) {
       return null;
     }
-    const body = (await res.json()) as { token: string; expiresAt: string; app?: string | null };
+    const body = await dataOf<{ token: string; expiresAt: string; app?: string | null }>(res);
     return { token: body.token, expiresAt: body.expiresAt, app: parseAppKey(body.app ?? null) };
   } catch {
     return null;
@@ -107,7 +139,7 @@ export async function fetchWebSession(apiBaseUrl: string, token: string): Promis
   if (!res.ok) {
     throw await problemOf(res, 'Không đọc được thông tin tài khoản.');
   }
-  const body = (await res.json()) as Omit<WebSessionInfo, 'apps'> & { apps: string[] };
+  const body = await dataOf<Omit<WebSessionInfo, 'apps'> & { apps: string[] }>(res);
   return { ...body, apps: body.apps.map(parseAppKey).filter((a): a is AppKey => a !== null) };
 }
 

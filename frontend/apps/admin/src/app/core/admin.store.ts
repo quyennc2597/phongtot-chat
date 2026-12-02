@@ -1,4 +1,3 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   type AdminStartConversationRequest,
   type AppType,
@@ -14,9 +13,11 @@ import {
   ParticipantStatus,
   type SaveTemplateRequest,
   TemplateKind,
+  computed,
+  inject,
   newClientMsgId,
+  signal,
 } from '@phongtot/chat-core';
-import { firstValueFrom } from 'rxjs';
 import { AdminApiService, type MonitorParams } from './admin-api.service';
 
 export interface RoomOption {
@@ -25,7 +26,6 @@ export interface RoomOption {
 }
 
 /** Store của app admin: số đếm, mẫu tin, danh sách giám sát, thao tác kiểm duyệt. */
-@Injectable({ providedIn: 'root' })
 export class AdminStore {
   private readonly api = inject(AdminApiService);
   private readonly conversations = inject(ConversationStore);
@@ -42,18 +42,18 @@ export class AdminStore {
   /** Mẫu tin admin dùng khi chat (không gồm câu hỏi gợi ý / lời chào). */
   readonly activeTemplates = computed(() =>
     this.templates()
-      .filter((t) => t.isActive && (t.kind ?? TemplateKind.AdminReply) === TemplateKind.AdminReply)
+      .filter((t) => t.isActive && (t.typeId ?? TemplateKind.AdminReply) === TemplateKind.AdminReply)
       .slice()
       .sort((a, b) => a.sortOrder - b.sortOrder),
   );
 
   templatesFor(appType: AppType | null | undefined): MessageTemplateDto[] {
-    return this.activeTemplates().filter((t) => t.targetAppType === null || t.targetAppType === undefined || t.targetAppType === appType);
+    return this.activeTemplates().filter((t) => t.targetAppTypeId === null || t.targetAppTypeId === undefined || t.targetAppTypeId === appType);
   }
 
   async loadCounts(): Promise<void> {
     try {
-      this.counts.set(await firstValueFrom(this.api.counts()));
+      this.counts.set(await this.api.counts());
     } catch (err: unknown) {
       console.warn('[admin] counts lỗi', err);
     }
@@ -62,21 +62,26 @@ export class AdminStore {
   /** Tải mẫu tin (kể cả mẫu tắt — trang /templates cần; composer/modal tự lọc `isActive`). */
   async loadTemplates(): Promise<void> {
     try {
-      this.templates.set(await firstValueFrom(this.api.templates(true)));
+      this.templates.set(await this.api.templates(true));
     } catch (err: unknown) {
       console.warn('[admin] templates lỗi', err);
     }
   }
 
   async saveTemplate(id: number | null, body: SaveTemplateRequest): Promise<void> {
-    const saved = await firstValueFrom(id === null ? this.api.createTemplate(body) : this.api.updateTemplate(id, body));
+    const saved = await (id === null ? this.api.createTemplate(body) : this.api.updateTemplate(id, body));
     this.templates.update((list) => (id === null ? [...list, saved] : list.map((t) => (t.id === id ? saved : t))));
+  }
+
+  async deleteTemplate(id: number): Promise<void> {
+    await this.api.deleteTemplate(id);
+    this.templates.update((list) => list.filter((t) => t.id !== id));
   }
 
   async loadMonitor(p: MonitorParams, append = false): Promise<void> {
     this.monitorLoading.set(true);
     try {
-      const page = await firstValueFrom(this.api.monitor({ ...p, cursor: append ? this.monitorCursor() : null }));
+      const page = await this.api.monitor({ ...p, cursor: append ? this.monitorCursor() : null });
       this.monitorItems.update((list) => (append ? [...list, ...page.items] : page.items));
       this.monitorCursor.set(page.nextCursor ?? null);
     } finally {
@@ -86,7 +91,7 @@ export class AdminStore {
 
   /** "Nhắn tin mới": mở/tạo hội thoại 1-1 + gửi tin đầu tiên (server dùng lại hội thoại cũ nếu đã có). */
   async startConversation(req: Omit<AdminStartConversationRequest, 'clientMsgId'>): Promise<ConversationListItemDto> {
-    const res = await firstValueFrom(this.api.startConversation({ ...req, clientMsgId: newClientMsgId() }));
+    const res = await this.api.startConversation({ ...req, clientMsgId: newClientMsgId() });
     const conv = res.conversation;
     this.conversations.upsert(conv);
     return conv;
@@ -94,7 +99,7 @@ export class AdminStore {
 
   /** Tìm người nhận cho "Nhắn tin mới" (GET /api/participants/search). */
   searchParticipants(appType: AppType, q: string): Promise<ParticipantDto[]> {
-    return firstValueFrom(this.chatApi.searchParticipants(appType, q));
+    return this.chatApi.searchParticipants(appType, q);
   }
 
   /**
@@ -107,7 +112,7 @@ export class AdminStore {
       const same =
         (p.participantId !== null && p.participantId !== undefined && c.counterpart.participantId === p.participantId) ||
         c.counterpart.userId === p.userId;
-      if (same && c.contextType === ContextType.Room && c.contextId && !out.has(c.contextId)) {
+      if (same && c.contextTypeId === ContextType.Room && c.contextId && !out.has(c.contextId)) {
         out.set(c.contextId, { roomId: c.contextId, title: c.contextTitle ?? c.contextId });
       }
     }
@@ -120,25 +125,25 @@ export class AdminStore {
   }
 
   async hideMessage(messageId: number): Promise<void> {
-    await firstValueFrom(this.api.hideMessage(messageId, 'flagged'));
+    await this.api.hideMessage(messageId, 'flagged');
     this.handledFlags.update((ids) => [...ids, messageId]);
   }
 
   async dismissFlag(messageId: number): Promise<void> {
-    await firstValueFrom(this.api.dismissFlag(messageId));
+    await this.api.dismissFlag(messageId);
     this.handledFlags.update((ids) => [...ids, messageId]);
   }
 
   async resolve(conversationId: string): Promise<void> {
-    await firstValueFrom(this.api.resolve(conversationId));
+    await this.api.resolve(conversationId);
   }
 
   /** Hạn chế tài khoản: không gửi được tin, vẫn đọc được; ngắt phiên để áp dụng ngay. */
   async restrict(participantId: number): Promise<void> {
-    await firstValueFrom(this.api.restrict(participantId, { status: ParticipantStatus.Restricted, reason: null, forceLogout: true }));
+    await this.api.restrict(participantId, { statusId: ParticipantStatus.Restricted, reason: null, forceLogout: true });
   }
 
   broadcast(body: BroadcastRequest): Promise<BroadcastDto> {
-    return firstValueFrom(this.api.broadcast(body));
+    return this.api.broadcast(body);
   }
 }

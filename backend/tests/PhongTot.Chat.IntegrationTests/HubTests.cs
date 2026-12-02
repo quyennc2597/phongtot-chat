@@ -39,7 +39,7 @@ public sealed class HubTests(ChatApiFactory factory)
         var clientMsgId = Guid.NewGuid();
         if (hub.State == HubConnectionState.Connected)
         {
-            var act = () => hub.InvokeAsync<JsonObject>("SendMessage", new { conversationId = conv, clientMsgId, type = "text", content = "sau khi hết hạn" });
+            var act = () => hub.InvokeAsync<JsonObject>("SendMessage", new { conversationId = conv, clientMsgId, typeId = "text", content = "sau khi hết hạn" });
             var thrown = await act.Should().ThrowAsync<Exception>("token đã hết hạn thì không gửi được");
             if (thrown.Which is HubException hubError)
             {
@@ -83,7 +83,7 @@ public sealed class HubTests(ChatApiFactory factory)
         await using var customerHub = customer.CreateHub();
         await customerHub.StartAsync();
         var clientMsgId = Guid.NewGuid();
-        var sent = await customerHub.InvokeAsync<JsonObject>("SendMessage", new { conversationId = conv, clientMsgId, type = "text", content = "Phòng còn không anh?" });
+        var sent = await customerHub.InvokeAsync<JsonObject>("SendMessage", new { conversationId = conv, clientMsgId, typeId = "text", content = "Phòng còn không anh?" });
 
         // broker phải nhận sự kiện "message" (quá 10 giây → TimeoutException).
         var message = await received.Task.WaitAsync(TimeSpan.FromSeconds(10));

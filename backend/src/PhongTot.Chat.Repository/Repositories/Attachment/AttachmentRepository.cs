@@ -30,8 +30,8 @@ public sealed class AttachmentRepositoryImpl(ChatDbContext db, SqlConnectionFact
 
     public async Task<IReadOnlyList<Attachment>> GetPendingOlderThanAsync(DateTime cutoffUtc, int take, CancellationToken ct) =>
         await Db.Attachments
-            .Where(a => a.Status == AttachmentStatus.Pending && a.CreatedAt < cutoffUtc)
-            .OrderBy(a => a.CreatedAt)
+            .Where(a => a.StatusId == AttachmentStatus.Pending && a.CreatedDate < cutoffUtc)
+            .OrderBy(a => a.CreatedDate)
             .Take(take)
             .ToListAsync(ct);
 

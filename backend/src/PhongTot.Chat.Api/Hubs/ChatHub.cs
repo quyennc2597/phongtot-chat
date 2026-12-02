@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.SignalR;
 using PhongTot.Chat.Api.Auth;
 using PhongTot.Chat.Api.Endpoints;
 using PhongTot.Chat.Api.Realtime;
+using PhongTot.Chat.Repository.Auditing;
 using PhongTot.Chat.Repository.Models;
 using PhongTot.Chat.Service.Abstractions;
 using PhongTot.Chat.Service.Admin;
@@ -29,11 +30,13 @@ public sealed partial class ChatHub(
     HubSendRateLimiter rateLimiter,
     ChatMetrics metrics,
     IClock clock,
+    AuditUser auditUser,
     ILogger<ChatHub> logger) : Hub
 {
     private const string ActorKey = "actor";
     private const string ExpKey = "exp";
     private const string ConversationsKey = "conversations";
+    private const string AuditUserKey = "audit-user";
     private static readonly TimeSpan _abortDelay = TimeSpan.FromMilliseconds(500);
 
     public override async Task OnConnectedAsync()
@@ -50,6 +53,7 @@ public sealed partial class ChatHub(
         var actor = result.Value!;
         Context.Items[ActorKey] = actor;
         Context.Items[ExpKey] = ReadExp();
+        Context.Items[AuditUserKey] = auditUser.UserName;
         registry.Add(actor.ParticipantId, Context);
         await Groups.AddToGroupAsync(Context.ConnectionId, ChatGroups.User(actor.ParticipantId), ct);
         if (actor.IsAdmin)
@@ -94,7 +98,7 @@ public sealed partial class ChatHub(
         var actor = await EnsureActiveAsync(HubSendRateLimiter.Bucket.Send);
         var result = await messages.SendAsync(
             actor,
-            new SendMessageCommand(request.ConversationId, request.ClientMsgId, request.Type, request.Content, request.PayloadJson(), request.ReplyToMessageId),
+            new SendMessageCommand(request.ConversationId, request.ClientMsgId, request.TypeId, request.Content, request.PayloadJson(), request.ReplyToMessageId),
             Context.ConnectionAborted);
         var value = Unwrap(result);
         if (!value.Duplicate)
@@ -153,6 +157,9 @@ public sealed partial class ChatHub(
             Context.Abort();
             throw new HubException("unauthenticated");
         }
+
+        // Mỗi lời gọi hub có scope DI riêng → đặt lại người thao tác (CreatedBy / UpdatedBy) đã xác định lúc kết nối.
+        auditUser.Set(Context.Items.TryGetValue(AuditUserKey, out var who) ? who as string : null);
 
         if (!rateLimiter.TryAcquire(actor.ParticipantId, bucket))
         {

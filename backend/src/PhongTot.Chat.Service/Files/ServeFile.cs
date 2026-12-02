@@ -32,12 +32,12 @@ public sealed partial class FileService
             return Error.NotFound();
         }
 
-        if (viewer.Status == ParticipantStatus.Banned)
+        if (viewer.StatusId == ParticipantStatus.Banned)
         {
             return Error.Forbidden("participant_banned", "Tài khoản đã bị khóa khỏi Phòng Tốt Chat.");
         }
 
-        var actor = new Actor(viewer.Id, viewer.UserId, viewer.AppType, viewer.DisplayName, viewer.Status);
+        var actor = new Actor(viewer.Id, viewer.UserId, viewer.AppTypeId, viewer.DisplayName, viewer.StatusId);
         if (!ChatPolicy.CanRead(actor, conversation))
         {
             return Error.Forbidden(DomainErrors.NotMember, "Bạn không phải thành viên cuộc trò chuyện.");

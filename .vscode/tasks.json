@@ -59,8 +59,7 @@
       "options": {
         "env": {
           "PATH": "C:\\Program Files\\dotnet;${env:PATH}",
-          "ASPNETCORE_ENVIRONMENT": "Development",
-          "ConnectionStrings__ChatDb": "Server=.\\SQLEXPRESS;Database=PhongTotChat;Trusted_Connection=True;TrustServerCertificate=True"
+          "ASPNETCORE_ENVIRONMENT": "Development"
         }
       },
       "isBackground": true,
@@ -81,7 +80,6 @@
         "env": {
           "PATH": "C:\\Program Files\\dotnet;${env:PATH}",
           "ASPNETCORE_ENVIRONMENT": "Development",
-          "ConnectionStrings__ChatDb": "Server=.\\SQLEXPRESS;Database=PhongTotChat;Trusted_Connection=True;TrustServerCertificate=True",
           "PhongTot__UseRealRoomCatalog": "true",
           "PhongTot__ApiBaseUrl": "https://pfr.phongtot.com"
         }
@@ -109,7 +107,7 @@
       "options": { "cwd": "${workspaceFolder}/frontend" },
       "isBackground": true,
       "problemMatcher": {
-        "owner": "angular",
+        "owner": "vite",
         "pattern": { "regexp": "^__never__$" },
         "background": { "activeBegins": true, "beginsPattern": ".", "endsPattern": "Local:" }
       },
@@ -123,7 +121,7 @@
       "options": { "cwd": "${workspaceFolder}/frontend" },
       "isBackground": true,
       "problemMatcher": {
-        "owner": "angular",
+        "owner": "vite",
         "pattern": { "regexp": "^__never__$" },
         "background": { "activeBegins": true, "beginsPattern": ".", "endsPattern": "Local:" }
       },

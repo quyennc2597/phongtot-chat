@@ -4,7 +4,7 @@ using PhongTot.Chat.Repository.Exceptions;
 namespace PhongTot.Chat.Repository.Entities;
 
 /// <summary>Mẫu tin dùng nhanh cho admin.</summary>
-public sealed class MessageTemplate
+public sealed class MessageTemplate : AuditableEntity
 {
     private MessageTemplate()
     {
@@ -17,13 +17,13 @@ public sealed class MessageTemplate
     public string Body { get; private set; } = string.Empty;
 
     /// <summary>NULL = dùng cho mọi loại người nhận.</summary>
-    public AppType? TargetAppType { get; private set; }
+    public AppType? TargetAppTypeId { get; private set; }
 
     public bool IsActive { get; private set; } = true;
 
     public int SortOrder { get; private set; }
 
-    public TemplateKind Kind { get; private set; } = TemplateKind.AdminReply;
+    public TemplateKind TypeId { get; private set; } = TemplateKind.AdminReply;
 
     /// <summary>Chủ mẫu tin cá nhân (<see cref="TemplateKind.Personal"/>); NULL với mẫu của admin.</summary>
     public long? OwnerParticipantId { get; private set; }
@@ -35,7 +35,7 @@ public sealed class MessageTemplate
             throw new DomainException(DomainErrors.InvalidContent, "Mẫu tin cá nhân phải có người sở hữu.");
         }
 
-        var template = new MessageTemplate { Kind = kind };
+        var template = new MessageTemplate { TypeId = kind };
         template.Update(title, body, target, true, sortOrder);
         return template;
     }
@@ -48,7 +48,7 @@ public sealed class MessageTemplate
             throw new DomainException(DomainErrors.InvalidContent, "Mẫu tin cá nhân phải có người sở hữu.");
         }
 
-        var template = new MessageTemplate { Kind = kind, OwnerParticipantId = ownerParticipantId };
+        var template = new MessageTemplate { TypeId = kind, OwnerParticipantId = ownerParticipantId };
         template.Update(title, body, null, true, sortOrder);
         return template;
     }
@@ -62,14 +62,14 @@ public sealed class MessageTemplate
 
         Title = title.Trim();
         Body = body.Trim();
-        TargetAppType = target;
+        TargetAppTypeId = target;
         IsActive = isActive;
         SortOrder = sortOrder;
     }
 }
 
 /// <summary>Thông báo hàng loạt, gửi bằng job Hangfire.</summary>
-public sealed class Broadcast
+public sealed class Broadcast : AuditableEntity
 {
     private Broadcast()
     {
@@ -82,17 +82,17 @@ public sealed class Broadcast
     public string Body { get; private set; } = string.Empty;
 
     /// <summary>Danh sách AppType, dạng "1,2,3".</summary>
-    public string TargetAppTypes { get; private set; } = string.Empty;
+    public string TargetAppTypeIds { get; private set; } = string.Empty;
 
     public DateTime ScheduledAt { get; private set; }
 
-    public BroadcastStatus Status { get; private set; } = BroadcastStatus.Scheduled;
+    public BroadcastStatus StatusId { get; private set; } = BroadcastStatus.Scheduled;
 
     public long CreatedByAdmin { get; private set; }
 
     public int SentCount { get; private set; }
 
-    public IReadOnlyList<AppType> GetTargets() => TargetAppTypes
+    public IReadOnlyList<AppType> GetTargets() => TargetAppTypeIds
         .Split(',', StringSplitOptions.RemoveEmptyEntries)
         .Select(s => (AppType)byte.Parse(s, System.Globalization.CultureInfo.InvariantCulture))
         .ToList();
@@ -108,25 +108,25 @@ public sealed class Broadcast
         {
             Title = title.Trim(),
             Body = body.Trim(),
-            TargetAppTypes = string.Join(',', targets.Distinct().Order().Select(t => ((byte)t).ToString(System.Globalization.CultureInfo.InvariantCulture))),
+            TargetAppTypeIds = string.Join(',', targets.Distinct().Order().Select(t => ((byte)t).ToString(System.Globalization.CultureInfo.InvariantCulture))),
             ScheduledAt = scheduledAt,
             CreatedByAdmin = adminId,
         };
     }
 
-    public void MarkSending() => Status = BroadcastStatus.Sending;
+    public void MarkSending() => StatusId = BroadcastStatus.Sending;
 
     public void MarkSent(int count)
     {
-        Status = BroadcastStatus.Sent;
+        StatusId = BroadcastStatus.Sent;
         SentCount = count;
     }
 
-    public void MarkFailed() => Status = BroadcastStatus.Failed;
+    public void MarkFailed() => StatusId = BroadcastStatus.Failed;
 }
 
 /// <summary>Nhật ký mọi thao tác admin (bắt buộc).</summary>
-public sealed class AdminAuditLog
+public sealed class AdminAuditLog : AuditableEntity
 {
     private AdminAuditLog()
     {
@@ -145,8 +145,6 @@ public sealed class AdminAuditLog
     /// <summary>JSON bổ sung (lý do, giá trị cũ/mới). Không chứa nội dung tin nhắn.</summary>
     public string? Data { get; private set; }
 
-    public DateTime CreatedAt { get; private set; }
-
     public static AdminAuditLog Create(long adminId, string action, string targetType, string targetId, string? dataJson, DateTime utcNow) => new()
     {
         AdminParticipantId = adminId,
@@ -154,6 +152,6 @@ public sealed class AdminAuditLog
         TargetType = targetType,
         TargetId = targetId,
         Data = dataJson,
-        CreatedAt = utcNow,
+        CreatedDate = utcNow,
     };
 }

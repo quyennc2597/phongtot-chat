@@ -37,10 +37,10 @@ public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory
 {
     private const string MessageSelect = """
         SELECT TOP (@Limit) m.Id, m.ConversationId, m.ClientMsgId, m.SenderParticipantId,
-               p.DisplayName AS SenderName, p.AppType AS SenderAppType,
-               m.Type, m.Content, m.Payload, m.Status, m.FlagReason, m.CreatedAt,
-               r.Id AS ReplyId, rp.DisplayName AS ReplySenderName, rp.AppType AS ReplySenderAppType,
-               r.Type AS ReplyType, LEFT(r.Content, 200) AS ReplyContent, r.Status AS ReplyStatus
+               p.DisplayName AS SenderName, p.AppTypeId AS SenderAppTypeId,
+               m.TypeId, m.Content, m.Payload, m.StatusId, m.FlagReason, m.CreatedDate AS CreatedAt,
+               r.Id AS ReplyId, rp.DisplayName AS ReplySenderName, rp.AppTypeId AS ReplySenderAppTypeId,
+               r.TypeId AS ReplyTypeId, LEFT(r.Content, 200) AS ReplyContent, r.StatusId AS ReplyStatusId
         """;
 
     public Task<Message?> FindByIdAsync(long id, CancellationToken ct) =>
@@ -53,7 +53,7 @@ public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory
         Db.Messages.CountAsync(
             m => m.ConversationId == conversationId
                 && m.Id > afterMessageId
-                && m.Status == MessageStatus.Sent
+                && m.StatusId == MessageStatus.Sent
                 && (m.SenderParticipantId == null || m.SenderParticipantId != participantId),
             ct);
 
@@ -64,10 +64,10 @@ public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory
         // Range scan ngược trên CIX_Messages_Conv_Id.
         var sql = MessageSelect + """
 
-            FROM chat.Messages m
-            LEFT JOIN chat.ChatParticipants p ON p.Id = m.SenderParticipantId
-            LEFT JOIN chat.Messages r ON r.ConversationId = m.ConversationId AND r.Id = m.ReplyToMessageId
-            LEFT JOIN chat.ChatParticipants rp ON rp.Id = r.SenderParticipantId
+            FROM dbo.Messages m
+            LEFT JOIN dbo.ChatParticipants p ON p.Id = m.SenderParticipantId
+            LEFT JOIN dbo.Messages r ON r.ConversationId = m.ConversationId AND r.Id = m.ReplyToMessageId
+            LEFT JOIN dbo.ChatParticipants rp ON rp.Id = r.SenderParticipantId
             WHERE m.ConversationId = @C
             """ + (beforeMessageId is null ? string.Empty : " AND m.Id < @Before") + """
 
@@ -88,11 +88,11 @@ public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory
         // Mỗi hội thoại của tôi: seek (ConversationId, Id > @Since) trên CIX → gộp, sắp theo Id.
         var sql = MessageSelect + """
 
-            FROM chat.ConversationMembers cm
-            JOIN chat.Messages m ON m.ConversationId = cm.ConversationId AND m.Id > @Since
-            LEFT JOIN chat.ChatParticipants p ON p.Id = m.SenderParticipantId
-            LEFT JOIN chat.Messages r ON r.ConversationId = m.ConversationId AND r.Id = m.ReplyToMessageId
-            LEFT JOIN chat.ChatParticipants rp ON rp.Id = r.SenderParticipantId
+            FROM dbo.ConversationMembers cm
+            JOIN dbo.Messages m ON m.ConversationId = cm.ConversationId AND m.Id > @Since
+            LEFT JOIN dbo.ChatParticipants p ON p.Id = m.SenderParticipantId
+            LEFT JOIN dbo.Messages r ON r.ConversationId = m.ConversationId AND r.Id = m.ReplyToMessageId
+            LEFT JOIN dbo.ChatParticipants rp ON rp.Id = r.SenderParticipantId
             WHERE cm.ParticipantId = @P
             ORDER BY m.Id;
             """;
@@ -109,10 +109,10 @@ public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory
     {
         var sql = MessageSelect + """
 
-            FROM chat.Messages m
-            LEFT JOIN chat.ChatParticipants p ON p.Id = m.SenderParticipantId
-            LEFT JOIN chat.Messages r ON r.ConversationId = m.ConversationId AND r.Id = m.ReplyToMessageId
-            LEFT JOIN chat.ChatParticipants rp ON rp.Id = r.SenderParticipantId
+            FROM dbo.Messages m
+            LEFT JOIN dbo.ChatParticipants p ON p.Id = m.SenderParticipantId
+            LEFT JOIN dbo.Messages r ON r.ConversationId = m.ConversationId AND r.Id = m.ReplyToMessageId
+            LEFT JOIN dbo.ChatParticipants rp ON rp.Id = r.SenderParticipantId
             WHERE m.Id = @Id;
             """;
         var rows = await QueryAsync<MessageRow>(sql, new { Id = messageId, Limit = 1 }, ct);
@@ -123,7 +123,7 @@ public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory
     {
         const string sql = """
             SELECT ISNULL(SUM(CAST(UnreadCount AS bigint)), 0)
-            FROM chat.ConversationMembers
+            FROM dbo.ConversationMembers
             WHERE ParticipantId = @P AND UnreadCount > 0;
             """;
         var total = await ScalarAsync<long>(sql, new { P = participantId }, ct);
@@ -132,7 +132,7 @@ public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory
 
     private static MessageDto ToDto(MessageRow r, bool includeModeration)
     {
-        var fromSupport = r.SenderAppType == AppType.Admin;
+        var fromSupport = r.SenderAppTypeId == AppType.Admin;
         return new MessageDto
         {
             Id = r.Id,
@@ -141,13 +141,13 @@ public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory
             SenderParticipantId = r.SenderParticipantId,
             SenderDisplayName = fromSupport ? SupportIdentity.DisplayName : r.SenderName,
             SenderStaffName = fromSupport ? r.SenderName : null,
-            SenderAppType = r.SenderAppType,
-            Type = r.Type,
+            SenderAppTypeId = r.SenderAppTypeId,
+            TypeId = r.TypeId,
             Content = r.Content,
             Payload = r.Payload,
-            Status = r.Status,
+            StatusId = r.StatusId,
             FlagReason = includeModeration ? r.FlagReason : null,
-            CreatedAt = DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc),
+            CreatedAt = DbTime.FromDb(r.CreatedAt),
             ReplyTo = ToReply(r),
         };
     }
@@ -155,13 +155,13 @@ public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory
     /// <summary>Trích dẫn (LEFT JOIN r/rp trong SQL, seek CIX (ConversationId, Id) — luôn cùng hội thoại).</summary>
     private static MessageReplyDto? ToReply(MessageRow r)
     {
-        if (r.ReplyId is not { } replyId || r.ReplyType is not { } type)
+        if (r.ReplyId is not { } replyId || r.ReplyTypeId is not { } type)
         {
             return null;
         }
 
-        var unavailable = r.ReplyStatus is not MessageStatus.Sent;
-        var sender = r.ReplySenderAppType == AppType.Admin ? SupportIdentity.DisplayName : r.ReplySenderName;
+        var unavailable = r.ReplyStatusId is not MessageStatus.Sent;
+        var sender = r.ReplySenderAppTypeId == AppType.Admin ? SupportIdentity.DisplayName : r.ReplySenderName;
         return new MessageReplyDto(replyId, sender, type, unavailable ? null : Message.PreviewOf(type, r.ReplyContent), unavailable);
     }
 }

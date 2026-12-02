@@ -1,0 +1,118 @@
+.pt-root {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--pt-bg);
+}
+
+.web-header {
+  display: flex;
+  flex: none;
+  gap: var(--pt-space-6);
+  align-items: center;
+  height: var(--pt-web-header);
+  padding: 0 40px;
+  background: var(--pt-surface);
+  border-bottom: 1px solid var(--pt-border);
+
+  a {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-height: var(--pt-touch);
+    font-size: var(--pt-fs-body);
+    color: var(--pt-ink);
+    text-decoration: none;
+  }
+}
+
+.logo {
+  margin-right: var(--pt-space-2);
+  font-family: var(--pt-font-heading);
+  font-size: var(--pt-fs-h1-web) !important;
+  font-weight: var(--pt-fw-bold);
+  color: var(--pt-teal-logo) !important;
+}
+
+.menu {
+  display: flex;
+  gap: var(--pt-space-5);
+}
+
+.right {
+  display: flex;
+  gap: var(--pt-space-5);
+  align-items: center;
+  margin-left: auto;
+
+  .active {
+    font-weight: var(--pt-fw-semibold);
+    color: var(--pt-teal);
+  }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--pt-radius-pill);
+  font-size: var(--pt-fs-time);
+  font-weight: var(--pt-fw-bold);
+  color: var(--pt-on-accent);
+  background: var(--pt-teal);
+}
+
+.me {
+  justify-content: center;
+  width: 36px;
+  min-height: 36px !important;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--pt-avatar-indigo-fg) !important;
+  background: var(--pt-avatar-indigo-bg);
+}
+
+.conn {
+  flex: none;
+  padding: 6px var(--pt-space-4);
+  font-size: var(--pt-fs-caption);
+  text-align: center;
+  color: var(--pt-pending-fg);
+  background: var(--pt-pending-bg);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tabbar {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(5, 1fr);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--pt-surface);
+  border-top: 1px solid var(--pt-border);
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  min-height: 60px;
+  font-size: var(--pt-fs-time);
+  color: var(--pt-muted-2);
+  text-decoration: none;
+
+  &.active {
+    font-weight: var(--pt-fw-bold);
+    color: var(--pt-teal);
+  }
+}

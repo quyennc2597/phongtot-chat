@@ -11,7 +11,7 @@ internal sealed class UserBlockConfiguration : IEntityTypeConfiguration<UserBloc
     {
         builder.ToTable("UserBlocks", t => t.HasCheckConstraint("CK_UserBlocks_NotSelf", "[BlockerParticipantId] <> [BlockedParticipantId]"));
         builder.HasKey(b => new { b.BlockerParticipantId, b.BlockedParticipantId }).HasName("PK_UserBlocks");
-        builder.Property(b => b.CreatedAt).IsRequired();
+        builder.Property(b => b.CreatedDate).IsRequired();
 
         builder.HasOne<ChatParticipant>()
             .WithMany()
@@ -39,8 +39,8 @@ internal sealed class MessageReportConfiguration : IEntityTypeConfiguration<Mess
         builder.Property(r => r.Id).UseIdentityColumn();
         builder.Property(r => r.Reason).HasColumnType("tinyint").IsRequired();
         builder.Property(r => r.Note).HasMaxLength(500);
-        builder.Property(r => r.Status).HasColumnType("tinyint").HasDefaultValue(ReportStatus.Open).HasSentinel((ReportStatus)0);
-        builder.Property(r => r.CreatedAt).IsRequired();
+        builder.Property(r => r.StatusId).HasColumnType("tinyint").HasDefaultValue(ReportStatus.Open).HasSentinel((ReportStatus)0);
+        builder.Property(r => r.CreatedDate).IsRequired();
 
         builder.HasOne<Message>()
             .WithMany()
@@ -66,7 +66,7 @@ internal sealed class MessageReportConfiguration : IEntityTypeConfiguration<Mess
         builder.HasIndex(r => r.HandledByParticipantId).HasFilter("[HandledByParticipantId] IS NOT NULL").HasDatabaseName("IX_MessageReports_HandledBy");
 
         // Hàng đợi báo cáo đang mở cho admin.
-        builder.HasIndex(r => new { r.Status, r.CreatedAt }).HasFilter("[Status] = 1").HasDatabaseName("IX_MessageReports_Open");
+        builder.HasIndex(r => new { r.StatusId, r.CreatedDate }).HasFilter("[StatusId] = 1").HasDatabaseName("IX_MessageReports_Open");
     }
 }
 
@@ -88,7 +88,8 @@ internal sealed class DeviceTokenConfiguration : IEntityTypeConfiguration<Device
             .OnDelete(DeleteBehavior.Cascade)
             .HasConstraintName("FK_DeviceTokens_Participants");
 
-        builder.HasIndex(d => d.Token).IsUnique().HasDatabaseName("UX_DeviceTokens_Token");
+        // Lọc IsDeleted = 0: token đã gỡ (xoá mềm) không chặn đăng ký lại cùng token.
+        builder.HasIndex(d => d.Token).IsUnique().HasFilter("[IsDeleted] = 0").HasDatabaseName("UX_DeviceTokens_Token");
         builder.HasIndex(d => d.ParticipantId).IncludeProperties(d => d.Token).HasDatabaseName("IX_DeviceTokens_Participant");
     }
 }
@@ -102,13 +103,13 @@ internal sealed class MessageTemplateConfiguration : IEntityTypeConfiguration<Me
         builder.Property(t => t.Id).UseIdentityColumn();
         builder.Property(t => t.Title).HasMaxLength(100).IsRequired();
         builder.Property(t => t.Body).HasMaxLength(2000).IsRequired();
-        builder.Property(t => t.TargetAppType).HasColumnType("tinyint");
+        builder.Property(t => t.TargetAppTypeId).HasColumnType("tinyint");
         builder.Property(t => t.IsActive).IsRequired();
         builder.Property(t => t.SortOrder).HasDefaultValue(0);
-        // Default DB chỉ để điền dòng cũ khi migrate; EF luôn ghi giá trị Kind của entity.
-        builder.Property(t => t.Kind).HasColumnType("tinyint").HasDefaultValue(TemplateKind.AdminReply).ValueGeneratedNever().IsRequired();
+        // Default DB chỉ để điền dòng cũ khi migrate; EF luôn ghi giá trị TypeId của entity.
+        builder.Property(t => t.TypeId).HasColumnType("tinyint").HasDefaultValue(TemplateKind.AdminReply).ValueGeneratedNever().IsRequired();
         builder.Property(t => t.OwnerParticipantId);
-        builder.HasIndex(t => new { t.Kind, t.OwnerParticipantId }).HasDatabaseName("IX_MessageTemplates_Kind_Owner");
+        builder.HasIndex(t => new { t.TypeId, t.OwnerParticipantId }).HasDatabaseName("IX_MessageTemplates_Kind_Owner");
     }
 }
 
@@ -121,9 +122,9 @@ internal sealed class BroadcastConfiguration : IEntityTypeConfiguration<Broadcas
         builder.Property(b => b.Id).UseIdentityColumn();
         builder.Property(b => b.Title).HasMaxLength(200).IsRequired();
         builder.Property(b => b.Body).HasMaxLength(2000).IsRequired();
-        builder.Property(b => b.TargetAppTypes).HasMaxLength(50).IsRequired();
+        builder.Property(b => b.TargetAppTypeIds).HasMaxLength(50).IsRequired();
         builder.Property(b => b.ScheduledAt).IsRequired();
-        builder.Property(b => b.Status).HasColumnType("tinyint").HasDefaultValue(BroadcastStatus.Scheduled).HasSentinel((BroadcastStatus)0);
+        builder.Property(b => b.StatusId).HasColumnType("tinyint").HasDefaultValue(BroadcastStatus.Scheduled).HasSentinel((BroadcastStatus)0);
         builder.Property(b => b.SentCount).HasDefaultValue(0);
 
         builder.HasOne<ChatParticipant>()
@@ -133,7 +134,7 @@ internal sealed class BroadcastConfiguration : IEntityTypeConfiguration<Broadcas
             .HasConstraintName("FK_Broadcasts_CreatedByAdmin");
 
         builder.HasIndex(b => b.CreatedByAdmin).HasDatabaseName("IX_Broadcasts_CreatedByAdmin");
-        builder.HasIndex(b => new { b.Status, b.ScheduledAt }).HasDatabaseName("IX_Broadcasts_Status_ScheduledAt");
+        builder.HasIndex(b => new { b.StatusId, b.ScheduledAt }).HasDatabaseName("IX_Broadcasts_Status_ScheduledAt");
     }
 }
 
@@ -148,7 +149,7 @@ internal sealed class AdminAuditLogConfiguration : IEntityTypeConfiguration<Admi
         builder.Property(a => a.TargetType).HasMaxLength(50).IsRequired();
         builder.Property(a => a.TargetId).HasMaxLength(64).IsRequired();
         builder.Property(a => a.Data).HasColumnType("nvarchar(max)");
-        builder.Property(a => a.CreatedAt).IsRequired();
+        builder.Property(a => a.CreatedDate).IsRequired();
 
         builder.HasOne<ChatParticipant>()
             .WithMany()
@@ -156,7 +157,7 @@ internal sealed class AdminAuditLogConfiguration : IEntityTypeConfiguration<Admi
             .OnDelete(DeleteBehavior.NoAction)
             .HasConstraintName("FK_AdminAuditLogs_Admin");
 
-        builder.HasIndex(a => new { a.AdminParticipantId, a.CreatedAt }).HasDatabaseName("IX_AdminAuditLogs_Admin");
-        builder.HasIndex(a => new { a.TargetType, a.TargetId, a.CreatedAt }).HasDatabaseName("IX_AdminAuditLogs_Target");
+        builder.HasIndex(a => new { a.AdminParticipantId, a.CreatedDate }).HasDatabaseName("IX_AdminAuditLogs_Admin");
+        builder.HasIndex(a => new { a.TargetType, a.TargetId, a.CreatedDate }).HasDatabaseName("IX_AdminAuditLogs_Target");
     }
 }

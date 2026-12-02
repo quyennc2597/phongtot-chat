@@ -20,7 +20,7 @@ public sealed partial class AdminService
             return Error.NotFound("Không tìm thấy cuộc trò chuyện.");
         }
 
-        if (conversation.Type != ConversationType.Support)
+        if (conversation.TypeId != ConversationType.Support)
         {
             return Error.Validation("not_support_conversation", "Chỉ giao được hội thoại hỗ trợ.");
         }

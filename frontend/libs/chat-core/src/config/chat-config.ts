@@ -1,4 +1,4 @@
-import { InjectionToken } from '@angular/core';
+import { InjectionToken } from '../di';
 import { type AppKey } from '../models/enums';
 
 /** Cấu hình runtime của chat (mỗi app cung cấp qua `provideChatCore`). */
@@ -18,8 +18,6 @@ export interface ChatConfig {
   webSessionTokenUrl: string | null;
 }
 
-export const CHAT_CONFIG = new InjectionToken<ChatConfig>('PT_CHAT_CONFIG');
-
 export const DEFAULT_CHAT_CONFIG: ChatConfig = {
   apiBaseUrl: '',
   hubPath: '/hubs/chat',
@@ -27,3 +25,6 @@ export const DEFAULT_CHAT_CONFIG: ChatConfig = {
   embedded: false,
   webSessionTokenUrl: null,
 };
+
+/** App gọi `provideChatCore(config)` trước `createApp`; chưa provide (test) → DEFAULT_CHAT_CONFIG. */
+export const CHAT_CONFIG = new InjectionToken<ChatConfig>('PT_CHAT_CONFIG', { factory: () => DEFAULT_CHAT_CONFIG });

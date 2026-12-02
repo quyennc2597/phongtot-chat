@@ -18,15 +18,15 @@ public sealed record MessageDto
 
     public string? SenderStaffName { get; init; }
 
-    public AppType? SenderAppType { get; init; }
+    public AppType? SenderAppTypeId { get; init; }
 
-    public MessageType Type { get; init; }
+    public MessageType TypeId { get; init; }
 
     public string? Content { get; init; }
 
     public string? Payload { get; init; }
 
-    public MessageStatus Status { get; init; }
+    public MessageStatus StatusId { get; init; }
 
     /// <summary>Chỉ trả cho admin.</summary>
     public string? FlagReason { get; init; }
@@ -39,7 +39,7 @@ public sealed record MessageDto
     /// <summary>Che nội dung tin bị ẩn/xoá đối với người dùng thường.</summary>
     public MessageDto Redact(bool includeModeration)
     {
-        var hidden = Status != MessageStatus.Sent;
+        var hidden = StatusId != MessageStatus.Sent;
         return this with
         {
             Content = hidden && !includeModeration ? null : Content,
@@ -54,7 +54,7 @@ public sealed record MessageDto
 /// Trích dẫn tin được trả lời: chỉ người gửi + chuỗi xem trước (≤ 200 ký tự, "[Ảnh]"… với tin không phải chữ).
 /// Tin gốc đã bị ẩn/xoá → <see cref="Unavailable"/> = true và không có Preview.
 /// </summary>
-public sealed record MessageReplyDto(long Id, string? SenderDisplayName, MessageType Type, string? Preview, bool Unavailable);
+public sealed record MessageReplyDto(long Id, string? SenderDisplayName, MessageType TypeId, string? Preview, bool Unavailable);
 
 /// <summary>Kết quả gửi tin trả cho client (ghép với optimistic UI theo ClientMsgId).</summary>
 public sealed record SendMessageResult(long MessageId, Guid ClientMsgId, DateTime CreatedAt, bool Duplicate);

@@ -1,0 +1,105 @@
+.bar {
+  display: flex;
+  gap: var(--pt-space-5);
+  align-items: center;
+  padding: var(--pt-space-5) var(--pt-space-6) var(--pt-space-4);
+}
+
+h1 {
+  font-family: var(--pt-font-heading);
+  font-size: 22px;
+  font-weight: var(--pt-fw-bold);
+}
+
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--pt-radius-button-lg);
+  background: var(--pt-chip-date);
+}
+
+.seg a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--pt-space-4);
+  border-radius: var(--pt-radius-button);
+  font-size: var(--pt-fs-sub);
+  color: var(--pt-muted-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.seg a.active {
+  font-weight: var(--pt-fw-bold);
+  color: var(--pt-navy);
+  background: var(--pt-surface);
+  box-shadow: var(--pt-shadow-card);
+}
+
+.right {
+  display: flex;
+  gap: var(--pt-space-3);
+  margin-left: auto;
+}
+
+.right a {
+  text-decoration: none;
+}
+
+.seg a::after {
+  /* vùng chạm ≥ 44px, giữ kích thước hiển thị như mockup */
+  position: absolute;
+  inset: -6px -2px;
+  content: '';
+}
+
+/* Laptop nhỏ / tablet: nút chỉ còn icon. */
+@media (width < 1280px) {
+  .bar {
+    gap: var(--pt-space-3);
+    padding: var(--pt-space-4) var(--pt-space-4) var(--pt-space-3);
+  }
+
+  .right .pt-btn {
+    width: var(--pt-touch);
+    padding: 0;
+  }
+
+  .txt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Điện thoại: tiêu đề + nút một hàng, thanh chọn chế độ xuống hàng dưới (cuộn ngang nếu thiếu chỗ). */
+@media (width < 768px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: var(--pt-space-2);
+    padding: var(--pt-space-3);
+  }
+
+  h1 {
+    font-size: 19px;
+  }
+
+  .seg {
+    order: 3;
+    flex: 1 0 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .seg a {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding: 0 var(--pt-space-3);
+  }
+}

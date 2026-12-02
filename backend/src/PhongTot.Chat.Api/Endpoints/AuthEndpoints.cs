@@ -14,6 +14,9 @@ public sealed record LoginRequest(string? UserName, string? Password);
 
 public sealed record LoginResponse(string AccessToken);
 
+/// <summary>Khách chưa có tài khoản: số điện thoại (bắt buộc) + tên (không bắt buộc) — ADR-0027.</summary>
+public sealed record GuestLoginRequest(string? Phone, string? Name);
+
 /// <summary><c>App</c>: vai trò đã chọn lần trước (customer|broker|host|admin) hoặc null.</summary>
 public sealed record SessionTokenResponse(string Token, DateTime ExpiresAt, string? App);
 
@@ -71,14 +74,46 @@ public static class AuthEndpoints
                 var expires = ExpiryOf(token) ?? clock.UtcNow.AddHours(8);
                 http.Response.Cookies.Append(SessionCookie, token, CookieOptions(http, expires));
                 http.Response.Cookies.Delete(AppCookie, CookieOptions(http, null));
-                return Results.Ok(new LoginResponse(token));
+                return ApiResults.Ok(new LoginResponse(token));
             })
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.Login)
             .WithName("Login")
-            .Produces<LoginResponse>()
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .Produces<ResponseDto<LoginResponse>>()
+            .Produces<ResponseDto<object>>(StatusCodes.Status401Unauthorized)
+            .Produces<ResponseDto<object>>(StatusCodes.Status503ServiceUnavailable)
+            .ProducesErrors();
+
+        // ADR-0027: khách chỉ nhập số điện thoại là chat được. Danh tính khách MỚI (guest-…), KHÔNG phải tài khoản Phòng Tốt
+        // của số đó → nhập số người khác không đọc được tin của họ. Phiên gắn trình duyệt qua cùng cookie pt_chat_session.
+        auth.MapPost("/guest", (GuestLoginRequest body, HttpContext http, IOptions<GuestChatOptions> guest, WebLoginTokenIssuer issuer, IClock clock) =>
+            {
+                if (!guest.Value.Enabled)
+                {
+                    return Error.Forbidden("guest_disabled", "Chưa hỗ trợ chat không cần tài khoản. Vui lòng đăng nhập.").ToProblem();
+                }
+
+                if (GuestIdentity.NormalizePhone(body.Phone) is not { } phone)
+                {
+                    return Error.Validation("invalid_phone", "Số điện thoại không hợp lệ. Ví dụ: 0912 345 678.").ToProblem();
+                }
+
+                var displayName = GuestIdentity.DisplayName(phone, GuestIdentity.CleanName(body.Name));
+                var lifetime = guest.Value.SessionLifetime();
+                var token = issuer.IssueGuest(GuestIdentity.NewUserId(), phone, displayName, lifetime);
+                if (token is null)
+                {
+                    return Error.Forbidden("guest_disabled", "Chưa hỗ trợ chat không cần tài khoản. Vui lòng đăng nhập.").ToProblem();
+                }
+
+                http.Response.Cookies.Append(SessionCookie, token, CookieOptions(http, clock.UtcNow + lifetime));
+                http.Response.Cookies.Append(AppCookie, "customer", CookieOptions(http, clock.UtcNow + lifetime));
+                return ApiResults.Ok(new LoginResponse(token));
+            })
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Login)
+            .WithName("GuestLogin")
+            .Produces<ResponseDto<LoginResponse>>()
             .ProducesErrors();
 
         // Đổi cookie phiên → token (vào bộ nhớ trang). Bắt buộc header X-PT-Chat (trang khác site không gửi được kèm cookie Strict).
@@ -98,18 +133,18 @@ public static class AuthEndpoints
                         http.Response.Cookies.Delete(SessionCookie, CookieOptions(http, null));
                     }
 
-                    return Results.Problem(title: "Chưa đăng nhập.", statusCode: StatusCodes.Status401Unauthorized, extensions: Code("no_session"));
+                    return ApiResults.Fail(StatusCodes.Status401Unauthorized, "no_session", "Chưa đăng nhập.");
                 }
 
                 http.Response.Headers.CacheControl = "no-store";
                 var app = PhongTotApps.Parse(http.Request.Cookies[AppCookie]) is { } a ? AppKey(a) : null;
-                return Results.Ok(new SessionTokenResponse(token!, expires.Value, app));
+                return ApiResults.Ok(new SessionTokenResponse(token!, expires.Value, app));
             })
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.Api)
             .WithName("GetSessionToken")
-            .Produces<SessionTokenResponse>()
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .Produces<ResponseDto<SessionTokenResponse>>()
+            .Produces<ResponseDto<object>>(StatusCodes.Status401Unauthorized);
 
         // Ghi nhớ vai trò người dùng vừa chọn (cùng hạn với cookie phiên).
         auth.MapPost("/app", (ChooseAppRequest body, HttpContext http) =>
@@ -122,7 +157,7 @@ public static class AuthEndpoints
                 var token = http.Request.Cookies[SessionCookie];
                 if (string.IsNullOrEmpty(token) || ExpiryOf(token) is not { } expires)
                 {
-                    return Results.Problem(title: "Chưa đăng nhập.", statusCode: StatusCodes.Status401Unauthorized, extensions: Code("no_session"));
+                    return ApiResults.Fail(StatusCodes.Status401Unauthorized, "no_session", "Chưa đăng nhập.");
                 }
 
                 if (PhongTotApps.Parse(body.App) is not { } app)
@@ -131,22 +166,22 @@ public static class AuthEndpoints
                 }
 
                 http.Response.Cookies.Append(AppCookie, AppKey(app), CookieOptions(http, expires));
-                return Results.NoContent();
+                return ApiResults.Done();
             })
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.Api)
             .WithName("ChooseApp")
-            .Produces(StatusCodes.Status204NoContent);
+            .Produces<ResponseDto<object>>();
 
         auth.MapPost("/logout", (HttpContext http) =>
             {
                 http.Response.Cookies.Delete(SessionCookie, CookieOptions(http, null));
                 http.Response.Cookies.Delete(AppCookie, CookieOptions(http, null));
-                return Results.NoContent();
+                return ApiResults.Done();
             })
             .AllowAnonymous()
             .WithName("Logout")
-            .Produces(StatusCodes.Status204NoContent);
+            .Produces<ResponseDto<object>>();
 
         auth.MapGet("/session", (ClaimsPrincipal user, IOptions<AuthOptions> options) =>
             {
@@ -156,7 +191,7 @@ public static class AuthEndpoints
                 var exp = long.TryParse(user.FindFirst("exp")?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var e)
                     ? DateTimeOffset.FromUnixTimeSeconds(e).UtcDateTime
                     : (DateTime?)null;
-                return Results.Ok(new SessionResponse(
+                return ApiResults.Ok(new SessionResponse(
                     userId,
                     userName,
                     user.FindFirst("name")?.Value ?? user.FindFirst("given_name")?.Value ?? userName,
@@ -166,7 +201,7 @@ public static class AuthEndpoints
             .RequireAuthorization(ChatPolicies.ChatUser)
             .RequireRateLimiting(RateLimitPolicies.Api)
             .WithName("GetSession")
-            .Produces<SessionResponse>()
+            .Produces<ResponseDto<SessionResponse>>()
             .ProducesErrors();
 
         return app;
@@ -211,7 +246,6 @@ public static class AuthEndpoints
         Expires = expires is { } e ? new DateTimeOffset(DateTime.SpecifyKind(e, DateTimeKind.Utc)) : null,
     };
 
-    private static Dictionary<string, object?> Code(string code) => new(StringComparer.Ordinal) { ["code"] = code };
 
     private static string AppKey(AppType app) => app switch
     {

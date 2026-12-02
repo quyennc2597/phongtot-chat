@@ -1,9 +1,0 @@
-{
-  "extends": "../../tsconfig.json",
-  "compilerOptions": {
-    "outDir": "../../dist/out-tsc/chat-web",
-    "types": []
-  },
-  "files": ["src/main.ts", "src/main.element.ts"],
-  "include": ["src/**/*.d.ts", "src/app/core/view-model-compat.ts"]
-}

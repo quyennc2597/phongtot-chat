@@ -13,7 +13,7 @@ public sealed partial class FileService
     public async Task<Result<DownloadUrlDto>> GetDownloadUrlAsync(Actor actor, GetDownloadUrlQuery query, CancellationToken ct)
     {
         var attachment = await attachments.FindByIdAsync(query.AttachmentId, ct);
-        if (attachment is null || attachment.Status == AttachmentStatus.Deleted)
+        if (attachment is null || attachment.StatusId == AttachmentStatus.Deleted)
         {
             return Error.NotFound();
         }
@@ -109,7 +109,7 @@ public static class AttachmentAccess
 {
     public static async Task<bool> IsVisibleAsync(IMessageRepository messages, Attachment attachment, Actor actor, CancellationToken ct)
     {
-        if (attachment.Status == AttachmentStatus.Deleted)
+        if (attachment.StatusId == AttachmentStatus.Deleted)
         {
             return false;
         }

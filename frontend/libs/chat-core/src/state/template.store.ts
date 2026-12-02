@@ -1,7 +1,7 @@
-import { Injectable, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { ChatApiService } from '../api/chat-api.service';
+import { inject } from '../di';
 import type { ConversationGreetingDto, MessageTemplateDto, SaveMyTemplateRequest } from '../models';
+import { signal } from '../reactivity';
 
 /**
  * TIN SOẠN SẴN của người đang chat (dùng chung web chat / WebView) — ADR-0025:
@@ -9,7 +9,6 @@ import type { ConversationGreetingDto, MessageTemplateDto, SaveMyTemplateRequest
  *  - `templates`: mẫu tin cá nhân (môi giới / chủ nhà tự quản lý; bấm để chèn vào ô soạn);
  *  - `greeting`: lời chào riêng của mình; `greetingOf(id)`: lời chào của bên kia trong một hội thoại.
  */
-@Injectable({ providedIn: 'root' })
 export class TemplateStore {
   private readonly api = inject(ChatApiService);
 
@@ -25,7 +24,7 @@ export class TemplateStore {
 
   async load(): Promise<void> {
     try {
-      const dto = await firstValueFrom(this.api.getMyTemplates());
+      const dto = await this.api.getMyTemplates();
       this.quickQuestions.set(dto.quickQuestions);
       this.templates.set(dto.templates);
       this.canManage.set(dto.canManage);
@@ -39,17 +38,17 @@ export class TemplateStore {
   }
 
   async save(id: number | null, body: SaveMyTemplateRequest): Promise<void> {
-    const saved = await firstValueFrom(id === null ? this.api.createMyTemplate(body) : this.api.updateMyTemplate(id, body));
+    const saved = await (id === null ? this.api.createMyTemplate(body) : this.api.updateMyTemplate(id, body));
     this.templates.update((list) => (id === null ? [...list, saved] : list.map((t) => (t.id === id ? saved : t))));
   }
 
   async remove(id: number): Promise<void> {
-    await firstValueFrom(this.api.deleteMyTemplate(id));
+    await this.api.deleteMyTemplate(id);
     this.templates.update((list) => list.filter((t) => t.id !== id));
   }
 
   async saveGreeting(text: string): Promise<void> {
-    await firstValueFrom(this.api.saveMyGreeting(text));
+    await this.api.saveMyGreeting(text);
     this.greeting.set(text.trim() || null);
   }
 
@@ -63,7 +62,8 @@ export class TemplateStore {
       return;
     }
     this.greetingRequested.add(conversationId);
-    firstValueFrom(this.api.getConversationGreeting(conversationId))
+    this.api
+      .getConversationGreeting(conversationId)
       .then((g) => this.greetings.update((m) => ({ ...m, [conversationId]: g.text ? g : null })))
       .catch(() => this.greetingRequested.delete(conversationId));
   }

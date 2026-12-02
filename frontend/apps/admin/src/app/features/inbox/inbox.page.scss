@@ -1,6 +1,7 @@
 // Bố cục Hộp thư + Giám sát (monitor.page dùng chung file này).
 // Ô tìm kiếm, chip, danh sách: <pt-conversation-list variant="admin"> (libs/chat-ui) — không viết lại ở đây.
-:host {
+pt-admin-inbox-page,
+pt-monitor-page {
   display: flex;
   flex: 1;
   flex-direction: column;

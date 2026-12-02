@@ -43,7 +43,7 @@ public sealed class AdminRepositoryImpl(ChatDbContext db, SqlConnectionFactory c
 
     public async Task<IReadOnlyList<MessageTemplateDto>> GetTemplatesAsync(IReadOnlyCollection<TemplateKind> kinds, AppType? targetAppType, bool includeInactive, CancellationToken ct)
     {
-        var sql = new StringBuilder("SELECT Id, Kind, Title, Body, TargetAppType, IsActive, SortOrder FROM chat.MessageTemplates WHERE Kind IN @Kinds AND OwnerParticipantId IS NULL");
+        var sql = new StringBuilder("SELECT Id, TypeId, Title, Body, TargetAppTypeId, IsActive, SortOrder FROM dbo.MessageTemplates WHERE IsDeleted = 0 AND TypeId IN @Kinds AND OwnerParticipantId IS NULL");
         if (!includeInactive)
         {
             sql.Append(" AND IsActive = 1");
@@ -51,7 +51,7 @@ public sealed class AdminRepositoryImpl(ChatDbContext db, SqlConnectionFactory c
 
         if (targetAppType is not null)
         {
-            sql.Append(" AND (TargetAppType IS NULL OR TargetAppType = @Target)");
+            sql.Append(" AND (TargetAppTypeId IS NULL OR TargetAppTypeId = @Target)");
         }
 
         sql.Append(" ORDER BY SortOrder, Id;");
@@ -70,25 +70,25 @@ public sealed class AdminRepositoryImpl(ChatDbContext db, SqlConnectionFactory c
     public async Task<IReadOnlyList<MessageTemplateDto>> GetPersonalTemplatesAsync(long ownerParticipantId, CancellationToken ct)
     {
         const string sql = """
-            SELECT Id, Kind, Title, Body, TargetAppType, IsActive, SortOrder FROM chat.MessageTemplates
-            WHERE Kind = @Kind AND OwnerParticipantId = @Owner
+            SELECT Id, TypeId, Title, Body, TargetAppTypeId, IsActive, SortOrder FROM dbo.MessageTemplates
+            WHERE IsDeleted = 0 AND TypeId = @TypeId AND OwnerParticipantId = @Owner
             ORDER BY SortOrder, Id;
             """;
-        var rows = await QueryAsync<TemplateRow>(sql, new { Kind = (byte)TemplateKind.Personal, Owner = ownerParticipantId }, ct);
+        var rows = await QueryAsync<TemplateRow>(sql, new { TypeId = (byte)TemplateKind.Personal, Owner = ownerParticipantId }, ct);
         return rows.Select(ToDto).ToList();
     }
 
     public Task<int> CountPersonalTemplatesAsync(long ownerParticipantId, CancellationToken ct) =>
-        Db.MessageTemplates.CountAsync(t => t.Kind == TemplateKind.Personal && t.OwnerParticipantId == ownerParticipantId, ct);
+        Db.MessageTemplates.CountAsync(t => t.TypeId == TemplateKind.Personal && t.OwnerParticipantId == ownerParticipantId, ct);
 
     public Task<MessageTemplate?> FindPersonalGreetingAsync(long ownerParticipantId, CancellationToken ct) =>
-        Db.MessageTemplates.FirstOrDefaultAsync(t => t.Kind == TemplateKind.Greeting && t.OwnerParticipantId == ownerParticipantId, ct);
+        Db.MessageTemplates.FirstOrDefaultAsync(t => t.TypeId == TemplateKind.Greeting && t.OwnerParticipantId == ownerParticipantId, ct);
 
     public void AddTemplate(MessageTemplate template) => Db.MessageTemplates.Add(template);
 
     public void RemoveTemplate(MessageTemplate template) => Db.MessageTemplates.Remove(template);
 
-    private static MessageTemplateDto ToDto(TemplateRow r) => new(r.Id, r.Title, r.Body, r.TargetAppType, r.IsActive, r.SortOrder, r.Kind);
+    private static MessageTemplateDto ToDto(TemplateRow r) => new(r.Id, r.Title, r.Body, r.TargetAppTypeId, r.IsActive, r.SortOrder, r.TypeId);
 
     public Task<Broadcast?> FindBroadcastAsync(long id, CancellationToken ct) =>
         Db.Broadcasts.FirstOrDefaultAsync(b => b.Id == id, ct);

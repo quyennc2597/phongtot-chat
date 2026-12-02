@@ -62,20 +62,25 @@ try {
   await step('Admin: trang Mẫu tin có 3 tab (Mẫu tin admin · Câu hỏi gợi ý · Lời chào) + dữ liệu mặc định', async (r) => {
     await admin.goto(`${BASE}/admin/templates?as=seed-admin-thuha`);
     await admin.getByRole('tab', { name: /Câu hỏi gợi ý/ }).click();
-    await admin.locator('.list li', { hasText: 'Giá điện nước?' }).waitFor({ timeout: 15_000 });
+    await admin.locator('.pt-table tbody tr', { hasText: 'Giá điện nước?' }).waitFor({ timeout: 15_000 });
     await admin.getByRole('tab', { name: /Lời chào/ }).click();
-    await admin.locator('.list li', { hasText: 'Phòng Tốt Hỗ trợ' }).waitFor({ timeout: 10_000 });
+    await admin.locator('.pt-table tbody tr', { hasText: 'Phòng Tốt Hỗ trợ' }).waitFor({ timeout: 10_000 });
     const tabs = (await admin.getByRole('tab').allTextContents()).map((t) => t.trim());
     await snap(admin, r, 'admin-greetings');
     return tabs.join(' | ');
   });
 
-  await step('Admin thêm câu hỏi gợi ý cho Khách hàng', async (r) => {
+  await step('Admin bấm "Thêm" → hộp thoại → thêm câu hỏi gợi ý cho Khách hàng → hiện thành dòng trong bảng', async (r) => {
     await admin.getByRole('tab', { name: /Câu hỏi gợi ý/ }).click();
-    await admin.locator('#tp-target').selectOption({ label: 'Khách hàng' });
-    await admin.locator('#tp-body').fill(question);
-    await admin.getByRole('button', { name: 'Lưu' }).click();
-    await admin.locator('.list li', { hasText: question }).waitFor({ timeout: 10_000 });
+    await admin.getByRole('button', { name: 'Thêm', exact: true }).click();
+    const dlg = admin.getByRole('dialog');
+    await dlg.waitFor({ timeout: 5_000 });
+    await snap(admin, r, 'admin-add-dialog');
+    await dlg.locator('#tp-target').selectOption({ label: 'Khách hàng' });
+    await dlg.locator('#tp-body').fill(question);
+    await dlg.getByRole('button', { name: 'Lưu' }).click();
+    await dlg.waitFor({ state: 'hidden', timeout: 10_000 });
+    await admin.locator('.pt-table tbody tr', { hasText: question }).waitFor({ timeout: 10_000 });
     await snap(admin, r, 'admin-quick-added');
     return `"${question}"`;
   });
@@ -117,10 +122,13 @@ try {
     await broker.locator('#mt-greeting').fill(brokerGreeting);
     await broker.getByRole('button', { name: 'Lưu lời chào' }).click();
     await broker.getByRole('status').filter({ hasText: 'Đã lưu lời chào' }).waitFor({ timeout: 10_000 });
-    await broker.locator('#mt-title').fill(tplTitle);
-    await broker.locator('#mt-body').fill(tplBody);
-    await broker.getByRole('button', { name: 'Lưu mẫu tin' }).click();
-    await broker.locator('.list li', { hasText: tplTitle }).waitFor({ timeout: 10_000 });
+    await broker.getByRole('button', { name: 'Thêm mẫu tin' }).click();
+    const dlg = broker.getByRole('dialog');
+    await dlg.locator('#mt-title').fill(tplTitle);
+    await dlg.locator('#mt-body').fill(tplBody);
+    await dlg.getByRole('button', { name: 'Lưu mẫu tin' }).click();
+    await dlg.waitFor({ state: 'hidden', timeout: 10_000 });
+    await broker.locator('.pt-table tbody tr', { hasText: tplTitle }).waitFor({ timeout: 10_000 });
     await snap(broker, r, 'broker-my-templates');
     return '';
   });
@@ -165,20 +173,27 @@ try {
     return 'HTTP 403';
   });
 
-  await step('Dọn dữ liệu thử: xoá mẫu tin, bỏ lời chào riêng của Tuấn, tắt câu hỏi thử', async () => {
+  await step('Dọn dữ liệu thử: môi giới xoá mẫu tin (hộp xác nhận), bỏ lời chào riêng; admin sửa (tắt) rồi xoá câu hỏi thử', async (r) => {
     await broker.goto(`${BASE}/?app=broker&as=seed-broker-tuan#/mau-tin`);
-    await broker.locator('.list li', { hasText: tplTitle }).getByRole('button', { name: /Xoá/ }).click();
-    await broker.locator('.list li', { hasText: tplTitle }).waitFor({ state: 'detached', timeout: 10_000 });
+    await broker.locator('.pt-table tbody tr', { hasText: tplTitle }).getByRole('button', { name: /Xoá/ }).click();
+    await broker.getByRole('dialog').getByRole('button', { name: 'Xoá', exact: true }).click();
+    await broker.locator('.pt-table tbody tr', { hasText: tplTitle }).waitFor({ state: 'detached', timeout: 10_000 });
     await broker.locator('#mt-greeting').fill('');
     await broker.getByRole('button', { name: 'Lưu lời chào' }).click();
     await broker.getByRole('status').filter({ hasText: 'Đã bỏ lời chào riêng' }).waitFor({ timeout: 10_000 });
     await admin.goto(`${BASE}/admin/templates?as=seed-admin-thuha`);
     await admin.getByRole('tab', { name: /Câu hỏi gợi ý/ }).click();
-    await admin.locator('.list li', { hasText: question }).getByRole('button', { name: /Sửa/ }).click();
-    await admin.getByRole('checkbox', { name: 'Đang dùng' }).uncheck();
-    await admin.getByRole('button', { name: 'Lưu' }).click();
-    await admin.locator('.list li.off', { hasText: question }).waitFor({ timeout: 10_000 });
-    return '';
+    const row = admin.locator('.pt-table tbody tr', { hasText: question });
+    await row.getByRole('button', { name: /Sửa/ }).click();
+    const dlg = admin.getByRole('dialog');
+    await dlg.getByRole('checkbox', { name: 'Đang dùng' }).uncheck();
+    await dlg.getByRole('button', { name: 'Lưu' }).click();
+    await admin.locator('.pt-table tbody tr.pt-table__off', { hasText: question }).waitFor({ timeout: 10_000 });
+    await row.getByRole('button', { name: /Xoá/ }).click();
+    await snap(admin, r, 'admin-delete-confirm');
+    await admin.getByRole('dialog').getByRole('button', { name: 'Xoá', exact: true }).click();
+    await row.waitFor({ state: 'detached', timeout: 10_000 });
+    return 'sửa → dòng mờ "Tắt"; xoá → dòng biến mất';
   });
 
   await step('Không có lỗi JavaScript', async () => {

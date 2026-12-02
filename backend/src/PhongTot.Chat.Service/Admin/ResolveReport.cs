@@ -6,7 +6,7 @@ namespace PhongTot.Chat.Service.Admin;
 /// <summary>(Admin) Xử lý báo cáo: chấp nhận (có thể ẩn tin luôn) hoặc bác bỏ.</summary>
 public sealed record ResolveReportCommand(long ReportId, bool Accepted, bool HideMessage);
 
-public sealed record ReportStateDto(long ReportId, ReportStatus Status, bool MessageHidden);
+public sealed record ReportStateDto(long ReportId, ReportStatus StatusId, bool MessageHidden);
 
 public sealed partial class AdminService
 {
@@ -63,6 +63,6 @@ public sealed partial class AdminService
             }
         }
 
-        return new ReportStateDto(report.Id, report.Status, hidden);
+        return new ReportStateDto(report.Id, report.StatusId, hidden);
     }
 }

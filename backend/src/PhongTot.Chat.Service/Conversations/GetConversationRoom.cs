@@ -30,12 +30,12 @@ public sealed partial class ConversationService
             return Error.NotFound("Không tìm thấy cuộc trò chuyện.");
         }
 
-        if (string.IsNullOrWhiteSpace(conversation.ContextId) || conversation.ContextType is not (ContextType.Room or ContextType.Building))
+        if (string.IsNullOrWhiteSpace(conversation.ContextId) || conversation.ContextTypeId is not (ContextType.Room or ContextType.Building))
         {
             return Error.NotFound("Cuộc trò chuyện chưa gắn với phòng nào.");
         }
 
-        var room = conversation.ContextType == ContextType.Room
+        var room = conversation.ContextTypeId == ContextType.Room
             ? await rooms.GetRoomAsync(conversation.ContextId, ct)
             : await rooms.GetBuildingAsync(conversation.ContextId, ct);
         if (room is null)

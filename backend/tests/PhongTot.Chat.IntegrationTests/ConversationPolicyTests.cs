@@ -14,7 +14,7 @@ namespace PhongTot.Chat.IntegrationTests;
 public sealed class ConversationPolicyTests(ChatApiFactory factory)
 {
     private static Task<HttpResponseMessage> AdminStartAsync(ChatUser admin, long target, string? firstMessage = "Chào anh/chị, Phòng Tốt Hỗ trợ xin nghe") =>
-        admin.Http.PostAsJsonAsync("/api/admin/conversations", new { targetParticipantId = target, contextType = "none", firstMessage, clientMsgId = Guid.NewGuid() });
+        admin.Http.PostAsJsonAsync("/api/admin/conversations", new { targetParticipantId = target, contextTypeId = "none", firstMessage, clientMsgId = Guid.NewGuid() });
 
     // ---------- IT2 / US-058 ----------
     [Fact]
@@ -187,7 +187,7 @@ public sealed class ConversationPolicyTests(ChatApiFactory factory)
         await using (var hub = admin.CreateHub())
         {
             await hub.StartAsync();
-            var act = () => hub.InvokeAsync<JsonObject>("SendMessage", new { conversationId = conv, clientMsgId = Guid.NewGuid(), type = "text", content = "qua hub" });
+            var act = () => hub.InvokeAsync<JsonObject>("SendMessage", new { conversationId = conv, clientMsgId = Guid.NewGuid(), typeId = "text", content = "qua hub" });
             (await act.Should().ThrowAsync<HubException>()).Which.Message.Should().Contain("policy_denied");
         }
 
@@ -205,14 +205,14 @@ public sealed class ConversationPolicyTests(ChatApiFactory factory)
         var conv = await customer.OpenConversationWithAsync(broker);
         await broker.SendOkAsync(conv, "Chào chị");
 
-        var restrict = await admin.Http.PostAsJsonAsync($"/api/admin/participants/{customer.ParticipantId}/restrict", new { status = "restricted", reason = "IT" });
+        var restrict = await admin.Http.PostAsJsonAsync($"/api/admin/participants/{customer.ParticipantId}/restrict", new { statusId = "restricted", reason = "IT" });
         restrict.IsSuccessStatusCode.Should().BeTrue(await restrict.Content.ReadAsStringAsync());
         (await customer.Http.GetAsync(new Uri($"/api/conversations/{conv}/messages", UriKind.Relative))).StatusCode.Should().Be(HttpStatusCode.OK);
         var send = await customer.SendAsync(conv, "vẫn gửi?");
         send.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await send.ProblemCodeAsync()).Should().Be("participant_restricted");
 
-        var ban = await admin.Http.PostAsJsonAsync($"/api/admin/participants/{customer.ParticipantId}/restrict", new { status = "banned", reason = "IT" });
+        var ban = await admin.Http.PostAsJsonAsync($"/api/admin/participants/{customer.ParticipantId}/restrict", new { statusId = "banned", reason = "IT" });
         ban.IsSuccessStatusCode.Should().BeTrue(await ban.Content.ReadAsStringAsync());
         var read = await customer.Http.GetAsync(new Uri($"/api/conversations/{conv}/messages", UriKind.Relative));
         read.StatusCode.Should().Be(HttpStatusCode.Forbidden);

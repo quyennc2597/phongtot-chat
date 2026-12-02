@@ -12,7 +12,7 @@ namespace PhongTot.Chat.Service.Admin;
 /// </summary>
 public sealed record CreateBroadcastCommand(string Title, string Body, IReadOnlyList<AppType> Targets, DateTime? ScheduledAt);
 
-public sealed record BroadcastDto(long Id, string Title, BroadcastStatus Status, DateTime ScheduledAt, int SentCount);
+public sealed record BroadcastDto(long Id, string Title, BroadcastStatus StatusId, DateTime ScheduledAt, int SentCount);
 
 public sealed class CreateBroadcastValidator : AbstractValidator<CreateBroadcastCommand>
 {
@@ -53,7 +53,7 @@ public sealed partial class BroadcastService
 
                 audit.Record(actor, AdminActions.CreateBroadcast, AuditTargets.Broadcast, created.Id.ToString(CultureInfo.InvariantCulture), new
                 {
-                    targets = created.TargetAppTypes,
+                    targets = created.TargetAppTypeIds,
                     scheduledAt = runAt,
                 });
                 await unitOfWork.SaveChangesAsync(token);
@@ -62,7 +62,7 @@ public sealed partial class BroadcastService
             ct);
 
         jobs.ScheduleBroadcast(broadcast.Id, runAt);
-        return new BroadcastDto(broadcast.Id, broadcast.Title, broadcast.Status, broadcast.ScheduledAt, broadcast.SentCount);
+        return new BroadcastDto(broadcast.Id, broadcast.Title, broadcast.StatusId, broadcast.ScheduledAt, broadcast.SentCount);
     }
 }
 
@@ -74,7 +74,7 @@ public sealed partial class BroadcastService
     public async Task<int> RunAsync(RunBroadcastCommand command, CancellationToken ct)
     {
         var broadcast = await adminRepository.FindBroadcastAsync(command.BroadcastId, ct);
-        if (broadcast is null || broadcast.Status != BroadcastStatus.Scheduled)
+        if (broadcast is null || broadcast.StatusId != BroadcastStatus.Scheduled)
         {
             // Đã chạy / đang chạy (Hangfire retry) → không gửi lại.
             return 0;

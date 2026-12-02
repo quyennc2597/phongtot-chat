@@ -15,7 +15,7 @@ dotnet format backend/PhongTot.Chat.sln --verify-no-changes
 dotnet test backend/PhongTot.Chat.sln          # integration test cần Docker
 dotnet run --project backend/src/PhongTot.Chat.Api
 
-cd frontend && npm run lint && npm test && npm run build && npm run stylelint   # Angular CLI (ADR-0011)
+cd frontend && npm run lint && npm run typecheck && npm test && npm run build && npm run stylelint   # Vue 3 + Vite (ADR-0026)
 cd frontend && npm run gen:api                 # sinh lại libs/api-client (NSwag, env OPENAPI_URL) — không sửa tay
 ```
 

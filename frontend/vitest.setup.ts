@@ -1,2 +1,3 @@
-// JIT compiler: cần để `@Injectable()` tạo factory khi chạy test bằng Vitest (không qua AOT của Angular CLI).
-import '@angular/compiler';
+// Thiết lập chung cho Vitest (ADR-0026: không còn Angular JIT compiler).
+// Mỗi test tự gọi `resetInjector()` của chat-core khi cần container DI sạch.
+export {};

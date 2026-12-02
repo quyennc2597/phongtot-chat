@@ -64,14 +64,14 @@ public sealed class MyTemplateService(
 
     public const int MaxGreetingLength = 500;
 
-    private static bool CanManage(Actor actor) => actor.AppType is AppType.Broker or AppType.Host;
+    private static bool CanManage(Actor actor) => actor.AppTypeId is AppType.Broker or AppType.Host;
 
     public async Task<Result<MyTemplatesDto>> GetAsync(Actor actor, CancellationToken ct)
     {
         IReadOnlyList<string> quick = [];
-        if (actor.AppType != AppType.Admin)
+        if (actor.AppTypeId != AppType.Admin)
         {
-            var rows = await templates.GetTemplatesAsync([TemplateKind.QuickQuestion], actor.AppType, includeInactive: false, ct);
+            var rows = await templates.GetTemplatesAsync([TemplateKind.QuickQuestion], actor.AppTypeId, includeInactive: false, ct);
             quick = rows.Select(t => t.Body).ToList();
         }
 
@@ -122,7 +122,7 @@ public sealed class MyTemplateService(
         }
 
         await unitOfWork.SaveChangesAsync(ct);
-        return new MessageTemplateDto(template.Id, template.Title, template.Body, null, template.IsActive, template.SortOrder, template.Kind);
+        return new MessageTemplateDto(template.Id, template.Title, template.Body, null, template.IsActive, template.SortOrder, template.TypeId);
     }
 
     public async Task<Result<Unit>> DeleteAsync(Actor actor, int id, CancellationToken ct)
@@ -181,14 +181,14 @@ public sealed class MyTemplateService(
         }
 
         // Admin xem / giám sát: không chào.
-        if (actor.AppType == AppType.Admin)
+        if (actor.AppTypeId == AppType.Admin)
         {
             return new ConversationGreetingDto(null, null);
         }
 
         string? text;
         string? sender;
-        if (conversation.Type == ConversationType.Support)
+        if (conversation.TypeId == ConversationType.Support)
         {
             text = await DefaultGreetingAsync(AppType.Admin, ct);
             sender = SupportIdentity.DisplayName;
@@ -202,7 +202,7 @@ public sealed class MyTemplateService(
                 return new ConversationGreetingDto(null, null);
             }
 
-            text = (await templates.FindPersonalGreetingAsync(other.Id, ct))?.Body ?? await DefaultGreetingAsync(other.AppType, ct);
+            text = (await templates.FindPersonalGreetingAsync(other.Id, ct))?.Body ?? await DefaultGreetingAsync(other.AppTypeId, ct);
             sender = other.DisplayName;
         }
 
@@ -213,9 +213,9 @@ public sealed class MyTemplateService(
     private async Task<string?> DefaultGreetingAsync(AppType greeter, CancellationToken ct)
     {
         var rows = await templates.GetTemplatesAsync([TemplateKind.Greeting], greeter, includeInactive: false, ct);
-        return (rows.FirstOrDefault(t => t.TargetAppType == greeter) ?? rows.FirstOrDefault(t => t.TargetAppType is null))?.Body;
+        return (rows.FirstOrDefault(t => t.TargetAppTypeId == greeter) ?? rows.FirstOrDefault(t => t.TargetAppTypeId is null))?.Body;
     }
 
     private static bool IsMine(MessageTemplate? template, Actor actor, TemplateKind kind) =>
-        template is not null && template.Kind == kind && template.OwnerParticipantId == actor.ParticipantId;
+        template is not null && template.TypeId == kind && template.OwnerParticipantId == actor.ParticipantId;
 }

@@ -10,6 +10,9 @@ public interface ITemplateService
 
     /// <summary>Tạo (Id = null) hoặc sửa mẫu tin.</summary>
     Task<Result<MessageTemplateDto>> SaveAsync(Actor actor, SaveTemplateCommand command, CancellationToken ct);
+
+    /// <summary>Xoá hẳn mẫu tin admin / câu hỏi gợi ý / lời chào mặc định (không xoá được mẫu cá nhân của môi giới / chủ nhà).</summary>
+    Task<Result<Unit>> DeleteAsync(Actor actor, int id, CancellationToken ct);
 }
 
 /// <inheritdoc cref="ITemplateService" />

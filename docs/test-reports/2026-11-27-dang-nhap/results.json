@@ -1,0 +1,97 @@
+{
+  "base": "http://localhost:5082",
+  "date": "2026-11-27T08:00:12.825Z",
+  "results": [
+    {
+      "title": "Web chat: chưa đăng nhập → hiện màn đăng nhập (không vào thẳng chat)",
+      "status": "pass",
+      "detail": "form \"Số điện thoại hoặc tên đăng nhập\" + \"Mật khẩu\"",
+      "ms": 530,
+      "shot": "01-web-login.png"
+    },
+    {
+      "title": "Sai tài khoản → báo lỗi của Phòng Tốt, vẫn ở màn đăng nhập",
+      "status": "pass",
+      "detail": "\"Không tìm thấy tài khoản trên hệ thống\"",
+      "ms": 152,
+      "shot": "02-web-login-error.png"
+    },
+    {
+      "title": "KHÁCH HÀNG (\"hoanganh\", 1 vai trò) → vào thẳng danh sách tin nhắn, X-App-Type = customer",
+      "status": "pass",
+      "detail": "không hỏi vai trò; danh sách hội thoại tải được",
+      "ms": 129,
+      "shot": null
+    },
+    {
+      "title": "Tải lại trang → vẫn đăng nhập (cookie HttpOnly); JS không đọc được token",
+      "status": "pass",
+      "detail": "cookie pt_chat_session: HttpOnly, SameSite=Strict, Path=/api/auth",
+      "ms": 57,
+      "shot": null
+    },
+    {
+      "title": "Menu tài khoản trên header hiện tên + vai trò; Đăng xuất → màn đăng nhập; tải lại vẫn ở màn đăng nhập",
+      "status": "pass",
+      "detail": "menu: \"Hoàng Anh\nKhách thuê · hoanganh\"; cookie đã xoá",
+      "ms": 259,
+      "shot": "03-web-account-menu.png"
+    },
+    {
+      "title": "MÔI GIỚI + CHỦ NHÀ (\"quocbao\") → màn chọn vai trò (Khách thuê · Môi giới · Chủ nhà)",
+      "status": "pass",
+      "detail": "Khách thuê · Môi giới · Chủ nhà",
+      "ms": 165,
+      "shot": "04-web-choose-role.png"
+    },
+    {
+      "title": "Chọn \"Môi giới\" → chat với X-App-Type = broker; tải lại giữ đúng vai trò",
+      "status": "pass",
+      "detail": "vai trò nhớ ở cookie HttpOnly pt_chat_app (không phải token)",
+      "ms": 2539,
+      "shot": null
+    },
+    {
+      "title": "ADMIN đăng nhập ở web chat (\"thuha.admin\") → chọn \"Quản trị\" → sang /admin/ không phải đăng nhập lại",
+      "status": "pass",
+      "detail": "vai trò: Khách thuê · Quản trị (Phòng Tốt Hỗ trợ) → Hộp thư admin",
+      "ms": 594,
+      "shot": "05-web-choose-admin.png"
+    },
+    {
+      "title": "/admin/: chưa đăng nhập → màn đăng nhập \"Quản trị chat\"",
+      "status": "pass",
+      "detail": "",
+      "ms": 435,
+      "shot": "06-admin-login.png"
+    },
+    {
+      "title": "KHÁCH HÀNG đăng nhập ở /admin/ (\"hoanganh\") → đăng nhập được, sang web chat với vai trò khách",
+      "status": "pass",
+      "detail": "không vào giao diện quản trị; chat với tư cách khách",
+      "ms": 1423,
+      "shot": "07-admin-customer-redirect.png"
+    },
+    {
+      "title": "ADMIN đăng nhập thẳng ở /admin/ → Hộp thư; menu tài khoản ở sidebar → Đăng xuất về màn đăng nhập",
+      "status": "pass",
+      "detail": "đã đăng xuất khỏi admin",
+      "ms": 695,
+      "shot": "08-admin-account-menu.png"
+    },
+    {
+      "title": "Điện thoại (375px): màn đăng nhập không tràn; menu tài khoản ở đầu danh sách → Đăng xuất",
+      "status": "pass",
+      "detail": "",
+      "ms": 658,
+      "shot": "09-phone-account-menu.png"
+    },
+    {
+      "title": "Không có lỗi JavaScript",
+      "status": "pass",
+      "detail": "",
+      "ms": 0,
+      "shot": null
+    }
+  ]
+}

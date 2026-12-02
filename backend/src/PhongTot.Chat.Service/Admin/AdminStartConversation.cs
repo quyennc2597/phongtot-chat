@@ -12,8 +12,8 @@ namespace PhongTot.Chat.Service.Admin;
 public sealed record AdminStartConversationCommand(
     long? TargetParticipantId,
     string? TargetUserId,
-    AppType? TargetAppType,
-    ContextType ContextType,
+    AppType? TargetAppTypeId,
+    ContextType ContextTypeId,
     string? ContextId,
     string? FirstMessage,
     Guid? ClientMsgId);
@@ -26,14 +26,14 @@ public sealed class AdminStartConversationValidator : AbstractValidator<AdminSta
 {
     public AdminStartConversationValidator()
     {
-        RuleFor(x => x.ContextType).IsInEnum();
+        RuleFor(x => x.ContextTypeId).IsInEnum();
         RuleFor(x => x.ContextId).MaximumLength(64);
-        RuleFor(x => x.ContextId).NotEmpty().When(x => x.ContextType != ContextType.None);
+        RuleFor(x => x.ContextId).NotEmpty().When(x => x.ContextTypeId != ContextType.None);
         RuleFor(x => x.TargetUserId).MaximumLength(64);
-        RuleFor(x => x.TargetAppType).Must(t => t is null or AppType.Customer or AppType.Broker or AppType.Host)
+        RuleFor(x => x.TargetAppTypeId).Must(t => t is null or AppType.Customer or AppType.Broker or AppType.Host)
             .WithMessage("Chỉ nhắn được Khách thuê, Môi giới hoặc Chủ nhà.");
         RuleFor(x => x)
-            .Must(x => x.TargetParticipantId is > 0 || (!string.IsNullOrWhiteSpace(x.TargetUserId) && x.TargetAppType is not null))
+            .Must(x => x.TargetParticipantId is > 0 || (!string.IsNullOrWhiteSpace(x.TargetUserId) && x.TargetAppTypeId is not null))
             .WithMessage("Cần chỉ định người nhận.");
         RuleFor(x => x.FirstMessage).MaximumLength(Message.MaxContentLength);
     }
@@ -59,7 +59,7 @@ public sealed partial class AdminService
             return Error.NotFound();
         }
 
-        var target = await resolver.ResolveAsync(new ParticipantRef(command.TargetParticipantId, command.TargetUserId, command.TargetAppType), ct);
+        var target = await resolver.ResolveAsync(new ParticipantRef(command.TargetParticipantId, command.TargetUserId, command.TargetAppTypeId), ct);
         if (!target.IsSuccess)
         {
             return target.Error!;
@@ -71,19 +71,19 @@ public sealed partial class AdminService
         }
 
         var startedAt = clock.UtcNow;
-        var opened = await opener.OpenDirectAsync(admin, target.Value, command.ContextType, command.ContextId, ct);
+        var opened = await opener.OpenDirectAsync(admin, target.Value, command.ContextTypeId, command.ContextId, ct);
         if (!opened.IsSuccess)
         {
             return opened.Error!;
         }
 
         var conversation = opened.Value!;
-        var created = conversation.CreatedAt >= startedAt;
+        var created = conversation.CreatedDate >= startedAt;
         audit.Record(actor, AdminActions.StartConversation, AuditTargets.Conversation, conversation.Id.ToString("D"), new
         {
             targetParticipantId = target.Value.Id,
-            targetAppType = target.Value.AppType,
-            contextType = command.ContextType,
+            targetAppType = target.Value.AppTypeId,
+            contextType = command.ContextTypeId,
             contextId = command.ContextId,
             created,
         });

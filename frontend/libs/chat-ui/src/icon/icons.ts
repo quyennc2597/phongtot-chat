@@ -68,6 +68,7 @@ export const PT_ICONS = {
   ],
   ban: [circle(12, 12, 10), 'M4.93 4.93l14.14 14.14'],
   layers: ['m12 2 10 5-10 5L2 7z', 'm2 17 10 5 10-5', 'm2 12 10 5 10-5'],
+  chart: ['M3 3v18h18', 'M8 17v-5', 'M13 17V8', 'M18 17v-9'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type PtIconName = keyof typeof PT_ICONS;

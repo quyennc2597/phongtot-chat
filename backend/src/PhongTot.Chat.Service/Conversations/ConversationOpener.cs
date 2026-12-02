@@ -49,13 +49,13 @@ public sealed class ConversationOpener(IConversationRepository conversations, IU
 
     public async Task<Result<Conversation>> OpenSupportAsync(ChatParticipant requester, ContextType contextType, string? contextId, CancellationToken ct)
     {
-        if (!ChatPolicy.CanStartSupport(requester.AppType))
+        if (!ChatPolicy.CanStartSupport(requester.AppTypeId))
         {
             return Error.Forbidden("policy_denied", "Không thể mở hội thoại hỗ trợ.");
         }
 
         var context = await BuildContextAsync(contextType, contextId, ct);
-        var existing = await conversations.FindOpenSupportAsync(requester.Id, context.Type, context.Id, ct);
+        var existing = await conversations.FindOpenSupportAsync(requester.Id, context.TypeId, context.Id, ct);
         if (existing is not null)
         {
             return existing;

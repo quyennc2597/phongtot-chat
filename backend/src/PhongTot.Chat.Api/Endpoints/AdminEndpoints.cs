@@ -3,6 +3,7 @@ using PhongTot.Chat.Repository.Enums;
 using PhongTot.Chat.Repository.Models;
 using PhongTot.Chat.Service.Abstractions;
 using PhongTot.Chat.Service.Admin;
+using PhongTot.Chat.Service.Admin.Reports;
 using PhongTot.Chat.Service.Admin.Templates;
 using PhongTot.Chat.Service.Common;
 
@@ -21,13 +22,41 @@ public static class AdminEndpoints
         admin.MapGet("/monitor/conversations", async (bool? flagged, string? pair, string? q, string? cursor, int? limit, ICurrentUser user, IAdminService adminService, CancellationToken ct) =>
                 (await adminService.MonitorConversationsAsync(await user.GetActorAsync(ct), new MonitorConversationsQuery(flagged, pair, q, cursor, limit ?? 30), ct)).ToHttp())
             .WithName("MonitorConversations")
-            .Produces<ConversationPage>()
+            .Produces<ResponseDto<ConversationPage>>()
+            .ProducesErrors();
+
+        // ---- Báo cáo quản lý tin nhắn (D-038). from/to: yyyy-MM-dd theo giờ máy chủ, gồm cả 2 đầu; bỏ trống = 30 ngày gần nhất.
+        var stats = admin.MapGroup("/stats").WithTags("AdminReports");
+        stats.MapGet("/messages", async (DateOnly? from, DateOnly? to, ICurrentUser user, IReportService reports, CancellationToken ct) =>
+                (await reports.GetMessageVolumeAsync(await user.GetActorAsync(ct), new ReportPeriodQuery(from, to), ct)).ToHttp())
+            .WithName("ReportMessageVolume")
+            .Produces<ResponseDto<MessageVolumeReport>>()
+            .ProducesErrors();
+        stats.MapGet("/support", async (DateOnly? from, DateOnly? to, ICurrentUser user, IReportService reports, CancellationToken ct) =>
+                (await reports.GetSupportAsync(await user.GetActorAsync(ct), new ReportPeriodQuery(from, to), ct)).ToHttp())
+            .WithName("ReportSupport")
+            .Produces<ResponseDto<SupportReport>>()
+            .ProducesErrors();
+        stats.MapGet("/responders", async (DateOnly? from, DateOnly? to, ICurrentUser user, IReportService reports, CancellationToken ct) =>
+                (await reports.GetRespondersAsync(await user.GetActorAsync(ct), new ReportPeriodQuery(from, to), ct)).ToHttp())
+            .WithName("ReportResponders")
+            .Produces<ResponseDto<ResponderReport>>()
+            .ProducesErrors();
+        stats.MapGet("/backlog", async (int? minWaitMinutes, int? limit, ICurrentUser user, IReportService reports, CancellationToken ct) =>
+                (await reports.GetBacklogAsync(await user.GetActorAsync(ct), new BacklogQuery(minWaitMinutes, limit), ct)).ToHttp())
+            .WithName("ReportBacklog")
+            .Produces<ResponseDto<BacklogReport>>()
+            .ProducesErrors();
+        stats.MapGet("/moderation", async (DateOnly? from, DateOnly? to, ICurrentUser user, IReportService reports, CancellationToken ct) =>
+                (await reports.GetModerationAsync(await user.GetActorAsync(ct), new ReportPeriodQuery(from, to), ct)).ToHttp())
+            .WithName("ReportModeration")
+            .Produces<ResponseDto<ModerationReport>>()
             .ProducesErrors();
 
         admin.MapGet("/counts", async (ICurrentUser user, IAdminService adminService, CancellationToken ct) =>
                 (await adminService.GetCountsAsync(await user.GetActorAsync(ct), new GetAdminCountsQuery(), ct)).ToHttp())
             .WithName("GetAdminCounts")
-            .Produces<MonitorCountsDto>()
+            .Produces<ResponseDto<MonitorCountsDto>>()
             .ProducesErrors();
 
         admin.MapPost("/conversations", async (AdminStartConversationCommand body, ICurrentUser user, IAdminService adminService, CancellationToken ct) =>
@@ -40,86 +69,92 @@ public static class AdminEndpoints
 
                 // BUG-004 / #23: tạo mới → 201 + Location; dùng lại hội thoại cũ → 200.
                 return result.Value!.Created
-                    ? Results.Created($"/api/conversations/{result.Value.Conversation.Id:D}", result.Value)
-                    : Results.Ok(result.Value);
+                    ? ApiResults.Created($"/api/conversations/{result.Value.Conversation.Id:D}", result.Value)
+                    : ApiResults.Ok(result.Value);
             })
             .WithName("AdminStartConversation")
             .RequireRateLimiting(RateLimitPolicies.Send)
-            .Produces<AdminStartConversationResult>(StatusCodes.Status201Created)
-            .Produces<AdminStartConversationResult>()
+            .Produces<ResponseDto<AdminStartConversationResult>>(StatusCodes.Status201Created)
+            .Produces<ResponseDto<AdminStartConversationResult>>()
             .ProducesErrors();
 
         admin.MapPost("/conversations/{id:guid}/watch", async (Guid id, ICurrentUser user, IAdminService adminService, CancellationToken ct) =>
                 (await adminService.WatchConversationAsync(await user.GetActorAsync(ct), new WatchConversationCommand(id), ct)).ToNoContent())
             .WithName("WatchConversation")
-            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ResponseDto<object>>()
             .ProducesErrors();
 
         admin.MapPost("/conversations/{id:guid}/lock", async (Guid id, LockRequest? body, ICurrentUser user, IAdminService adminService, CancellationToken ct) =>
                 (await adminService.LockConversationAsync(await user.GetActorAsync(ct), new LockConversationCommand(id, body?.Locked ?? true, body?.Reason), ct)).ToHttp())
             .WithName("LockConversation")
-            .Produces<ConversationStateDto>()
+            .Produces<ResponseDto<ConversationStateDto>>()
             .ProducesErrors();
 
         admin.MapPost("/conversations/{id:guid}/resolve", async (Guid id, ResolveRequest? body, ICurrentUser user, IAdminService adminService, CancellationToken ct) =>
                 (await adminService.ResolveConversationAsync(await user.GetActorAsync(ct), new ResolveConversationCommand(id, body?.Resolved ?? true, body?.Unflag ?? false), ct)).ToHttp())
             .WithName("ResolveConversation")
-            .Produces<ConversationStateDto>()
+            .Produces<ResponseDto<ConversationStateDto>>()
             .ProducesErrors();
 
         admin.MapPost("/conversations/{id:guid}/assign", async (Guid id, AssignRequest? body, ICurrentUser user, IAdminService adminService, CancellationToken ct) =>
                 (await adminService.AssignConversationAsync(await user.GetActorAsync(ct), new AssignConversationCommand(id, body?.AdminParticipantId), ct)).ToHttp())
             .WithName("AssignConversation")
-            .Produces<ConversationStateDto>()
+            .Produces<ResponseDto<ConversationStateDto>>()
             .ProducesErrors();
 
         admin.MapPost("/messages/{id:long}/hide", async (long id, HideMessageRequest? body, ICurrentUser user, IAdminService adminService, CancellationToken ct) =>
                 (await adminService.HideMessageAsync(await user.GetActorAsync(ct), new HideMessageCommand(id, body?.Reason), ct)).ToNoContent())
             .WithName("HideMessage")
-            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ResponseDto<object>>()
             .ProducesErrors();
 
         admin.MapPost("/messages/{id:long}/dismiss-flag", async (long id, ICurrentUser user, IAdminService adminService, CancellationToken ct) =>
                 (await adminService.DismissMessageFlagAsync(await user.GetActorAsync(ct), new DismissMessageFlagCommand(id), ct)).ToNoContent())
             .WithName("DismissMessageFlag")
-            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ResponseDto<object>>()
             .ProducesErrors();
 
         admin.MapPost("/participants/{id:long}/restrict", async (long id, RestrictRequest body, ICurrentUser user, IAdminService adminService, CancellationToken ct) =>
-                (await adminService.RestrictParticipantAsync(await user.GetActorAsync(ct), new RestrictParticipantCommand(id, body.Status, body.Reason, body.ForceLogout), ct)).ToHttp())
+                (await adminService.RestrictParticipantAsync(await user.GetActorAsync(ct), new RestrictParticipantCommand(id, body.StatusId, body.Reason, body.ForceLogout), ct)).ToHttp())
             .WithName("RestrictParticipant")
-            .Produces<ParticipantStateDto>()
+            .Produces<ResponseDto<ParticipantStateDto>>()
             .ProducesErrors();
 
         admin.MapPost("/reports/{id:long}/resolve", async (long id, ResolveReportRequest body, ICurrentUser user, IAdminService adminService, CancellationToken ct) =>
                 (await adminService.ResolveReportAsync(await user.GetActorAsync(ct), new ResolveReportCommand(id, body.Accepted, body.HideMessage), ct)).ToHttp())
             .WithName("ResolveReport")
-            .Produces<ReportStateDto>()
+            .Produces<ResponseDto<ReportStateDto>>()
             .ProducesErrors();
 
-        // kind: "admin" (mặc định — mẫu tin admin), "quick" (câu hỏi gợi ý), "all" (cả hai).
-        admin.MapGet("/templates", async (string? targetAppType, bool? includeInactive, string? kind, ICurrentUser user, ITemplateService templates, CancellationToken ct) =>
-                (await templates.GetAsync(await user.GetActorAsync(ct), new GetTemplatesQuery(PhongTotApps.Parse(targetAppType), includeInactive ?? false, KindsOf(kind)), ct)).ToHttp())
+        // typeId: "admin" (mặc định — mẫu tin admin), "quick" (câu hỏi gợi ý), "all" (cả hai).
+        admin.MapGet("/templates", async (string? targetAppTypeId, bool? includeInactive, string? typeId, ICurrentUser user, ITemplateService templates, CancellationToken ct) =>
+                (await templates.GetAsync(await user.GetActorAsync(ct), new GetTemplatesQuery(PhongTotApps.Parse(targetAppTypeId), includeInactive ?? false, KindsOf(typeId)), ct)).ToHttp())
             .WithName("GetTemplates")
-            .Produces<IReadOnlyList<MessageTemplateDto>>()
+            .Produces<ResponseDto<IReadOnlyList<MessageTemplateDto>>>()
             .ProducesErrors();
 
         admin.MapPost("/templates", async (TemplateRequest body, ICurrentUser user, ITemplateService templates, CancellationToken ct) =>
-                (await templates.SaveAsync(await user.GetActorAsync(ct), new SaveTemplateCommand(null, body.Title, body.Body, body.TargetAppType, body.IsActive, body.SortOrder, body.Kind ?? TemplateKind.AdminReply), ct)).ToHttp())
+                (await templates.SaveAsync(await user.GetActorAsync(ct), new SaveTemplateCommand(null, body.Title, body.Body, body.TargetAppTypeId, body.IsActive, body.SortOrder, body.TypeId ?? TemplateKind.AdminReply), ct)).ToHttp())
             .WithName("CreateTemplate")
-            .Produces<MessageTemplateDto>()
+            .Produces<ResponseDto<MessageTemplateDto>>()
             .ProducesErrors();
 
         admin.MapPut("/templates/{id:int}", async (int id, TemplateRequest body, ICurrentUser user, ITemplateService templates, CancellationToken ct) =>
-                (await templates.SaveAsync(await user.GetActorAsync(ct), new SaveTemplateCommand(id, body.Title, body.Body, body.TargetAppType, body.IsActive, body.SortOrder, body.Kind ?? TemplateKind.AdminReply), ct)).ToHttp())
+                (await templates.SaveAsync(await user.GetActorAsync(ct), new SaveTemplateCommand(id, body.Title, body.Body, body.TargetAppTypeId, body.IsActive, body.SortOrder, body.TypeId ?? TemplateKind.AdminReply), ct)).ToHttp())
             .WithName("UpdateTemplate")
-            .Produces<MessageTemplateDto>()
+            .Produces<ResponseDto<MessageTemplateDto>>()
+            .ProducesErrors();
+
+        admin.MapDelete("/templates/{id:int}", async (int id, ICurrentUser user, ITemplateService templates, CancellationToken ct) =>
+                (await templates.DeleteAsync(await user.GetActorAsync(ct), id, ct)).ToNoContent())
+            .WithName("DeleteTemplate")
+            .Produces<ResponseDto<object>>()
             .ProducesErrors();
 
         admin.MapPost("/broadcasts", async (CreateBroadcastCommand body, ICurrentUser user, IBroadcastService broadcasts, CancellationToken ct) =>
                 (await broadcasts.CreateAsync(await user.GetActorAsync(ct), body, ct)).ToHttp())
             .WithName("CreateBroadcast")
-            .Produces<BroadcastDto>()
+            .Produces<ResponseDto<BroadcastDto>>()
             .ProducesErrors();
 
         return app;

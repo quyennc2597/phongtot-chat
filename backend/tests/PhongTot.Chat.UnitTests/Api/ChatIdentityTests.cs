@@ -120,7 +120,7 @@ public sealed class ChatIdentityReaderTests
         id.UserId.Should().Be("1024");
         id.UserName.Should().Be("tuan.broker");
         id.DisplayName.Should().Be("Nguyễn Minh Tuấn");
-        id.AppType.Should().Be(AppType.Broker, "không có claim app / header → suy từ role như pfr-api");
+        id.AppTypeId.Should().Be(AppType.Broker, "không có claim app / header → suy từ role như pfr-api");
         id.AvatarUrl.Should().Be("https://cdn/a.png");
         id.Phone.Should().Be("0912345678");
         id.ExpiresAtUnix.Should().Be(1795000000);
@@ -140,7 +140,7 @@ public sealed class ChatIdentityReaderTests
         var id = ChatIdentityReader.Read(Principal(("nameid", "7"), ("unique_name", "lan.host"), ("mobile", "0901234812")), null).Value!;
         id.DisplayName.Should().Be("lan.host");
         id.Phone.Should().Be("0901234812");
-        id.AppType.Should().Be(AppType.Customer);
+        id.AppTypeId.Should().Be(AppType.Customer);
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public sealed class ChatIdentityReaderTests
     {
         var result = ChatIdentityReader.Read(Principal(("nameid", "1"), ("roles", roles)), Http(header));
         result.IsSuccess.Should().BeTrue();
-        result.Value!.AppType.Should().Be(expected);
+        result.Value!.AppTypeId.Should().Be(expected);
     }
 
     [Theory]
@@ -187,14 +187,14 @@ public sealed class ChatIdentityReaderTests
     {
         var user = Principal(("nameid", "1"), ("roles", roles));
         ChatIdentityReader.Read(user, Http("PFW")).Error!.Code.Should().Be("app_not_allowed");
-        ChatIdentityReader.Read(user, Http()).Value!.AppType.Should().Be(AppType.Customer);
+        ChatIdentityReader.Read(user, Http()).Value!.AppTypeId.Should().Be(AppType.Customer);
     }
 
     [Fact]
     public void AdminRoles_cau_hinh_duoc()
     {
         var user = Principal(("nameid", "1"), ("roles", "[\"Salesman\"]"));
-        ChatIdentityReader.Read(user, Http("PFW"), ["Salesman"]).Value!.AppType.Should().Be(AppType.Admin);
+        ChatIdentityReader.Read(user, Http("PFW"), ["Salesman"]).Value!.AppTypeId.Should().Be(AppType.Admin);
         ChatIdentityReader.Read(Principal(("nameid", "1"), ("roles", "[\"Admin\"]")), Http("PFW"), ["Manager"]).Error!.Code.Should().Be("app_not_allowed");
     }
 
@@ -208,15 +208,15 @@ public sealed class ChatIdentityReaderTests
     public void Query_app_cho_Hub_va_header_uu_tien_hon_query()
     {
         var owner = Principal(("nameid", "1"), ("roles", "[\"Owner\",\"Agent\"]"));
-        ChatIdentityReader.Read(owner, Http(query: "PFH")).Value!.AppType.Should().Be(AppType.Host);
-        ChatIdentityReader.Read(owner, Http(header: "PFP", query: "PFH")).Value!.AppType.Should().Be(AppType.Broker);
+        ChatIdentityReader.Read(owner, Http(query: "PFH")).Value!.AppTypeId.Should().Be(AppType.Host);
+        ChatIdentityReader.Read(owner, Http(header: "PFP", query: "PFH")).Value!.AppTypeId.Should().Be(AppType.Broker);
     }
 
     [Fact]
     public void Claim_app_do_SSO_cap_duoc_tin_cay_va_bo_qua_header()
     {
         var user = Principal(("nameid", "1"), ("app", "PFW"));
-        ChatIdentityReader.Read(user, Http("PFR")).Value!.AppType.Should().Be(AppType.Admin);
+        ChatIdentityReader.Read(user, Http("PFR")).Value!.AppTypeId.Should().Be(AppType.Admin);
         ChatIdentityReader.Read(Principal(("nameid", "1"), ("app", "XYZ")), null).Error!.Code.Should().Be("invalid_app");
     }
 
@@ -225,7 +225,7 @@ public sealed class ChatIdentityReaderTests
     {
         var user = Principal(("nameid", "1"), ("role", "Agent"), ("role", "Admin"));
         var id = ChatIdentityReader.Read(user, Http("PFW")).Value!;
-        id.AppType.Should().Be(AppType.Admin);
+        id.AppTypeId.Should().Be(AppType.Admin);
         id.Roles.Should().BeEquivalentTo("Agent", "Admin");
     }
 }

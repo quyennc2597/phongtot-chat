@@ -42,6 +42,37 @@ public sealed class WebLoginTokenIssuer(IOptions<JwtOptions> jwt, IOptions<DevAu
             expires = sso.ValidTo;
         }
 
+        return Sign(claims, now, expires);
+    }
+
+    /// <summary>
+    /// ADR-0027 — token cho KHÁCH chỉ nhập số điện thoại: danh tính mới <c>guest-…</c> (không phải tài khoản Phòng Tốt),
+    /// claim <c>app=PFR</c> (chỉ dùng vai trò khách thuê), <c>guest=1</c>, tên + SĐT để môi giới / hỗ trợ liên hệ lại.
+    /// RS256 (chat không có khóa riêng để ký) → null: không hỗ trợ chat khách.
+    /// </summary>
+    public string? IssueGuest(string userId, string phone, string displayName, TimeSpan lifetime)
+    {
+        var options = jwt.Value;
+        if (options.IsRs256 || string.IsNullOrWhiteSpace(options.SigningKey))
+        {
+            return null;
+        }
+
+        var claims = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["sub"] = userId,
+            ["name"] = displayName,
+            ["phone_number"] = phone,
+            ["app"] = "PFR",
+            ["guest"] = "1",
+        };
+        var now = clock.UtcNow;
+        return Sign(claims, now, now + lifetime);
+    }
+
+    private string Sign(Dictionary<string, object> claims, DateTime now, DateTime expires)
+    {
+        var options = jwt.Value;
         var issuer = DevAuthOptions.IsActive(configuration, environment) ? devAuth.Value.Issuer : options.WebLoginIssuer;
         var descriptor = new SecurityTokenDescriptor
         {
@@ -51,7 +82,7 @@ public sealed class WebLoginTokenIssuer(IOptions<JwtOptions> jwt, IOptions<DevAu
             IssuedAt = now,
             NotBefore = now.AddMinutes(-1),
             Expires = expires,
-            SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(options.SigningKey)), SecurityAlgorithms.HmacSha256),
+            SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(options.SigningKey!)), SecurityAlgorithms.HmacSha256),
             Subject = new ClaimsIdentity(),
         };
         return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(descriptor);

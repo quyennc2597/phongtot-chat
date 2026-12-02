@@ -1,0 +1,213 @@
+// Trang báo cáo tin nhắn (D-038). Bảng dùng kiểu chung .pt-table (design-tokens/_base.scss).
+pt-reports-page {
+  display: block;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.page {
+  max-width: 1180px;
+  padding: var(--pt-space-6);
+}
+
+h1 {
+  font-family: var(--pt-font-heading);
+  font-size: 22px;
+  font-weight: var(--pt-fw-bold);
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--pt-fs-body);
+  font-weight: var(--pt-fw-semibold);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pt-space-2);
+  margin-top: var(--pt-space-3);
+}
+
+.tab {
+  min-height: var(--pt-touch);
+  padding: 0 var(--pt-space-4);
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius-chip);
+  font-size: var(--pt-fs-sub);
+  color: var(--pt-ink);
+  background: var(--pt-surface);
+}
+
+.tab.active {
+  border-color: var(--pt-navy);
+  font-weight: var(--pt-fw-semibold);
+  color: var(--pt-on-accent);
+  background: var(--pt-navy);
+}
+
+.sub {
+  margin: var(--pt-space-3) 0 0;
+  color: var(--pt-muted);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pt-space-3);
+  align-items: flex-end;
+  margin-top: var(--pt-space-4);
+  padding: var(--pt-space-3) var(--pt-space-4);
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius-panel);
+  background: var(--pt-surface);
+}
+
+.presets {
+  display: flex;
+  gap: var(--pt-space-2);
+
+  .is-on {
+    border-color: var(--pt-navy);
+    color: var(--pt-on-accent);
+    background: var(--pt-navy);
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--pt-fs-caption);
+  font-weight: var(--pt-fw-semibold);
+  color: var(--pt-muted-2);
+
+  input,
+  select {
+    min-height: 36px;
+    padding: 0 var(--pt-space-2);
+    border: 1px solid var(--pt-border);
+    border-radius: var(--pt-radius-button);
+    font-size: var(--pt-fs-sub);
+    color: var(--pt-ink);
+    background: var(--pt-surface);
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+.err {
+  margin-top: var(--pt-space-3);
+  color: var(--pt-danger-fg);
+}
+
+.loading {
+  margin-top: var(--pt-space-3);
+  color: var(--pt-muted);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--pt-space-3);
+  margin-top: var(--pt-space-4);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--pt-space-3) var(--pt-space-4);
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius-panel);
+  background: var(--pt-surface);
+
+  span {
+    font-size: var(--pt-fs-caption);
+    color: var(--pt-muted);
+  }
+
+  strong {
+    font-family: var(--pt-font-heading);
+    font-size: 22px;
+    font-weight: var(--pt-fw-bold);
+    color: var(--pt-ink);
+  }
+}
+
+.bad {
+  color: var(--pt-danger-strong) !important;
+}
+
+.note {
+  margin-top: var(--pt-space-2);
+  font-size: var(--pt-fs-caption);
+  color: var(--pt-muted);
+}
+
+.panel {
+  margin-top: var(--pt-space-4);
+  padding: var(--pt-space-4);
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius-panel);
+  background: var(--pt-surface);
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--pt-space-4);
+  align-items: start;
+}
+
+.pt-table-wrap {
+  margin-top: var(--pt-space-4);
+}
+
+caption {
+  padding: 0 0 var(--pt-space-2);
+  font-weight: var(--pt-fw-semibold);
+  text-align: left;
+  color: var(--pt-ink);
+}
+
+.n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--pt-muted);
+}
+
+.pt-badge.warn {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--pt-danger-fg);
+  background: var(--pt-danger-bg);
+}
+
+@media (width <= 767px) {
+  .page {
+    padding: var(--pt-space-4);
+  }
+
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filters .spacer {
+    display: none;
+  }
+
+  .n {
+    text-align: left;
+  }
+}
+
+.nowrap {
+  white-space: nowrap;
+}

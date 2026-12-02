@@ -1,5 +1,6 @@
 // Kiểu dùng chung cho các trang biểu mẫu admin (thông báo hàng loạt, mẫu tin).
-:host {
+pt-broadcasts-page,
+pt-templates-page {
   display: block;
   flex: 1;
   overflow-y: auto;

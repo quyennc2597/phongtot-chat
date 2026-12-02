@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
 using PhongTot.Chat.Api.Auth;
 using PhongTot.Chat.Api.Endpoints;
 using PhongTot.Chat.Repository.Exceptions;
@@ -8,10 +7,10 @@ using PhongTot.Chat.Repository.Storage;
 namespace PhongTot.Chat.Api.Middleware;
 
 /// <summary>
-/// Ngoại lệ → ProblemDetails có <c>code</c> (ổn định cho client). Không đưa stack trace / nội dung tin ra ngoài.
-/// Lỗi nghiệp vụ thường đi qua Result&lt;T&gt;; handler này chỉ bắt phần còn lại.
+/// MỌI ngoại lệ chưa bắt → <see cref="ResponseDto{T}"/> (mẫu chung, D-036) với <c>errorCode</c> ổn định cho client.
+/// Không đưa stack trace / nội dung tin ra ngoài; lỗi 5xx ghi log kèm traceId. Lỗi nghiệp vụ thường đi qua Result&lt;T&gt;.
 /// </summary>
-public sealed partial class ChatExceptionHandler(IProblemDetailsService problems, ILogger<ChatExceptionHandler> logger) : IExceptionHandler
+public sealed partial class ChatExceptionHandler(ILogger<ChatExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -35,16 +34,13 @@ public sealed partial class ChatExceptionHandler(IProblemDetailsService problems
             LogUnhandled(logger, exception, httpContext.Request.Method, httpContext.Request.Path.Value ?? string.Empty);
         }
 
-        httpContext.Response.StatusCode = status;
-        var details = new ProblemDetails
+        if (httpContext.Response.HasStarted)
         {
-            Status = status,
-            Title = title,
-            Type = $"https://chat.phongtot.com/errors/{code}",
-        };
-        details.Extensions["code"] = code;
-        details.Extensions["traceId"] = httpContext.TraceIdentifier;
-        return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = details, Exception = exception });
+            return false;
+        }
+
+        await ApiResults.Fail(status, code, title).ExecuteAsync(httpContext);
+        return true;
     }
 
     [LoggerMessage(EventId = 9101, Level = LogLevel.Error, Message = "Lỗi không xử lý {Method} {Path}")]
@@ -71,5 +67,37 @@ public sealed class CorrelationIdMiddleware(RequestDelegate next)
         {
             await next(context);
         }
+    }
+}
+
+/// <summary>
+/// Lỗi HTTP KHÔNG có body (401/403 của xác thực JWT, 404 sai đường dẫn, 405, 415…) dưới <c>/api</c>, <c>/dev</c>
+/// → ghi <see cref="ResponseDto{T}"/> để client luôn nhận đúng mẫu chung. Response đã có body thì bỏ qua.
+/// </summary>
+public static class ApiStatusCodePages
+{
+    public static Task WriteAsync(StatusCodeContext context)
+    {
+        var http = context.HttpContext;
+        if (!http.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) && !http.Request.Path.StartsWithSegments("/dev", StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.CompletedTask;
+        }
+
+        var status = http.Response.StatusCode;
+        var (code, message) = status switch
+        {
+            StatusCodes.Status400BadRequest => ("bad_request", "Yêu cầu không hợp lệ."),
+            StatusCodes.Status401Unauthorized => ("unauthenticated", "Chưa đăng nhập hoặc phiên đăng nhập đã hết hạn."),
+            StatusCodes.Status403Forbidden => ("forbidden", "Bạn không có quyền thực hiện thao tác này."),
+            StatusCodes.Status404NotFound => ("not_found", "Không tìm thấy."),
+            StatusCodes.Status405MethodNotAllowed => ("method_not_allowed", "Phương thức không được hỗ trợ."),
+            StatusCodes.Status413PayloadTooLarge => ("payload_too_large", "Dữ liệu gửi lên quá lớn."),
+            StatusCodes.Status415UnsupportedMediaType => ("unsupported_media_type", "Định dạng dữ liệu không được hỗ trợ."),
+            StatusCodes.Status429TooManyRequests => ("rate_limited", "Bạn thao tác quá nhanh, vui lòng thử lại sau."),
+            >= 500 => ("server_error", "Có lỗi xảy ra, vui lòng thử lại sau."),
+            _ => ("http_" + status.ToString(System.Globalization.CultureInfo.InvariantCulture), "Yêu cầu không thành công."),
+        };
+        return ApiResults.Fail(status, code, message).ExecuteAsync(http);
     }
 }

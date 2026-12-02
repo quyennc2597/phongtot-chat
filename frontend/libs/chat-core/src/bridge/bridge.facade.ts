@@ -1,4 +1,3 @@
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import {
   isInWebView,
   onNativeMessage,
@@ -9,7 +8,10 @@ import {
   type DownloadResult,
   type NativeToWeb,
 } from '@phongtot/pt-bridge';
+import { isApiResponse } from '../api/chat-http';
 import { CHAT_CONFIG } from '../config/chat-config';
+import { inject } from '../di';
+import { signal } from '../reactivity';
 
 /** Lệnh "mở chat" do native gửi (`chat:open`). */
 export interface ChatOpenRequest {
@@ -33,12 +35,12 @@ declare global {
 }
 
 /**
- * Bọc `@phongtot/pt-bridge` cho Angular: một nơi duy nhất nói chuyện với native.
+ * Bọc `@phongtot/pt-bridge` cho chat-core: một nơi duy nhất nói chuyện với native.
  * - Trong WebView: dùng message bridge (`auth:token`, `nav:*`, `file:*`...).
  * - Web thường: pt-bridge tự fallback (input file, geolocation, <a download>, mở trang phòng).
  * Token KHÔNG lưu localStorage — pt-bridge giữ trong bộ nhớ.
+ * Singleton sống cùng app (lắng nghe native suốt vòng đời trang; `dispose()` để gỡ).
  */
-@Injectable({ providedIn: 'root' })
 export class BridgeFacade {
   private readonly config = inject(CHAT_CONFIG);
 
@@ -56,11 +58,17 @@ export class BridgeFacade {
       webAppType: this.config.appKey === 'admin' ? 'customer' : this.config.appKey,
       webTokenProvider: () => this.getWebSessionToken(),
     });
-    const off = onNativeMessage(
+    this.offNative = onNativeMessage(
       (msg) => this.handleNative(msg),
       ['chat:open', 'file:progress', 'file:done', 'file:error', 'app:foreground'],
     );
-    inject(DestroyRef).onDestroy(off);
+  }
+
+  private readonly offNative: () => void;
+
+  /** Gỡ lắng nghe native (test / huỷ app). */
+  dispose(): void {
+    this.offNative();
   }
 
   /** Token mới nhất (WebView: `auth:token`; web: phiên Phòng Tốt). */
@@ -174,7 +182,8 @@ export class BridgeFacade {
     if (!res.ok) {
       throw new Error(`Lấy phiên đăng nhập thất bại (${res.status}).`);
     }
-    const body = (await res.json()) as { token?: unknown };
+    const raw: unknown = await res.json();
+    const body = (isApiResponse(raw) ? (raw.data ?? {}) : raw) as { token?: unknown };
     if (typeof body.token !== 'string' || body.token.length === 0) {
       throw new Error('Phiên đăng nhập không có token.');
     }

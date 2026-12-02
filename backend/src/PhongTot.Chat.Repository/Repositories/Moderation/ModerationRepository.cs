@@ -9,6 +9,9 @@ public interface IModerationRepository
 {
     Task<UserBlock?> FindBlockAsync(long blockerParticipantId, long blockedParticipantId, CancellationToken ct);
 
+    /// <summary>Như <see cref="FindBlockAsync"/> nhưng gồm cả bản ghi đã bỏ chặn (IsDeleted = 1) — để khôi phục khi chặn lại (khoá chính trùng).</summary>
+    Task<UserBlock?> FindBlockIncludingDeletedAsync(long blockerParticipantId, long blockedParticipantId, CancellationToken ct);
+
     /// <summary>True nếu một trong hai người đã chặn người kia.</summary>
     Task<bool> IsBlockedEitherWayAsync(long participantA, long participantB, CancellationToken ct);
 
@@ -26,6 +29,9 @@ public sealed class ModerationRepositoryImpl(ChatDbContext db, SqlConnectionFact
 {
     public Task<UserBlock?> FindBlockAsync(long blockerParticipantId, long blockedParticipantId, CancellationToken ct) =>
         Db.UserBlocks.FirstOrDefaultAsync(b => b.BlockerParticipantId == blockerParticipantId && b.BlockedParticipantId == blockedParticipantId, ct);
+
+    public Task<UserBlock?> FindBlockIncludingDeletedAsync(long blockerParticipantId, long blockedParticipantId, CancellationToken ct) =>
+        Db.UserBlocks.IgnoreQueryFilters().FirstOrDefaultAsync(b => b.BlockerParticipantId == blockerParticipantId && b.BlockedParticipantId == blockedParticipantId, ct);
 
     public Task<bool> IsBlockedEitherWayAsync(long participantA, long participantB, CancellationToken ct) =>
         Db.UserBlocks.AnyAsync(

@@ -23,6 +23,7 @@ public static class AdminActions
     public const string CreateBroadcast = "broadcast.create";
     public const string CreateTemplate = "template.create";
     public const string UpdateTemplate = "template.update";
+    public const string DeleteTemplate = "template.delete";
 }
 
 /// <summary>Loại đối tượng bị tác động (AdminAuditLogs.TargetType).</summary>

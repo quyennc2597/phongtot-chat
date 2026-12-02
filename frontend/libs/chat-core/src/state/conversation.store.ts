@@ -1,6 +1,5 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { ChatApiService } from '../api/chat-api.service';
+import { inject } from '../di';
 import {
   AppType,
   type ConversationFilterKey,
@@ -12,6 +11,7 @@ import {
   type ReportReason,
   type StartConversationRequest,
 } from '../models';
+import { computed, signal } from '../reactivity';
 
 /** Mới nhất lên đầu (LastMessageAt desc, rồi Id desc — khớp keyset của server). */
 export function compareConversations(a: ConversationListItemDto, b: ConversationListItemDto): number {
@@ -29,8 +29,8 @@ export function normalizeSearch(text: string): string {
 }
 
 /** Xem trước tin cuối cho danh sách: text → nội dung; ảnh → "[Ảnh]"... */
-export function previewOf(msg: Pick<MessageDto, 'type' | 'content'>): string {
-  switch (msg.type) {
+export function previewOf(msg: Pick<MessageDto, 'typeId' | 'content'>): string {
+  switch (msg.typeId) {
     case MessageType.Text:
     case MessageType.System:
       return msg.content ?? '';
@@ -57,7 +57,6 @@ export function previewOf(msg: Pick<MessageDto, 'type' | 'content'>): string {
  * Store danh sách hội thoại (signals): list, filter, keyword, role (chip admin), unread, selectedId.
  * Tìm kiếm: lọc ngay trên dữ liệu đã tải (bỏ dấu) và đồng thời gọi server (`q`) khi người dùng dừng gõ.
  */
-@Injectable({ providedIn: 'root' })
 export class ConversationStore {
   private readonly api = inject(ChatApiService);
   private requestSeq = 0;
@@ -83,8 +82,8 @@ export class ConversationStore {
     const kw = normalizeSearch(this.keyword());
     return this.items().filter((c) => {
       if (f === 'unread' && c.unreadCount <= 0) return false;
-      if (f === 'support' && c.type !== ConversationType.Support && c.counterpart.appType !== AppType.Admin) return false;
-      if (role !== null && c.counterpart.appType !== role) return false;
+      if (f === 'support' && c.typeId !== ConversationType.Support && c.counterpart.appTypeId !== AppType.Admin) return false;
+      if (role !== null && c.counterpart.appTypeId !== role) return false;
       if (kw) {
         const hay = normalizeSearch(`${c.counterpart.displayName} ${c.contextTitle ?? ''} ${c.counterpart.phoneMasked ?? ''}`);
         if (!hay.includes(kw)) return false;
@@ -112,9 +111,7 @@ export class ConversationStore {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const page = await firstValueFrom(
-        this.api.getConversations({ filter: this.filter(), role: this.role(), q: this.keyword().trim() || null }),
-      );
+      const page = await this.api.getConversations({ filter: this.filter(), role: this.role(), q: this.keyword().trim() || null });
       if (seq !== this.requestSeq) return;
       // Chỉ thay toàn bộ khi tải danh sách đầy đủ; khi đang lọc thì gộp để số "Chưa đọc" / badge không bị sai.
       this.mergeAll(page.items, this.filter() === 'all' && this.role() === null && !this.keyword().trim());
@@ -132,9 +129,7 @@ export class ConversationStore {
     if (!cursor || this.loading()) return;
     this.loading.set(true);
     try {
-      const page = await firstValueFrom(
-        this.api.getConversations({ cursor, filter: this.filter(), role: this.role(), q: this.keyword().trim() || null }),
-      );
+      const page = await this.api.getConversations({ cursor, filter: this.filter(), role: this.role(), q: this.keyword().trim() || null });
       this.mergeAll(page.items, false);
       this.nextCursor.set(page.nextCursor ?? null);
     } finally {
@@ -165,7 +160,7 @@ export class ConversationStore {
 
   /** Mở/tạo hội thoại 1-1 (POST /api/conversations) rồi chọn nó. */
   async open(req: StartConversationRequest): Promise<ConversationListItemDto> {
-    const conv = await firstValueFrom(this.api.startConversation(req));
+    const conv = await this.api.startConversation(req);
     this.upsert(conv);
     this.select(conv.id);
     return conv;
@@ -212,17 +207,17 @@ export class ConversationStore {
 
   /** Báo cáo tin (POST /api/messages/{id}/report). */
   async report(messageId: number, reason: ReportReason, note: string | null = null): Promise<void> {
-    await firstValueFrom(this.api.reportMessage(messageId, reason, note));
+    await this.api.reportMessage(messageId, reason, note);
   }
 
   /** Chặn người này (POST /api/blocks/{participantId}?conversationId=). */
   async block(participantId: number, conversationId: string): Promise<void> {
-    await firstValueFrom(this.api.block(participantId, conversationId));
+    await this.api.block(participantId, conversationId);
     this.blocked.update((ids) => (ids.includes(participantId) ? ids : [...ids, participantId]));
   }
 
   async unblock(participantId: number): Promise<void> {
-    await firstValueFrom(this.api.unblock(participantId));
+    await this.api.unblock(participantId);
     this.blocked.update((ids) => ids.filter((x) => x !== participantId));
   }
 

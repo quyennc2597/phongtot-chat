@@ -40,7 +40,14 @@ public sealed partial class ModerationService
             return Error.Forbidden("policy_denied", "Chỉ chặn được người đang nhắn tin 1-1 với bạn.");
         }
 
-        if (await moderation.FindBlockAsync(actor.ParticipantId, target.Id, ct) is null)
+        var existing = await moderation.FindBlockIncludingDeletedAsync(actor.ParticipantId, target.Id, ct);
+        if (existing is { IsDeleted: true })
+        {
+            // Đã bỏ chặn trước đó (xoá mềm) → khôi phục dòng cũ thay vì thêm mới (khoá chính trùng).
+            existing.Restore();
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+        else if (existing is null)
         {
             moderation.AddBlock(UserBlock.Create(actor.ParticipantId, target.Id, clock.UtcNow));
             try

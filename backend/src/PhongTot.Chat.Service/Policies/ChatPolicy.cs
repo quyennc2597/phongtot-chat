@@ -48,7 +48,7 @@ public static class ChatPolicy
             return true;
         }
 
-        return actor.IsAdmin && (conversation.Type == ConversationType.Support || conversation.IsAdminShared);
+        return actor.IsAdmin && (conversation.TypeId == ConversationType.Support || conversation.IsAdminShared);
     }
 
     /// <summary>
@@ -62,12 +62,12 @@ public static class ChatPolicy
             return Error.Forbidden("policy_denied", "Bạn chỉ có quyền xem cuộc trò chuyện này.");
         }
 
-        if (conversation.Status == ConversationStatus.Locked)
+        if (conversation.StatusId == ConversationStatus.Locked)
         {
             return Error.Forbidden(DomainErrors.ConversationLocked, "Cuộc trò chuyện đã bị khóa.");
         }
 
-        if (sender.Status != ParticipantStatus.Active)
+        if (sender.StatusId != ParticipantStatus.Active)
         {
             return Error.Forbidden(DomainErrors.ParticipantRestricted, "Tài khoản đang bị hạn chế nhắn tin.");
         }
@@ -86,7 +86,7 @@ public static class ChatPolicy
     public static bool CanBlock(Actor actor, ChatParticipant target, Conversation sharedConversation) =>
         !target.IsAdmin
         && target.Id != actor.ParticipantId
-        && sharedConversation.Type == ConversationType.Direct
+        && sharedConversation.TypeId == ConversationType.Direct
         && sharedConversation.IsMember(actor.ParticipantId)
         && sharedConversation.IsMember(target.Id);
 
@@ -104,21 +104,21 @@ public static class ChatPolicy
             return Error.Validation("self_conversation", "Không thể nhắn cho chính mình.");
         }
 
-        if (!CanStartDirect(sender.AppType, target.AppType))
+        if (!CanStartDirect(sender.AppTypeId, target.AppTypeId))
         {
             return Error.Forbidden(
                 "policy_denied",
-                sender.AppType == AppType.Customer && target.AppType == AppType.Host
+                sender.AppTypeId == AppType.Customer && target.AppTypeId == AppType.Host
                     ? "Khách thuê không nhắn trực tiếp cho chủ nhà. Vui lòng liên hệ môi giới hoặc Phòng Tốt Hỗ trợ."
                     : "Bạn không được phép nhắn tin cho người này.");
         }
 
-        if (sender.Status != ParticipantStatus.Active)
+        if (sender.StatusId != ParticipantStatus.Active)
         {
             return Error.Forbidden("participant_restricted", "Tài khoản đang bị hạn chế nhắn tin.");
         }
 
-        if (target.Status == ParticipantStatus.Banned)
+        if (target.StatusId == ParticipantStatus.Banned)
         {
             return Error.Forbidden("target_unavailable", "Người nhận hiện không thể nhận tin nhắn.");
         }

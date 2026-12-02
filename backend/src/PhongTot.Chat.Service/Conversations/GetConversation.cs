@@ -41,7 +41,7 @@ public sealed partial class ConversationService
             return false;
         }
 
-        if (conversation.Type != ConversationType.Direct || !conversation.IsMember(sender.Id))
+        if (conversation.TypeId != ConversationType.Direct || !conversation.IsMember(sender.Id))
         {
             return true;
         }

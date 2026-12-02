@@ -17,15 +17,15 @@ internal sealed class MessageRow
 
     public string? SenderName { get; set; }
 
-    public AppType? SenderAppType { get; set; }
+    public AppType? SenderAppTypeId { get; set; }
 
-    public MessageType Type { get; set; }
+    public MessageType TypeId { get; set; }
 
     public string? Content { get; set; }
 
     public string? Payload { get; set; }
 
-    public MessageStatus Status { get; set; }
+    public MessageStatus StatusId { get; set; }
 
     public string? FlagReason { get; set; }
 
@@ -36,24 +36,24 @@ internal sealed class MessageRow
 
     public string? ReplySenderName { get; set; }
 
-    public AppType? ReplySenderAppType { get; set; }
+    public AppType? ReplySenderAppTypeId { get; set; }
 
-    public MessageType? ReplyType { get; set; }
+    public MessageType? ReplyTypeId { get; set; }
 
     public string? ReplyContent { get; set; }
 
-    public MessageStatus? ReplyStatus { get; set; }
+    public MessageStatus? ReplyStatusId { get; set; }
 }
 
 internal sealed class ConversationRow
 {
     public Guid Id { get; set; }
 
-    public ConversationType Type { get; set; }
+    public ConversationType TypeId { get; set; }
 
-    public ConversationStatus Status { get; set; }
+    public ConversationStatus StatusId { get; set; }
 
-    public ContextType ContextType { get; set; }
+    public ContextType ContextTypeId { get; set; }
 
     public string? ContextId { get; set; }
 
@@ -67,7 +67,7 @@ internal sealed class ConversationRow
 
     public long? LastSenderId { get; set; }
 
-    public MessageStatus? LastMessageStatus { get; set; }
+    public MessageStatus? LastMessageStatusId { get; set; }
 
     public int UnreadCount { get; set; }
 
@@ -110,7 +110,7 @@ internal sealed class ParticipantRow
 
     public string? UserName { get; set; }
 
-    public AppType AppType { get; set; }
+    public AppType AppTypeId { get; set; }
 
     public string DisplayName { get; set; } = string.Empty;
 
@@ -118,20 +118,20 @@ internal sealed class ParticipantRow
 
     public string? PhoneMasked { get; set; }
 
-    public ParticipantStatus Status { get; set; }
+    public ParticipantStatus StatusId { get; set; }
 }
 
 internal sealed class TemplateRow
 {
     public int Id { get; set; }
 
-    public TemplateKind Kind { get; set; }
+    public TemplateKind TypeId { get; set; }
 
     public string Title { get; set; } = string.Empty;
 
     public string Body { get; set; } = string.Empty;
 
-    public AppType? TargetAppType { get; set; }
+    public AppType? TargetAppTypeId { get; set; }
 
     public bool IsActive { get; set; }
 

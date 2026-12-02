@@ -12,7 +12,7 @@ public sealed record ParticipantDto
     /// <summary>Tên đăng nhập pfr-api (unique_name), nếu biết.</summary>
     public string? UserName { get; init; }
 
-    public AppType AppType { get; init; }
+    public AppType AppTypeId { get; init; }
 
     public string DisplayName { get; init; } = string.Empty;
 
@@ -22,5 +22,5 @@ public sealed record ParticipantDto
 
     public string? Description { get; init; }
 
-    public ParticipantStatus Status { get; init; } = ParticipantStatus.Active;
+    public ParticipantStatus StatusId { get; init; } = ParticipantStatus.Active;
 }

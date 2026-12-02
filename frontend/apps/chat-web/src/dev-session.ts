@@ -1,5 +1,5 @@
 /**
- * CHỈ DÙNG KHI DEV (ng serve). Giả lập phiên đăng nhập Phòng Tốt bằng `/dev/token` của backend
+ * CHỈ DÙNG KHI DEV (vite dev server / build --mode development). Giả lập phiên đăng nhập Phòng Tốt bằng `/dev/token` của backend
  * (endpoint này chỉ bật ở Development + khoá DEV-ONLY-, xem ADR-0015).
  *
  * - Vào nhanh bằng `?as=<userId>&app=` (chỉ là userId, KHÔNG phải token) — dùng cho test E2E. Không có `?as=` → màn đăng nhập thật
@@ -32,13 +32,16 @@ interface PhongTotSessionLike {
   getToken(): Promise<string>;
 }
 
-/** Thử qua proxy của ng serve (cùng origin) trước, không có thì gọi thẳng API dev (CORS cho localhost:4200/4300). */
+/** Thử qua proxy của vite dev server (cùng origin) trước, không có thì gọi thẳng API dev (CORS cho localhost:4200/4300). */
 async function fetchDevToken(path: string): Promise<{ accessToken: string; expiresAt: string }> {
   for (const base of ['', DEV_API]) {
     try {
       const res = await fetch(base + path);
       if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) {
-        return (await res.json()) as { accessToken: string; expiresAt: string };
+        const body = (await res.json()) as { data?: { accessToken: string; expiresAt: string } };
+        if (body.data) {
+          return body.data; // mẫu response chung (D-036)
+        }
       }
     } catch {
       // thử nguồn tiếp theo

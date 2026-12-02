@@ -3,7 +3,7 @@ using PhongTot.Chat.Repository.Enums;
 namespace PhongTot.Chat.Repository.ValueObjects;
 
 /// <summary>Ngữ cảnh gắn với hội thoại: phòng, tòa nhà, lịch hẹn, phiếu cọc.</summary>
-public sealed record ConversationContext(ContextType Type, string? Id, string? Title)
+public sealed record ConversationContext(ContextType TypeId, string? Id, string? Title)
 {
     public static readonly ConversationContext None = new(ContextType.None, null, null);
 

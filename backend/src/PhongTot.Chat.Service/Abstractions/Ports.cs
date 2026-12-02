@@ -113,14 +113,14 @@ public interface IAppointmentGateway
     Task<AppointmentInfo?> GetAppointmentAsync(string appointmentId, CancellationToken ct);
 }
 
-public sealed record AppointmentInfo(string Id, DateTime Time, string Place, string Status, string? RoomId);
+public sealed record AppointmentInfo(string Id, DateTime Time, string Place, string StatusId, string? RoomId);
 
 public interface IDepositGateway
 {
     Task<DepositInfo?> GetDepositAsync(string depositId, CancellationToken ct);
 }
 
-public sealed record DepositInfo(string Id, string RoomTitle, decimal Amount, string Status, string? CustomerName);
+public sealed record DepositInfo(string Id, string RoomTitle, decimal Amount, string StatusId, string? CustomerName);
 
 /// <summary>
 /// Thông tin tài khoản từ pfr-api (hệ thống Phòng Tốt hiện có): dùng khi người nhận chưa từng vào chat

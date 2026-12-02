@@ -27,7 +27,7 @@ internal static class Entities
         return p;
     }
 
-    public static Actor ActorOf(ChatParticipant p) => new(p.Id, p.UserId, p.AppType, p.DisplayName, p.Status);
+    public static Actor ActorOf(ChatParticipant p) => new(p.Id, p.UserId, p.AppTypeId, p.DisplayName, p.StatusId);
 
     public static Message Text(Conversation c, ChatParticipant sender, string content = "Xin chào", long? id = null)
     {

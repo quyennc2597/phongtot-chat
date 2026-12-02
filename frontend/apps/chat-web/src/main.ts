@@ -1,10 +1,10 @@
-import { isDevMode } from '@angular/core';
-import { bootstrapApplication } from '@angular/platform-browser';
-import type { AppKey } from '@phongtot/chat-core';
+import { createApp } from 'vue';
+import { type AppKey, isDevMode } from '@phongtot/chat-core';
 import { isInWebView } from '@phongtot/pt-bridge';
-import { AppComponent } from './app/app.component';
-import { chatWebConfig } from './app/app.config';
+import App from './app/App.vue';
 import { readLaunchOptions } from './app/core/launch-options';
+import { installChatWeb, setupChatWeb } from './app/setup';
+import './styles.scss';
 
 /** Tài khoản seed gợi ý trên màn đăng nhập bản dev (backend dev nhận mật khẩu bất kỳ). */
 const DEV_ACCOUNTS = ['hoanganh', 'tuan.broker', 'lan.host', 'quocbao', 'thuha.admin'];
@@ -32,7 +32,10 @@ async function main(): Promise<void> {
   if (chosen && chosen !== 'admin') {
     launch.appKey = chosen; // vai trò người dùng vừa chọn thắng `?app=` trên URL
   }
-  await bootstrapApplication(AppComponent, chatWebConfig(launch));
+  setupChatWeb(launch);
+  const app = createApp(App);
+  installChatWeb(app);
+  app.mount('#app');
 }
 
 main().catch((err: unknown) => console.error(err));

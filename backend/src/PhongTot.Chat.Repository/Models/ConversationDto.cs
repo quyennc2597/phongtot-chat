@@ -7,11 +7,11 @@ public sealed record ConversationListItemDto
 {
     public Guid Id { get; init; }
 
-    public ConversationType Type { get; init; }
+    public ConversationType TypeId { get; init; }
 
-    public ConversationStatus Status { get; init; }
+    public ConversationStatus StatusId { get; init; }
 
-    public ContextType ContextType { get; init; }
+    public ContextType ContextTypeId { get; init; }
 
     public string? ContextId { get; init; }
 
@@ -39,7 +39,7 @@ public sealed record ConversationListItemDto
 }
 
 /// <summary>Người ở phía bên kia của hội thoại (theo góc nhìn người xem).</summary>
-public sealed record CounterpartDto(long ParticipantId, string DisplayName, string? AvatarUrl, AppType AppType, string? PhoneMasked)
+public sealed record CounterpartDto(long ParticipantId, string DisplayName, string? AvatarUrl, AppType AppTypeId, string? PhoneMasked)
 {
     public static readonly CounterpartDto Support = new(0, SupportIdentity.DisplayName, null, AppType.Admin, null);
 

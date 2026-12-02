@@ -9,4 +9,4 @@ public sealed record MonitorQuery(bool? Flagged, string? Pair, string? Keyword, 
 /// <summary>Số đếm cho thanh trên / sidebar admin.</summary>
 public sealed record MonitorCountsDto(int MyInbox, int MyInboxUnread, int Monitored, int Flagged, int OpenReports);
 
-public sealed record MessageTemplateDto(int Id, string Title, string Body, AppType? TargetAppType, bool IsActive, int SortOrder, TemplateKind Kind = TemplateKind.AdminReply);
+public sealed record MessageTemplateDto(int Id, string Title, string Body, AppType? TargetAppTypeId, bool IsActive, int SortOrder, TemplateKind TypeId = TemplateKind.AdminReply);

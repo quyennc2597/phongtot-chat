@@ -29,22 +29,22 @@ public static class FileEndpoints
             .WithName("UploadFile")
             .RequireRateLimiting(RateLimitPolicies.Upload)
             .Accepts<UploadFileForm>("multipart/form-data")
-            .Produces<UploadFileResult>()
+            .Produces<ResponseDto<UploadFileResult>>()
             .ProducesErrors()
-            .ProducesProblem(StatusCodes.Status413PayloadTooLarge);
+            .Produces<ResponseDto<object>>(StatusCodes.Status413PayloadTooLarge);
 
         api.MapPost("/sign", async (SignFilesRequest body, ICurrentUser user, IFileService files, CancellationToken ct) =>
                 (await files.SignFileUrlsAsync(await user.GetActorAsync(ct), new SignFileUrlsCommand(body.Keys ?? []), ct)).ToHttp())
             .WithName("SignFileUrls")
             .RequireRateLimiting(RateLimitPolicies.Api)
-            .Produces<IReadOnlyDictionary<string, string>>()
+            .Produces<ResponseDto<IReadOnlyDictionary<string, string>>>()
             .ProducesErrors();
 
         api.MapGet("/{attachmentId:long}/download-url", async (long attachmentId, ICurrentUser user, IFileService files, CancellationToken ct) =>
                 (await files.GetDownloadUrlAsync(await user.GetActorAsync(ct), new GetDownloadUrlQuery(attachmentId), ct)).ToHttp())
             .WithName("GetDownloadUrl")
             .RequireRateLimiting(RateLimitPolicies.Api)
-            .Produces<DownloadUrlDto>()
+            .Produces<ResponseDto<DownloadUrlDto>>()
             .ProducesErrors();
 
         // Không cần JWT: <img>/<video> không gửi header. Quyền kiểm tra bằng chữ ký HMAC gắn với participant (p=) + thành viên hội thoại.

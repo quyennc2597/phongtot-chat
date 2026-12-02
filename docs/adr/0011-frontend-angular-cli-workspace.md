@@ -1,6 +1,6 @@
 # ADR-0011: Frontend dùng Angular CLI multi-project (không Nx), Angular 20
 
-- Trạng thái: Chấp nhận · Ngày: 2026-11-19 · Đề xuất: frontend-angular (ADR-FE-001 trong `docs/handoff/20261119-frontend-angular.md`) · Duyệt & ghi: solution-architect
+- Trạng thái: **Thay thế bởi [ADR-0026](0026-chuyen-frontend-sang-vue.md)** (26/11/2026, chuyển sang Vue 3) · Trước đó: Chấp nhận · Ngày: 2026-11-19 · Đề xuất: frontend-angular (ADR-FE-001 trong `docs/handoff/20261119-frontend-angular.md`) · Duyệt & ghi: solution-architect
 
 ## Bối cảnh
 PROMPT cho phép Nx hoặc Angular CLI multi-project. Máy dev chưa có node nên không chạy thử được, vì vậy ưu tiên bề mặt cấu hình nhỏ.

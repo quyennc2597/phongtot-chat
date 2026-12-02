@@ -1,4 +1,3 @@
-import { Injectable } from '@angular/core';
 import Dexie, { type Table } from 'dexie';
 import { type SendMessageRequest } from '../models';
 
@@ -16,7 +15,6 @@ export interface OutboxItem extends SendMessageRequest {
  * Không mở được IndexedDB (chế độ riêng tư, WebView cũ, môi trường test) → tự chuyển sang bộ nhớ.
  * Chỉ lưu tin text/payload đã upload xong; KHÔNG lưu token hay tệp gốc.
  */
-@Injectable({ providedIn: 'root' })
 export class OfflineQueue {
   private table: Table<OutboxItem, string> | null = null;
   private readonly memory = new Map<string, OutboxItem>();

@@ -54,19 +54,19 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
                    MAX(CASE WHEN x.rn = 1 THEN x.UserId END)      AS Cp1UserId,
                    MAX(CASE WHEN x.rn = 1 THEN x.DisplayName END) AS Cp1Name,
                    MAX(CASE WHEN x.rn = 1 THEN x.AvatarUrl END)   AS Cp1Avatar,
-                   MAX(CASE WHEN x.rn = 1 THEN x.AppType END)     AS Cp1AppType,
+                   MAX(CASE WHEN x.rn = 1 THEN x.AppTypeId END)     AS Cp1AppType,
                    MAX(CASE WHEN x.rn = 1 THEN x.PhoneMasked END) AS Cp1Phone,
                    MAX(CASE WHEN x.rn = 2 THEN x.Id END)          AS Cp2Id,
                    MAX(CASE WHEN x.rn = 2 THEN x.UserId END)      AS Cp2UserId,
                    MAX(CASE WHEN x.rn = 2 THEN x.DisplayName END) AS Cp2Name,
                    MAX(CASE WHEN x.rn = 2 THEN x.AvatarUrl END)   AS Cp2Avatar,
-                   MAX(CASE WHEN x.rn = 2 THEN x.AppType END)     AS Cp2AppType,
+                   MAX(CASE WHEN x.rn = 2 THEN x.AppTypeId END)     AS Cp2AppType,
                    MAX(CASE WHEN x.rn = 2 THEN x.PhoneMasked END) AS Cp2Phone
             FROM (
-                SELECT op.Id, op.UserId, op.DisplayName, op.AvatarUrl, op.AppType, op.PhoneMasked,
-                       ROW_NUMBER() OVER (ORDER BY CASE WHEN op.AppType = 4 THEN 1 ELSE 0 END, op.AppType, op.Id) AS rn
-                FROM chat.ConversationMembers om
-                JOIN chat.ChatParticipants op ON op.Id = om.ParticipantId
+                SELECT op.Id, op.UserId, op.DisplayName, op.AvatarUrl, op.AppTypeId, op.PhoneMasked,
+                       ROW_NUMBER() OVER (ORDER BY CASE WHEN op.AppTypeId = 4 THEN 1 ELSE 0 END, op.AppTypeId, op.Id) AS rn
+                FROM dbo.ConversationMembers om
+                JOIN dbo.ChatParticipants op ON op.Id = om.ParticipantId
                 WHERE om.ConversationId = c.Id AND om.ParticipantId <> @Viewer
             ) x
             WHERE x.rn <= 2
@@ -81,15 +81,15 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
     private const string SupportUnreadApply = """
         OUTER APPLY (
             SELECT COUNT(*) AS Unread
-            FROM chat.Messages um
-            JOIN chat.ChatParticipants up ON up.Id = um.SenderParticipantId
+            FROM dbo.Messages um
+            JOIN dbo.ChatParticipants up ON up.Id = um.SenderParticipantId
             WHERE um.ConversationId = c.Id
-              AND um.Status = 1
-              AND up.AppType <> 4
+              AND um.StatusId = 1
+              AND up.AppTypeId <> 4
               AND um.Id > ISNULL((SELECT TOP (1) r.Id
-                                  FROM chat.Messages r
-                                  JOIN chat.ChatParticipants rp ON rp.Id = r.SenderParticipantId
-                                  WHERE r.ConversationId = c.Id AND rp.AppType = 4
+                                  FROM dbo.Messages r
+                                  JOIN dbo.ChatParticipants rp ON rp.Id = r.SenderParticipantId
+                                  WHERE r.ConversationId = c.Id AND rp.AppTypeId = 4
                                   ORDER BY r.Id DESC), 0)
         ) su
         """;
@@ -99,25 +99,25 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
 
             UNION ALL
             SELECT c.Id, NULL, CAST(0 AS bit)
-            FROM chat.Conversations c
-            WHERE c.Type = 2
+            FROM dbo.Conversations c
+            WHERE c.TypeId = 2
               AND (c.AssignedAdminParticipantId IS NULL OR c.AssignedAdminParticipantId = @Viewer)
-              AND NOT EXISTS (SELECT 1 FROM chat.ConversationMembers x WHERE x.ConversationId = c.Id AND x.ParticipantId = @Viewer)
+              AND NOT EXISTS (SELECT 1 FROM dbo.ConversationMembers x WHERE x.ConversationId = c.Id AND x.ParticipantId = @Viewer)
             UNION ALL
             SELECT c.Id, NULL, CAST(0 AS bit)
-            FROM chat.Conversations c
-            WHERE c.Type = 1
+            FROM dbo.Conversations c
+            WHERE c.TypeId = 1
               AND c.AssignedAdminParticipantId IS NOT NULL
-              AND NOT EXISTS (SELECT 1 FROM chat.ConversationMembers x WHERE x.ConversationId = c.Id AND x.ParticipantId = @Viewer)
+              AND NOT EXISTS (SELECT 1 FROM dbo.ConversationMembers x WHERE x.ConversationId = c.Id AND x.ParticipantId = @Viewer)
         """;
 
     private const string ConversationColumns = """
-        c.Id, c.Type, c.Status, c.ContextType, c.ContextId, c.ContextTitle,
+        c.Id, c.TypeId, c.StatusId, c.ContextTypeId, c.ContextId, c.ContextTitle,
         c.LastMessageId, c.LastMessageAt, c.LastMessagePreview, c.IsFlagged, c.AssignedAdminParticipantId,
-        lm.SenderParticipantId AS LastSenderId, lm.Status AS LastMessageStatus
+        lm.SenderParticipantId AS LastSenderId, lm.StatusId AS LastMessageStatusId
         """;
 
-    private const string LastMessageJoin = "LEFT JOIN chat.Messages lm ON lm.ConversationId = c.Id AND lm.Id = c.LastMessageId";
+    private const string LastMessageJoin = "LEFT JOIN dbo.Messages lm ON lm.ConversationId = c.Id AND lm.Id = c.LastMessageId";
 
     private const string KeysetCondition = """
         (q.LastMessageAt < @CursorAt OR (q.LastMessageAt = @CursorAt AND q.Id < @CursorId) OR q.LastMessageAt IS NULL)
@@ -130,9 +130,9 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         """;
 
     private const string NoAdminMember = """
-        NOT EXISTS (SELECT 1 FROM chat.ConversationMembers am
-                    JOIN chat.ChatParticipants ap ON ap.Id = am.ParticipantId
-                    WHERE am.ConversationId = c.Id AND ap.AppType = 4)
+        NOT EXISTS (SELECT 1 FROM dbo.ConversationMembers am
+                    JOIN dbo.ChatParticipants ap ON ap.Id = am.ParticipantId
+                    WHERE am.ConversationId = c.Id AND ap.AppTypeId = 4)
         """;
 
     // ---- Phía ghi (EF Core) ------------------------------------------------------------------
@@ -146,12 +146,12 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
     public Task<Conversation?> FindOpenSupportAsync(long requesterParticipantId, ContextType contextType, string? contextId, CancellationToken ct) =>
         Db.Conversations
             .Include(c => c.Members)
-            .Where(c => c.Type == ConversationType.Support
+            .Where(c => c.TypeId == ConversationType.Support
                 && c.CreatedByParticipantId == requesterParticipantId
-                && c.Status != ConversationStatus.Locked
-                && c.ContextType == contextType
+                && c.StatusId != ConversationStatus.Locked
+                && c.ContextTypeId == contextType
                 && c.ContextId == contextId)
-            .OrderByDescending(c => c.CreatedAt)
+            .OrderByDescending(c => c.CreatedDate)
             .FirstOrDefaultAsync(ct);
 
     public void Add(Conversation conversation) => Db.Conversations.Add(conversation);
@@ -165,7 +165,7 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         sql.Append("""
             WITH Scope AS (
                 SELECT me.ConversationId, me.UnreadCount, CAST(1 AS bit) AS IsMember
-                FROM chat.ConversationMembers me
+                FROM dbo.ConversationMembers me
                 WHERE me.ParticipantId = @Viewer AND me.IsArchived = 0
             """);
         if (admin)
@@ -183,8 +183,8 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         sql.Append("\n        s.IsMember, cp.*,");
         sql.Append(admin
             ? "\n        CAST(0 AS bit) AS IsSupportView"
-            : "\n        CAST(CASE WHEN c.Type = 2 OR cp.Cp1AppType = 4 THEN 1 ELSE 0 END AS bit) AS IsSupportView");
-        sql.Append("\n    FROM Scope s\n    JOIN chat.Conversations c ON c.Id = s.ConversationId\n    ").Append(LastMessageJoin).Append('\n');
+            : "\n        CAST(CASE WHEN c.TypeId = 2 OR cp.Cp1AppType = 4 THEN 1 ELSE 0 END AS bit) AS IsSupportView");
+        sql.Append("\n    FROM Scope s\n    JOIN dbo.Conversations c ON c.Id = s.ConversationId\n    ").Append(LastMessageJoin).Append('\n');
         sql.Append(CounterpartApply).Append('\n');
         if (admin)
         {
@@ -200,7 +200,7 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
                 sql.Append("\n  AND q.UnreadCount > 0");
                 break;
             case ConversationFilter.Support:
-                sql.Append(admin ? "\n  AND q.Type = 2" : "\n  AND q.IsSupportView = 1");
+                sql.Append(admin ? "\n  AND q.TypeId = 2" : "\n  AND q.IsSupportView = 1");
                 break;
             default:
                 break;
@@ -237,12 +237,12 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         sql.Append("""
 
             CASE WHEN me.ParticipantId IS NOT NULL THEN me.UnreadCount
-                 WHEN @ViewerIsAdmin = 1 AND (c.Type = 2 OR (c.Type = 1 AND c.AssignedAdminParticipantId IS NOT NULL)) THEN su.Unread
+                 WHEN @ViewerIsAdmin = 1 AND (c.TypeId = 2 OR (c.TypeId = 1 AND c.AssignedAdminParticipantId IS NOT NULL)) THEN su.Unread
                  ELSE 0 END AS UnreadCount,
             CAST(CASE WHEN me.ParticipantId IS NULL THEN 0 ELSE 1 END AS bit) AS IsMember,
             cp.*
-        FROM chat.Conversations c
-        LEFT JOIN chat.ConversationMembers me ON me.ConversationId = c.Id AND me.ParticipantId = @Viewer
+        FROM dbo.Conversations c
+        LEFT JOIN dbo.ConversationMembers me ON me.ConversationId = c.Id AND me.ParticipantId = @Viewer
 
         """).Append(LastMessageJoin).Append('\n');
         sql.Append(CounterpartApply).Append('\n').Append(SupportUnreadApply);
@@ -261,7 +261,7 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
     {
         const string sql = """
             SELECT ParticipantId, LastReadMessageId
-            FROM chat.ConversationMembers
+            FROM dbo.ConversationMembers
             WHERE ConversationId = @Id
             ORDER BY ParticipantId;
             """;
@@ -271,7 +271,7 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
 
     public async Task<IReadOnlyList<Guid>> GetIdsByParticipantAsync(long participantId, CancellationToken ct)
     {
-        const string sql = "SELECT ConversationId FROM chat.ConversationMembers WHERE ParticipantId = @P;";
+        const string sql = "SELECT ConversationId FROM dbo.ConversationMembers WHERE ParticipantId = @P;";
         return await QueryAsync<Guid>(sql, new { P = participantId }, ct);
     }
 
@@ -281,9 +281,9 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         var sql = new StringBuilder("WITH Q AS (\n    SELECT ").Append(ConversationColumns).Append("""
             ,
                     0 AS UnreadCount, CAST(0 AS bit) AS IsMember, CAST(0 AS bit) AS IsSupportView, cp.*
-                FROM chat.Conversations c
+                FROM dbo.Conversations c
 
-            """).Append(LastMessageJoin).Append('\n').Append(CounterpartApply).Append("\n    WHERE c.Type = 1\n      AND ").Append(NoAdminMember);
+            """).Append(LastMessageJoin).Append('\n').Append(CounterpartApply).Append("\n    WHERE c.TypeId = 1\n      AND ").Append(NoAdminMember);
         if (query.Flagged == true)
         {
             sql.Append("\n      AND c.IsFlagged = 1");
@@ -325,14 +325,14 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         var sql = """
             WITH Scope AS (
                 SELECT me.ConversationId, me.UnreadCount, CAST(1 AS bit) AS IsMember
-                FROM chat.ConversationMembers me
+                FROM dbo.ConversationMembers me
                 WHERE me.ParticipantId = @Viewer AND me.IsArchived = 0
             """ + AdminInboxExtraScope + """
 
             ), Inbox AS (
                 SELECT CASE WHEN s.IsMember = 1 THEN s.UnreadCount ELSE su.Unread END AS Unread
                 FROM Scope s
-                JOIN chat.Conversations c ON c.Id = s.ConversationId
+                JOIN dbo.Conversations c ON c.Id = s.ConversationId
 
             """ + SupportUnreadApply + """
 
@@ -340,14 +340,14 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
             SELECT
                 (SELECT COUNT(*) FROM Inbox) AS MyInbox,
                 (SELECT COUNT(*) FROM Inbox WHERE Unread > 0) AS MyInboxUnread,
-                (SELECT COUNT(*) FROM chat.Conversations c
-                  WHERE c.Type = 1
+                (SELECT COUNT(*) FROM dbo.Conversations c
+                  WHERE c.TypeId = 1
                     AND
 
             """ + NoAdminMember + """
             ) AS Monitored,
-                (SELECT COUNT(*) FROM chat.Conversations WHERE IsFlagged = 1) AS Flagged,
-                (SELECT COUNT(*) FROM chat.MessageReports WHERE Status = 1) AS OpenReports;
+                (SELECT COUNT(*) FROM dbo.Conversations WHERE IsFlagged = 1) AS Flagged,
+                (SELECT COUNT(*) FROM dbo.MessageReports WHERE StatusId = 1) AS OpenReports;
             """;
         var rows = await QueryAsync<CountsRow>(sql, new { Viewer = adminParticipantId }, ct);
         var r = rows[0];
@@ -366,13 +366,13 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         if (!viewerIsAdmin)
         {
             // Người dùng: đội hỗ trợ luôn hiện là "Phòng Tốt Hỗ trợ" (participantId 0), không lộ tên nhân viên.
-            counterpart = r.Type == ConversationType.Support || cp1 is null || cp1.AppType == AppType.Admin
+            counterpart = r.TypeId == ConversationType.Support || cp1 is null || cp1.AppTypeId == AppType.Admin
                 ? CounterpartDto.Support
                 : cp1;
         }
-        else if (r.IsMember || r.Type == ConversationType.Support || r.AssignedAdminParticipantId is not null)
+        else if (r.IsMember || r.TypeId == ConversationType.Support || r.AssignedAdminParticipantId is not null)
         {
-            counterpart = cp1 is { AppType: not AppType.Admin } ? cp1 : CounterpartDto.Support;
+            counterpart = cp1 is { AppTypeId: not AppType.Admin } ? cp1 : CounterpartDto.Support;
         }
         else
         {
@@ -384,9 +384,9 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         return new ConversationListItemDto
         {
             Id = r.Id,
-            Type = r.Type,
-            Status = r.Status,
-            ContextType = r.ContextType,
+            TypeId = r.TypeId,
+            StatusId = r.StatusId,
+            ContextTypeId = r.ContextTypeId,
             ContextId = r.ContextId,
             ContextTitle = r.ContextTitle,
             LastMessageId = r.LastMessageId,
@@ -402,7 +402,7 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
     }
 
     /// <summary>Quyết định #19: người dùng không thấy nội dung cũ của tin cuối đã bị ẩn/thu hồi. Admin vẫn thấy.</summary>
-    private static string? PreviewFor(ConversationRow r, bool viewerIsAdmin) => (viewerIsAdmin, r.LastMessageStatus) switch
+    private static string? PreviewFor(ConversationRow r, bool viewerIsAdmin) => (viewerIsAdmin, r.LastMessageStatusId) switch
     {
         (false, MessageStatus.HiddenByAdmin) => HiddenPreview,
         (false, MessageStatus.DeletedBySender) => DeletedPreview,

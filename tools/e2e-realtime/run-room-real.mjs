@@ -61,7 +61,7 @@ try {
 
   await run.step(S0, 'Khách tạo hội thoại với môi giới gắn phòng thật (contextType=Room)', async () => {
     for (const r of rooms) {
-      const c = await run.call(HUY, 'POST', '/api/conversations', { targetUserId: NAM.userId, targetAppType: 2, contextType: 1, contextId: r.id });
+      const c = await run.call(HUY, 'POST', '/api/conversations', { targetUserId: NAM.userId, targetAppTypeId: 2, contextTypeId: 1, contextId: r.id });
       if (c.status !== 200) throw new Error(`phòng ${r.id}: HTTP ${c.status} ${JSON.stringify(c.body)}`);
       convs.push(c.body.id);
     }
@@ -133,7 +133,7 @@ try {
   const lan = await run.agent({ key: 'chunha', label: 'Chủ nhà Lan (web)', userId: 'seed-host-lan', app: 'host', name: 'Nguyễn Thị Lan', kind: 'web' });
   await run.step(S1b, 'Môi giới bấm "Gửi thẻ phòng" → chủ nhà nhận thẻ có ảnh/giá pfr thật', async () => {
     const r = rooms[0];
-    const c = await run.call(NAM, 'POST', '/api/conversations', { targetUserId: 'seed-host-lan', targetAppType: 3, contextType: 1, contextId: r.id });
+    const c = await run.call(NAM, 'POST', '/api/conversations', { targetUserId: 'seed-host-lan', targetAppTypeId: 3, contextTypeId: 1, contextId: r.id });
     if (c.status !== 200) throw new Error(`MG→Chủ nhà: HTTP ${c.status}`);
     await lan.page.locator('pt-conversation-item').first().waitFor({ timeout: TIMEOUT });
     await openConversation(nam, c.body.id);

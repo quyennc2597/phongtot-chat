@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true, "types": ["vite/client", "vitest/globals"] },
+  "include": ["apps/*/src/**/*.ts", "apps/*/src/**/*.vue", "libs/*/src/**/*.ts", "libs/*/src/**/*.vue", "env.d.ts"],
+  "exclude": ["node_modules", "dist", "libs/pt-bridge/**", "libs/api-client/**"]
+}

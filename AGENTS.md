@@ -13,7 +13,7 @@
 | Dữ liệu | SQL Server, EF Core 8 (ghi) + Dapper (đọc), schema `chat` | Không Redis. `IMemoryCache`, `ConcurrentDictionary` cho online/typing. |
 | Job nền | Hangfire (SQL Server) | push, dọn file mồ côi, broadcast |
 | Khác | FluentValidation, Serilog, Swashbuckle + Scalar, tusdotnet, FirebaseAdmin, Http.Resilience | Phiên bản NuGet ở `Directory.Packages.props` (Central Package Management) |
-| Frontend | Angular 20, standalone + Signals + OnPush + zoneless + SCSS; `@angular/cdk`, `@microsoft/signalr`, Dexie, Vitest | **Angular CLI multi-project (không Nx)** — ADR-0011 |
+| Frontend | **Vue 3.5** (`<script setup lang="ts">`, SFC) + Vite 6 + vue-router 4 + SCSS; `@microsoft/signalr`, Dexie, Vitest, vue-tsc | Workspace nhiều app/lib một `package.json` (không Nx) — **ADR-0026** (thay ADR-0011 Angular) |
 | Tài khoản | **Liên thông pfr-api** (`D:\app\pfr-api`, CHỈ ĐỌC) | Dùng chung JWT HS256 của SSO Phòng Tốt; hồ sơ qua `IUserDirectory` → `/User/GetProfile`. Xem ADR-0003. |
 
 ## 1. Kiến trúc (PROMPT 2A) — test kiến trúc kiểm tra bằng NetArchTest
@@ -63,13 +63,13 @@ Api (Presentation) ──► Service (Business) ──► Repository (Data)
 ## 4. Frontend
 
 - Chỉ dùng màu/khoảng cách/bo góc/cỡ chữ từ `libs/design-tokens` (`var(--pt-*)`). **Không viết mã hex trong component** (stylelint chặn).
-- MVVM: template = View; container `*.page.ts` + Store (signals) = ViewModel; DTO NSwag = Model. Luồng một chiều: SignalR/API → Store → signal → container → `input()` → presentational; thao tác → `output()` → container → Store.
-- **Component presentational (`libs/chat-ui`) không inject service.** Standalone, `OnPush`, `input()`/`output()`, `@if`/`@for`.
-- State dùng `signal`/`computed`/`effect` (hoặc `@ngrx/signals`). Không NgRx Redux, không `BehaviorSubject` cho state.
-- **Không dùng `any`.** Mọi subscription tự huỷ (`takeUntilDestroyed`) hoặc dùng signal. Không gọi API trong component.
-- Không thư viện UI lớn (Material, PrimeNG…). Trước khi viết component mới gọi MCP `angular-cli` `get_best_practices`.
+- MVVM: template = View; trang `XxxPage.vue` + Store (signals của chat-core) = ViewModel; DTO NSwag = Model. Luồng một chiều: SignalR/API → Store → signal → trang → props → presentational; thao tác → emit → trang → Store.
+- **Component presentational (`libs/chat-ui`, `PtXxx.vue`) không inject service.** Chỉ `defineProps`/`defineEmits` (khai báo theo kiểu), slot, `defineExpose`.
+- State dùng `signal`/`computed`/`effect` của `libs/chat-core/src/reactivity.ts` (chạy trên reactivity Vue) trong store; `ref`/`computed` của Vue cho state cục bộ component. Service lấy bằng `inject()` của `chat-core/di.ts`. Không Pinia/Vuex, không RxJS.
+- **Không dùng `any`.** Mọi đăng ký sự kiện huỷ khi unmount (`onUnmounted`/`effect` trong setup tự dừng). Không gọi API trong component presentational.
+- Không thư viện UI lớn (Vuetify, Element Plus, PrimeVue…). Phần chat dùng chung đặt ở `libs/chat-feature` (`PtChatThread`) — sửa một chỗ, mọi app được sửa.
 - Trong WebView token lấy qua `pt-bridge` (`auth:token`), không đọc từ URL, không lưu localStorage.
-- Ranh giới lib bằng `no-restricted-imports` trong `frontend/eslint.config.js` (ADR-0011): chat-ui không import chat-core/api-client/pt-bridge/HttpClient; chat-core không import chat-ui/app; design-tokens không import gì; chat-web không import `apps/admin`.
+- Ranh giới lib bằng `no-restricted-imports` trong `frontend/eslint.config.js` (ADR-0026): chat-ui không import chat-core/api-client/pt-bridge; chat-core không import chat-ui/app/`.vue`; design-tokens không import gì; chat-web không import `apps/admin`.
 
 ## 5. Test
 
@@ -102,12 +102,12 @@ dotnet test backend/PhongTot.Chat.sln
 
 Frontend (chạy trong `frontend/`):
 ```bash
-npm run lint && npm test && npm run build     # Angular CLI workspace (ADR-0011) — thay cho "nx run-many" của PROMPT
+npm run lint && npm run typecheck && npm test && npm run build     # Vue + Vite (ADR-0026) — thay cho "nx run-many" của PROMPT
 npm run stylelint
 npm run gen:api                               # sau mọi thay đổi API (env OPENAPI_URL, API phải đang chạy); KHÔNG sửa tay libs/api-client
 ```
 Gốc repo: `npm run format:check` (prettier) — hook husky/lint-staged/commitlint chạy khi commit (ADR-0018). File `.cs` dùng LF.
-- Máy không có node/npm → ghi rõ “frontend chưa chạy” trong handoff; CI là cổng cuối.
+- Máy không có node/npm → ghi rõ “frontend chưa chạy” trong handoff. Không có CI (D-034): cổng cuối là chạy đủ lệnh kiểm tra trên máy trước khi publish.
 - Đổi giao diện → chụp Playwright so với mockup tương ứng trong `design/`.
 
 Không báo “xong” khi còn lệnh đỏ. Lệnh nào không chạy được do môi trường → ghi lý do cụ thể.

@@ -12,6 +12,14 @@
 | File | `Storage:RootPath` trên ổ/phân vùng riêng, NGOÀI wwwroot | volume `chatfiles` |
 | Job nền | Hangfire (SQL Server) chạy trong API; dashboard `/hangfire` **chỉ Development** | |
 
+Cấu hình máy chủ — chọn một trong hai:
+- **File** (IIS / chạy exe trên Windows): chép `appsettings.Production.template.json` (có sẵn trong bản publish) thành `appsettings.Production.json`
+  cùng thư mục với `PhongTot.Chat.Api.exe` rồi điền. Bản publish **không** mang file này nên chép bản mới lên không đè cấu hình thật;
+  file nằm trong `.gitignore`, không commit.
+- **Biến môi trường** như bảng dưới.
+
+Thiếu khoá bắt buộc → app dừng ngay khi khởi động và liệt kê đủ các khoá còn thiếu (`Hosting/RequiredConfiguration.cs`).
+
 Biến môi trường (dấu `__` = cấp con trong cấu hình .NET):
 
 | Biến | Ý nghĩa |
@@ -57,7 +65,9 @@ Biến môi trường (dấu `__` = cấp con trong cấu hình .NET):
 Chọn khung **01:00–05:00** (ít hội thoại nhất; xem metric `chat_messages_per_minute` để xác nhận).
 Client tự kết nối lại SignalR và gọi `GET /api/sync?lastMessageId=` nên **không mất tin** khi API khởi động lại.
 
-1. Thông báo kênh vận hành; kiểm tra CI xanh trên commit sẽ deploy.
+1. Thông báo kênh vận hành. Không có CI (D-034): chạy `scripts\publish.cmd` trên máy build — script tự kiểm tra (lint, typecheck,
+   stylelint, test frontend; build `-warnaserror`, format, unit test backend; integration test nếu Docker chạy), lỗi là dừng, đạt mới
+   publish → thư mục + zip trong `artifacts\`. (VS → Publish → `FolderProfile` không tự kiểm tra.)
 2. Sao lưu: `scripts/backup/backup-sql.sh full` (hoặc `.ps1 -Kind Full`).
 3. Migration: tạo script idempotent từ máy build rồi chạy trên DB production (không để app tự migrate ở Production):
    ```bash

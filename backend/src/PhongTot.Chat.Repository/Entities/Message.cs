@@ -4,7 +4,7 @@ using PhongTot.Chat.Repository.Exceptions;
 namespace PhongTot.Chat.Repository.Entities;
 
 /// <summary>Tin nhắn. Bảng lớn nhất; clustered theo (ConversationId, Id).</summary>
-public sealed class Message
+public sealed class Message : AuditableEntity
 {
     public const int MaxContentLength = 4000;
 
@@ -22,27 +22,21 @@ public sealed class Message
     /// <summary>GUID do client sinh, chống trùng khi gửi lại.</summary>
     public Guid ClientMsgId { get; private set; }
 
-    public MessageType Type { get; private set; }
+    public MessageType TypeId { get; private set; }
 
     public string? Content { get; private set; }
 
     /// <summary>JSON theo loại tin (xem PROMPT mục 6.2).</summary>
     public string? Payload { get; private set; }
 
-    public MessageStatus Status { get; private set; } = MessageStatus.Sent;
+    public MessageStatus StatusId { get; private set; } = MessageStatus.Sent;
 
     public string? FlagReason { get; private set; }
-
-    public DateTime CreatedAt { get; private set; }
-
-    public DateTime? EditedAt { get; private set; }
-
-    public DateTime? DeletedAt { get; private set; }
 
     /// <summary>Tin được trả lời (trích dẫn). Luôn cùng hội thoại — Service kiểm tra trước khi tạo.</summary>
     public long? ReplyToMessageId { get; private set; }
 
-    public bool IsVisible => Status == MessageStatus.Sent;
+    public bool IsVisible => StatusId == MessageStatus.Sent;
 
     public static Message Create(Guid conversationId, long senderParticipantId, Guid clientMsgId, MessageType type, string? content, string? payload, DateTime utcNow, long? replyToMessageId = null)
     {
@@ -82,10 +76,10 @@ public sealed class Message
             ConversationId = conversationId,
             SenderParticipantId = senderParticipantId,
             ClientMsgId = clientMsgId,
-            Type = type,
+            TypeId = type,
             Content = string.IsNullOrEmpty(trimmed) ? null : trimmed,
             Payload = payload,
-            CreatedAt = utcNow,
+            CreatedDate = utcNow,
             ReplyToMessageId = replyToMessageId,
         };
     }
@@ -113,9 +107,9 @@ public sealed class Message
         ConversationId = conversationId,
         SenderParticipantId = null,
         ClientMsgId = Guid.NewGuid(),
-        Type = MessageType.System,
+        TypeId = MessageType.System,
         Content = content.Length <= MaxContentLength ? content : content[..MaxContentLength],
-        CreatedAt = utcNow,
+        CreatedDate = utcNow,
     };
 
     /// <summary>Đánh dấu tin bị bộ lọc tự động gắn cờ (vd. off_platform_payment).</summary>
@@ -131,13 +125,12 @@ public sealed class Message
             throw new DomainException(DomainErrors.NotAllowed, "Chỉ admin được ẩn tin.");
         }
 
-        if (Status == MessageStatus.HiddenByAdmin)
+        if (StatusId == MessageStatus.HiddenByAdmin)
         {
             throw new DomainException(DomainErrors.AlreadyHandled, "Tin đã bị ẩn.");
         }
 
-        Status = MessageStatus.HiddenByAdmin;
-        EditedAt = utcNow;
+        StatusId = MessageStatus.HiddenByAdmin;
     }
 
     public void DeleteBySender(long participantId, DateTime utcNow)
@@ -147,10 +140,10 @@ public sealed class Message
             throw new DomainException(DomainErrors.NotAllowed, "Chỉ người gửi được xoá tin.");
         }
 
-        Status = MessageStatus.DeletedBySender;
-        DeletedAt = utcNow;
+        StatusId = MessageStatus.DeletedBySender;
+        SoftDelete();
     }
 
     /// <summary>Chuỗi xem trước cho danh sách hội thoại (tối đa 200 ký tự).</summary>
-    public string BuildPreview() => PreviewOf(Type, Content);
+    public string BuildPreview() => PreviewOf(TypeId, Content);
 }

@@ -1,0 +1,55 @@
+{
+  "base": "http://localhost:5082",
+  "date": "2026-11-27T08:05:32.034Z",
+  "results": [
+    {
+      "title": "Khách mới, danh sách trống → có nút \"Nhắn Phòng Tốt Hỗ trợ\" (máy tính) + hướng dẫn nhắn môi giới",
+      "status": "pass",
+      "detail": "nút ở đầu danh sách + nút giữa danh sách trống",
+      "ms": 506,
+      "shot": "01-empty-cta.png"
+    },
+    {
+      "title": "Bấm \"Nhắn Phòng Tốt Hỗ trợ\" → mở hội thoại với Phòng Tốt Hỗ trợ, gửi tin",
+      "status": "pass",
+      "detail": "đang nhắn với \"Phòng Tốt Hỗ trợ\"",
+      "ms": 212,
+      "shot": "02-support-chat.png"
+    },
+    {
+      "title": "Admin (Thu Hà) thấy tin của khách mới trong Hộp thư (realtime)",
+      "status": "pass",
+      "detail": "hội thoại hỗ trợ xuất hiện trong hộp thư admin",
+      "ms": 318,
+      "shot": null
+    },
+    {
+      "title": "Khách mở link phòng CÓ môi giới (?room=suha-phu-my-p402) → nhắn đúng môi giới phụ trách",
+      "status": "pass",
+      "detail": "\"Nguyễn Minh Tuấn\" (môi giới phòng P.402)",
+      "ms": 566,
+      "shot": "03-room-broker.png"
+    },
+    {
+      "title": "Khách mở link phòng CHƯA có môi giới (?room=cau-giay-p101) → mặc định Phòng Tốt Hỗ trợ, giữ ngữ cảnh phòng",
+      "status": "pass",
+      "detail": "\"Phòng Tốt Hỗ trợ\"",
+      "ms": 529,
+      "shot": "04-room-no-broker.png"
+    },
+    {
+      "title": "Điện thoại (375px): nút ✎ ở đầu danh sách mở Phòng Tốt Hỗ trợ",
+      "status": "pass",
+      "detail": "",
+      "ms": 489,
+      "shot": "05-phone-support.png"
+    },
+    {
+      "title": "Không có lỗi JavaScript",
+      "status": "pass",
+      "detail": "",
+      "ms": 0,
+      "shot": null
+    }
+  ]
+}

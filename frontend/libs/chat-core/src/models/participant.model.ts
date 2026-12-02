@@ -6,12 +6,12 @@ import { type SendMessageResult } from './message.model';
 export interface ParticipantDto {
   participantId?: number | null;
   userId: string;
-  appType: AppType;
+  appTypeId: AppType;
   displayName: string;
   avatarUrl?: string | null;
   phoneMasked?: string | null;
   description?: string | null;
-  status: ParticipantStatus;
+  statusId: ParticipantStatus;
 }
 
 /** Khớp `MonitorCountsDto` (AdminDtos.cs). */
@@ -33,19 +33,19 @@ export interface MessageTemplateDto {
   title: string;
   body: string;
   /** AdminReply: loại NGƯỜI NHẬN · QuickQuestion: vai trò NGƯỜI THẤY · null = mọi vai trò. */
-  targetAppType?: AppType | null;
+  targetAppTypeId?: AppType | null;
   isActive: boolean;
   sortOrder: number;
-  kind?: TemplateKind;
+  typeId?: TemplateKind;
 }
 
 export interface SaveTemplateRequest {
   title: string;
   body: string;
-  targetAppType: AppType | null;
+  targetAppTypeId: AppType | null;
   isActive: boolean;
   sortOrder: number;
-  kind?: TemplateKind;
+  typeId?: TemplateKind;
 }
 
 /** `GET /api/templates/mine`: câu hỏi gợi ý cho vai trò của mình + mẫu tin cá nhân (môi giới / chủ nhà). */
@@ -73,8 +73,8 @@ export interface SaveMyTemplateRequest {
 export interface AdminStartConversationRequest {
   targetParticipantId?: number | null;
   targetUserId?: string | null;
-  targetAppType?: AppType | null;
-  contextType: ContextType;
+  targetAppTypeId?: AppType | null;
+  contextTypeId: ContextType;
   contextId?: string | null;
   firstMessage?: string | null;
   clientMsgId?: string | null;
@@ -99,14 +99,14 @@ export interface BroadcastRequest {
 export interface BroadcastDto {
   id: number;
   title: string;
-  status: number;
+  statusId: number;
   scheduledAt: string;
   sentCount: number;
 }
 
 /** Body `POST /api/admin/participants/{id}/restrict` (RestrictRequest). */
 export interface RestrictRequest {
-  status: ParticipantStatus;
+  statusId: ParticipantStatus;
   reason: string | null;
   forceLogout: boolean;
 }
@@ -114,7 +114,7 @@ export interface RestrictRequest {
 /** Khớp `ParticipantStateDto`. */
 export interface ParticipantStateDto {
   participantId: number;
-  status: ParticipantStatus;
+  statusId: ParticipantStatus;
 }
 
 export interface UploadFileResult {

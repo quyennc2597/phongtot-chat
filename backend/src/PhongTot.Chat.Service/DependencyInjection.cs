@@ -68,6 +68,7 @@ public static class ChatServiceCollectionExtensions
         services.AddScoped<ITemplateService, TemplateService>();
         services.AddScoped<IMyTemplateService, MyTemplateService>();
         services.AddScoped<IBroadcastService, BroadcastService>();
+        services.AddScoped<Admin.Reports.IReportService, Admin.Reports.ReportService>();
 
         // Helper dùng chung giữa các service.
         services.AddScoped<ConversationOpener>();

@@ -24,8 +24,12 @@ using Scalar.AspNetCore;
 using Serilog;
 using Serilog.Events;
 
+// Console Windows mặc định không phải UTF-8 → thông báo tiếng Việt bị vỡ dấu.
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+
 var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;
+RequiredConfiguration.EnsureValid(configuration, builder.Environment);
 
 // ---- Log: Serilog, file theo ngày (giữ 30 ngày), Seq tuỳ chọn. KHÔNG log nội dung tin / token / query /hubs/chat. ----
 builder.Host.UseSerilog((ctx, lc) =>
@@ -193,6 +197,8 @@ if (app.Environment.IsDevelopment() && configuration.GetValue("Database:MigrateO
 app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
+// Mẫu response chung (D-036): lỗi không có body (401/403/404/405…) dưới /api, /dev cũng trả ResponseDto.
+app.UseStatusCodePages(ApiStatusCodePages.WriteAsync);
 // ADR-0020: giao diện chat-web (/) và admin (/admin/) chạy chung app. Đặt trước request logging để log không ngập file tĩnh.
 app.UseChatFrontend();
 app.UseSerilogRequestLogging(o =>

@@ -49,7 +49,8 @@ echo   API docs : http://localhost:%PORT%/scalar/v1
 echo   (Doi dong "Now listening on" ben duoi roi mo trinh duyet)
 echo ==================================================
 cd /d "%API%"
-dotnet bin\Debug\net8.0\PhongTot.Chat.Api.dll --environment Development --urls http://localhost:%PORT% "--ConnectionStrings:ChatDb=Server=.\SQLEXPRESS;Database=PhongTotChat;Trusted_Connection=True;TrustServerCertificate=True"
+REM Cau hinh (chuoi ket noi DB, khoa dev...) lay tu appsettings.Development.json - khong truyen o day.
+dotnet bin\Debug\net8.0\PhongTot.Chat.Api.dll --environment Development --urls http://localhost:%PORT%
 exit /b %errorlevel%
 
 :fail

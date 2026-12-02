@@ -26,20 +26,38 @@
   <ItemGroup>
     <InternalsVisibleTo Include="PhongTot.Chat.IntegrationTests" />
   </ItemGroup>
+  <!-- Cấu hình dev (DevAuth, khóa dev, sa) không được theo bản publish lên môi trường thật. -->
+  <ItemGroup>
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+    <!-- Cấu hình thật của máy chủ (secret) nằm sẵn trên server; bản publish chỉ mang file mẫu, không đè file thật. -->
+    <Content Update="appsettings.Production.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
 
   <!--
-    ADR-0020: một app .NET 8 chứa cả giao diện. `dotnet publish` build Angular (chat-web + admin)
+    ADR-0020: một app .NET 8 chứa cả giao diện. `dotnet publish` build giao diện Vue (chat-web + admin)
     rồi đóng gói vào wwwroot/ (chat-web) và wwwroot/admin/ của bản publish.
     Bỏ qua bằng /p:BuildFrontend=false (Dockerfile tự build frontend ở stage node riêng).
   -->
   <PropertyGroup>
     <FrontendRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\frontend\'))</FrontendRoot>
     <BuildFrontend Condition="'$(BuildFrontend)' == ''">true</BuildFrontend>
+    <!-- Visual Studio có thể mang PATH cũ không có Node → thêm thư mục Node mặc định vào đầu PATH. -->
+    <_PtNpm>npm</_PtNpm>
+    <_PtNpm Condition="'$(OS)' == 'Windows_NT'">set &quot;PATH=C:\Program Files\nodejs;%PATH%&quot; &amp;&amp; npm</_PtNpm>
+    <!-- Bản publish dùng web.config production (deploy/iis/web.config: WebSocket, giới hạn upload, chặn swagger/hangfire). -->
+    <PtIisWebConfig>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\deploy\iis\web.config'))</PtIisWebConfig>
+    <IsTransformWebConfigDisabled Condition="Exists('$(PtIisWebConfig)')">true</IsTransformWebConfigDisabled>
   </PropertyGroup>
 
+  <Target Name="PublishIisWebConfig" AfterTargets="ComputeResolvedFilesToPublishList" Condition="Exists('$(PtIisWebConfig)')">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(PtIisWebConfig)" RelativePath="web.config" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="PublishFrontend" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(BuildFrontend)' == 'true'">
-    <Exec Command="npm ci" WorkingDirectory="$(FrontendRoot)" Condition="!Exists('$(FrontendRoot)node_modules')" />
-    <Exec Command="npm run build:host" WorkingDirectory="$(FrontendRoot)" />
+    <Exec Command="$(_PtNpm) ci" WorkingDirectory="$(FrontendRoot)" Condition="!Exists('$(FrontendRoot)node_modules')" />
+    <Exec Command="$(_PtNpm) run build:host" WorkingDirectory="$(FrontendRoot)" />
     <ItemGroup>
       <_PtChatWebFile Include="$(FrontendRoot)dist\release\chat-web\browser\**\*" />
       <_PtAdminFile Include="$(FrontendRoot)dist\release\admin\browser\**\*" />
@@ -54,14 +72,14 @@
     Node.js lấy từ C:\Program Files\nodejs (Visual Studio có thể mang PATH cũ).
   -->
   <ItemGroup Condition="'$(BuildingInsideVisualStudio)' == 'true' AND '$(Configuration)' == 'Debug'">
-    <_PtFrontendSource Include="$(FrontendRoot)apps\**\*;$(FrontendRoot)libs\**\*;$(FrontendRoot)angular.json;$(FrontendRoot)package.json;$(FrontendRoot)tsconfig.json" />
+    <_PtFrontendSource Include="$(FrontendRoot)apps\**\*;$(FrontendRoot)libs\**\*;$(FrontendRoot)vite.shared.ts;$(FrontendRoot)package.json;$(FrontendRoot)tsconfig.json" />
   </ItemGroup>
 
   <Target Name="BuildFrontendDev" BeforeTargets="Build" Condition="'$(BuildingInsideVisualStudio)' == 'true' AND '$(Configuration)' == 'Debug' AND '$(BuildFrontend)' == 'true'" Inputs="@(_PtFrontendSource)" Outputs="$(FrontendRoot)dist\chat-web\browser\index.html;$(FrontendRoot)dist\admin\browser\index.html">
     <Message Importance="high" Text="Phòng Tốt Chat: build giao diện (chat-web + admin, bản dev)..." />
     <Exec Command="set &quot;PATH=C:\Program Files\nodejs;%PATH%&quot; &amp;&amp; npm ci" WorkingDirectory="$(FrontendRoot)" Condition="!Exists('$(FrontendRoot)node_modules')" />
     <Exec Command="set &quot;PATH=C:\Program Files\nodejs;%PATH%&quot; &amp;&amp; npm run build:host:dev" WorkingDirectory="$(FrontendRoot)" />
-    <!-- Angular không ghi lại index.html khi không đổi → chạm vào để lần build sau thấy đã mới. -->
+    <!-- Vite có thể không ghi lại index.html khi không đổi → chạm vào để lần build sau thấy đã mới. -->
     <Touch Files="$(FrontendRoot)dist\chat-web\browser\index.html;$(FrontendRoot)dist\admin\browser\index.html" ContinueOnError="true" />
   </Target>
 </Project>

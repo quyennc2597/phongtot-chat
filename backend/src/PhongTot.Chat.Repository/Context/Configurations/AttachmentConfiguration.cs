@@ -17,8 +17,8 @@ internal sealed class AttachmentConfiguration : IEntityTypeConfiguration<Attachm
         builder.Property(a => a.ContentType).HasMaxLength(100).IsRequired();
         builder.Property(a => a.OriginalFileName).HasMaxLength(200);
         builder.Property(a => a.Sha256).HasColumnType("binary(32)").IsRequired();
-        builder.Property(a => a.Status).HasColumnType("tinyint").IsRequired();
-        builder.Property(a => a.CreatedAt).IsRequired();
+        builder.Property(a => a.StatusId).HasColumnType("tinyint").IsRequired();
+        builder.Property(a => a.CreatedDate).IsRequired();
 
         builder.HasOne<Conversation>()
             .WithMany()
@@ -57,8 +57,8 @@ internal sealed class AttachmentConfiguration : IEntityTypeConfiguration<Attachm
         builder.HasIndex(a => a.UploaderParticipantId).HasDatabaseName("IX_Attachments_Uploader");
 
         // Job dọn file mồ côi (Pending quá 24h).
-        builder.HasIndex(a => a.CreatedAt)
-            .HasFilter("[Status] = 1")
+        builder.HasIndex(a => a.CreatedDate)
+            .HasFilter("[StatusId] = 1")
             .HasDatabaseName("IX_Attachments_Pending");
     }
 }

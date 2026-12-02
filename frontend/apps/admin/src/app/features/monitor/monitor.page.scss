@@ -1,0 +1,12 @@
+.toggle {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: var(--pt-touch);
+  font-size: var(--pt-fs-sub);
+  color: var(--pt-muted-2);
+}
+
+.toggle input {
+  accent-color: var(--pt-navy);
+}
