@@ -17,8 +17,8 @@
       "preLaunchTask": "app: build (giao diện + .NET)",
       // dotnet.exe đường dẫn tuyệt đối (không phụ thuộc PATH cũ của VS Code), chạy dll của API.
       "program": "C:\\Program Files\\dotnet\\dotnet.exe",
-      "args": ["${workspaceFolder}/backend/src/PhongTot.Chat.Api/bin/Debug/net8.0/PhongTot.Chat.Api.dll"],
-      "cwd": "${workspaceFolder}/backend/src/PhongTot.Chat.Api",
+      "args": ["${workspaceFolder}/Presentations/Chat/bin/Debug/net8.0/Chat.dll"],
+      "cwd": "${workspaceFolder}/Presentations/Chat",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "ASPNETCORE_URLS": "http://localhost:5080"
@@ -38,8 +38,8 @@
       "preLaunchTask": "app: build (giao diện + .NET)",
       // dotnet.exe đường dẫn tuyệt đối (không phụ thuộc PATH cũ của VS Code), chạy dll của API.
       "program": "C:\\Program Files\\dotnet\\dotnet.exe",
-      "args": ["${workspaceFolder}/backend/src/PhongTot.Chat.Api/bin/Debug/net8.0/PhongTot.Chat.Api.dll"],
-      "cwd": "${workspaceFolder}/backend/src/PhongTot.Chat.Api",
+      "args": ["${workspaceFolder}/Presentations/Chat/bin/Debug/net8.0/Chat.dll"],
+      "cwd": "${workspaceFolder}/Presentations/Chat",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "ASPNETCORE_URLS": "http://localhost:5080",
@@ -63,7 +63,7 @@
       "request": "launch",
       "preLaunchTask": "app: run (1 app .NET, không debug)",
       "url": "http://localhost:5080/",
-      "webRoot": "${workspaceFolder}/frontend",
+      "webRoot": "${workspaceFolder}/Presentations/Chat/wwwroot/apps",
       "presentation": { "group": "1-chinh", "order": 3 }
     },
     {
@@ -72,7 +72,7 @@
       "request": "launch",
       "preLaunchTask": "dev: API + chat-web",
       "url": "http://localhost:4200",
-      "webRoot": "${workspaceFolder}/frontend",
+      "webRoot": "${workspaceFolder}/Presentations/Chat/wwwroot/apps",
       "presentation": { "group": "2-tach-rieng", "order": 1 }
     },
     {
@@ -81,7 +81,7 @@
       "request": "launch",
       "preLaunchTask": "dev: all (API + chat-web + admin)",
       "url": "http://localhost:4200",
-      "webRoot": "${workspaceFolder}/frontend",
+      "webRoot": "${workspaceFolder}/Presentations/Chat/wwwroot/apps",
       "presentation": { "group": "2-tach-rieng", "order": 2 }
     },
     {

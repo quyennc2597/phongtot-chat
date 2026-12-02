@@ -34,15 +34,15 @@ esac
 
 # Không đụng file sinh tự động / thư mục build.
 case "$rel" in
-  */node_modules/*|*/bin/*|*/obj/*|*/dist/*|frontend/libs/api-client/*|*/Migrations/*.Designer.cs) exit 0 ;;
+  */node_modules/*|*/bin/*|*/obj/*|*/dist/*|Presentations/Chat/wwwroot/apps/libs/api-client/*|*/Migrations/*.Designer.cs) exit 0 ;;
 esac
 
 log() { printf '[format-on-edit] %s\n' "$*" >&2; }
 
 run_prettier() {
   local bin=""
-  if [ -x "$repo/frontend/node_modules/.bin/prettier" ] && [ "${rel#frontend/}" != "$rel" ]; then
-    bin="$repo/frontend/node_modules/.bin/prettier"
+  if [ -x "$repo/Presentations/Chat/wwwroot/apps/node_modules/.bin/prettier" ] && [ "${rel#Presentations/Chat/wwwroot/apps/}" != "$rel" ]; then
+    bin="$repo/Presentations/Chat/wwwroot/apps/node_modules/.bin/prettier"
   elif [ -x "$repo/node_modules/.bin/prettier" ]; then
     bin="$repo/node_modules/.bin/prettier"
   elif command -v npx >/dev/null 2>&1; then
@@ -66,7 +66,7 @@ find_dotnet() {
 run_dotnet_format() {
   local dn sln
   dn="$(find_dotnet)" || { log "không có dotnet — bỏ qua $rel"; return 0; }
-  sln="backend/PhongTot.Chat.sln"
+  sln="Chat.sln"
   [ -f "$repo/$sln" ] || return 0
   # --no-restore: nhanh; nếu chưa restore thì lỗi -> bỏ qua êm.
   (cd "$repo" && DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
@@ -76,7 +76,7 @@ run_dotnet_format() {
 
 case "$rel" in
   *.ts|*.html|*.scss) run_prettier ;;
-  frontend/*.json|frontend/*/*.json|frontend/**/*.json) run_prettier ;;
+  Presentations/Chat/wwwroot/apps/*.json|Presentations/Chat/wwwroot/apps/**/*.json) run_prettier ;;
   *.cs) run_dotnet_format ;;
 esac
 

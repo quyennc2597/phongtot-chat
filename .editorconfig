@@ -84,7 +84,7 @@ dotnet_diagnostic.S3267.severity = suggestion
 dotnet_diagnostic.IDE0005.severity = warning
 dotnet_diagnostic.IDE0161.severity = error
 
-[backend/tests/**.cs]
+[tests/**.cs]
 # Test: tên method dạng Given_When_Then, không cần hậu tố Async; cho phép _ trong tên
 dotnet_naming_rule.async_methods_end_in_async.severity = none
 dotnet_diagnostic.CA1707.severity = none
@@ -107,6 +107,6 @@ indent_size = 2
 [*.md]
 trim_trailing_whitespace = false
 
-[backend/src/PhongTot.Chat.Repository/Entities/**.cs]
+[Core/Hdy.Core.Domain/Entities/**.cs]
 # EF Core gán giá trị qua private setter bằng reflection
 dotnet_diagnostic.S1144.severity = none

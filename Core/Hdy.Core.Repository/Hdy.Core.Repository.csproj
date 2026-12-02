@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    CORE / REPOSITORY (kiểu cp-pt — D-039): Repositories/<Nghiệp vụ>/I*Repository + *RepositoryImpl, UnitOfWork, Storage.
+    MỌI câu SQL / truy vấn EF chỉ được nằm trong *RepositoryImpl. Không tham chiếu Service / Presentations.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Hdy.Repository</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Hdy.Core.Domain\Hdy.Core.Domain.csproj" />
+    <ProjectReference Include="..\Hdy.Core.Dto\Hdy.Core.Dto.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="Dapper" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Chat.UnitTests" />
+    <InternalsVisibleTo Include="Chat.IntegrationTests" />
+  </ItemGroup>
+</Project>

@@ -9,14 +9,14 @@
   },
   "tasks": [
     {
-      // ADR-0020: build giao diện (bản dev, có màn chọn người dùng mẫu) vào frontend/dist để API phục vụ ở / và /admin/.
+      // ADR-0020: build giao diện (bản dev, có màn chọn người dùng mẫu) vào Presentations/Chat/wwwroot/apps/dist để API phục vụ ở / và /admin/.
       "label": "frontend: build cho app .NET",
       // Chạy qua cmd.exe và TỰ đặt PATH có Node trong câu lệnh: không phụ thuộc PATH cũ của VS Code,
       // không qua PowerShell (tránh ExecutionPolicy chặn profile.ps1 / npm.ps1).
       "type": "process",
       "command": "C:\\Windows\\System32\\cmd.exe",
       "args": ["/d", "/c", "set PATH=C:\\Program Files\\nodejs;%PATH%&& npm run build:host:dev"],
-      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "options": { "cwd": "${workspaceFolder}/Presentations/Chat/wwwroot/apps" },
       "problemMatcher": [],
       "presentation": { "reveal": "silent", "panel": "shared", "clear": true }
     },
@@ -48,14 +48,14 @@
       "type": "process",
       // Đường dẫn tuyệt đối: VS Code mở trước khi cài .NET sẽ không thấy "dotnet" trong PATH.
       "command": "C:\\Program Files\\dotnet\\dotnet.exe",
-      "args": ["build", "${workspaceFolder}/backend/PhongTot.Chat.sln"],
+      "args": ["build", "${workspaceFolder}/Chat.sln"],
       "group": "build",
       "problemMatcher": "$msCompile"
     },
     {
       "label": "backend: run (SQLEXPRESS)",
       "type": "shell",
-      "command": "dotnet run --project backend/src/PhongTot.Chat.Api",
+      "command": "dotnet run --project Presentations/Chat",
       "options": {
         "env": {
           "PATH": "C:\\Program Files\\dotnet;${env:PATH}",
@@ -75,7 +75,7 @@
       // Lưu ý: hội thoại gắn TÒA NHÀ sẽ gọi /Building/Detail → pfr ghi lượt xem.
       "label": "backend: run (SQLEXPRESS, phòng pfr thật)",
       "type": "shell",
-      "command": "dotnet run --project backend/src/PhongTot.Chat.Api",
+      "command": "dotnet run --project Presentations/Chat",
       "options": {
         "env": {
           "PATH": "C:\\Program Files\\dotnet;${env:PATH}",
@@ -97,14 +97,14 @@
       "type": "process",
       "command": "C:\\Windows\\System32\\cmd.exe",
       "args": ["/d", "/c", "set PATH=C:\\Program Files\\nodejs;%PATH%&& npm install"],
-      "options": { "cwd": "${workspaceFolder}/frontend" }
+      "options": { "cwd": "${workspaceFolder}/Presentations/Chat/wwwroot/apps" }
     },
     {
       "label": "frontend: chat-web (4200)",
       "type": "process",
       "command": "C:\\Windows\\System32\\cmd.exe",
       "args": ["/d", "/c", "set PATH=C:\\Program Files\\nodejs;%PATH%&& npm run start:chat-web"],
-      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "options": { "cwd": "${workspaceFolder}/Presentations/Chat/wwwroot/apps" },
       "isBackground": true,
       "problemMatcher": {
         "owner": "vite",
@@ -118,7 +118,7 @@
       "type": "process",
       "command": "C:\\Windows\\System32\\cmd.exe",
       "args": ["/d", "/c", "set PATH=C:\\Program Files\\nodejs;%PATH%&& npm run start:admin"],
-      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "options": { "cwd": "${workspaceFolder}/Presentations/Chat/wwwroot/apps" },
       "isBackground": true,
       "problemMatcher": {
         "owner": "vite",

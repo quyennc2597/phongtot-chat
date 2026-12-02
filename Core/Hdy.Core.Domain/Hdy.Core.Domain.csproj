@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    CORE / DOMAIN (kiểu cp-pt — D-039): Entities (+ AuditableEntity), ValueObjects, Exceptions nghiệp vụ,
+    EntityMaps (cấu hình EF), ChatDbContext, dữ liệu mẫu dev (Seed). KHÔNG có EF migrations: thay đổi DB = script SQL trong dbchanglog/.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Hdy.Domain</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Hdy.Core.Common\Hdy.Core.Common.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hdy.Core.Repository" />
+    <InternalsVisibleTo Include="Chat.UnitTests" />
+    <InternalsVisibleTo Include="Chat.IntegrationTests" />
+  </ItemGroup>
+</Project>

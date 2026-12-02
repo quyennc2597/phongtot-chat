@@ -1,6 +1,6 @@
 ---
 description: Backend .NET 8 — tham chiếu AGENTS.md mục 1–3, 5–7
-globs: backend/**/*.cs,backend/**/*.csproj,Directory.*.props
+globs: Core/**/*.cs,Business/**/*.cs,Presentations/Chat/**/*.cs,tests/**/*.cs,**/*.csproj,Directory.*.props
 alwaysApply: false
 ---
 Áp dụng @AGENTS.md (Kiến trúc, Bảo mật, Database, Test). Không lặp lại quy tắc ở đây.
@@ -8,7 +8,7 @@ alwaysApply: false
 Lệnh:
 ```bash
 export PATH="/c/Program Files/dotnet:$PATH"
-dotnet build backend/PhongTot.Chat.sln -warnaserror
-dotnet format backend/PhongTot.Chat.sln --verify-no-changes
-dotnet test backend/PhongTot.Chat.sln
+dotnet build Chat.sln -warnaserror
+dotnet format Chat.sln --verify-no-changes
+dotnet test Chat.sln
 ```

@@ -1,5 +1,5 @@
 /*
-  Truy vấn đọc chính của DapperReadDb (backend/src/PhongTot.Chat.Infrastructure/ReadDb/DapperReadDb.cs)
+  Truy vấn đọc chính của DapperReadDb (nay ở Core/Hdy.Core.Repository/Repositories/*)
   dạng chạy tay được trong SSMS, kèm nhận xét execution plan dự kiến.
   Đã chạy thật trên SQL Server Express 2022 với dữ liệu seed (19/11/2026) — đúng kết quả; plan nhận xét theo
   thiết kế index (dữ liệu seed quá nhỏ để đo thời gian). Khi có dữ liệu tải thật: SET STATISTICS IO ON và so sánh.

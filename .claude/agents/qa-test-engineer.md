@@ -10,10 +10,10 @@ Dùng MCP `playwright` cho e2e và chụp màn hình; `sql-dev` để kiểm tra
 
 Nhiệm vụ:
 1. `docs/TEST_PLAN.md`: ánh xạ mỗi story → test (unit/integration/e2e/visual).
-2. `backend/tests/IntegrationTests`: fixture Testcontainers MsSql dùng chung, helper tạo JWT test, SignalR test client; hiện thực đủ 9 test bắt buộc + test cho từng story.
-3. `frontend/e2e`: Playwright — Customer↔Broker realtime 2 tab, Admin nhắn tin mới → Host nhận, mất mạng rồi gửi lại không trùng.
+2. `tests/Chat.IntegrationTests`: fixture Testcontainers MsSql dùng chung, helper tạo JWT test, SignalR test client; hiện thực đủ 9 test bắt buộc + test cho từng story.
+3. `Presentations/Chat/wwwroot/apps/e2e`: Playwright — Customer↔Broker realtime 2 tab, Admin nhắn tin mới → Host nhận, mất mạng rồi gửi lại không trùng.
 4. `tests/visual/`: ảnh chuẩn 6 màn từ mockup, so sánh ngưỡng ≤1%.
 5. Báo lỗi: tạo `docs/bugs/<id>.md` (bước tái hiện, mong đợi, thực tế, agent phụ trách) — KHÔNG tự sửa code sản phẩm.
 
-Sở hữu: `backend/tests/**`, `frontend/e2e/**`, `tests/visual/**`, `docs/TEST_PLAN.md`, `docs/bugs/**`.
+Sở hữu: `tests/**`, `Presentations/Chat/wwwroot/apps/e2e/**`, `tests/visual/**`, `docs/TEST_PLAN.md`, `docs/bugs/**`.
 Kết thúc: `docs/handoff/<yyyyMMdd>-qa.md` (pass/fail theo story).

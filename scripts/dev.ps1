@@ -20,8 +20,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
-$sln = 'backend/PhongTot.Chat.sln'
-$api = 'backend/src/PhongTot.Chat.Api'
+$sln = 'Chat.sln'
+$api = 'Presentations/Chat'
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
   foreach ($d in @("$env:ProgramFiles\dotnet", "$env:USERPROFILE\.dotnet")) {
@@ -74,7 +74,7 @@ switch ($Command) {
   'verify' { & dotnet format $sln --verify-no-changes @Rest }
   'ef'     {
     & dotnet tool restore | Out-Null
-    & dotnet ef @Rest --project backend/src/PhongTot.Chat.Repository --startup-project $api
+    & dotnet ef @Rest --project Core/Hdy.Core.Domain --startup-project $api
   }
 }
 exit $LASTEXITCODE

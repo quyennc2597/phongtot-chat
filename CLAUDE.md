@@ -5,18 +5,23 @@
 - Đặc tả: `PROMPT_PhongTot_Chat.md` · Quyết định ghi đè đặc tả: `docs/DECISIONS.md`, `docs/adr/` (vd. **.NET 8** thay .NET 10)
 - Kiến trúc: `docs/ARCHITECTURE.md` · Team & vùng sở hữu: `docs/TEAM.md` · Bàn giao: `docs/handoff/`
 
+## Cấu trúc (kiểu cp-pt — D-039, ADR-0028)
+
+`Chat.sln`: `Core/Hdy.Core.{Common,Domain,Dto,Repository}` · `Business/Hdy.Service` · `Presentations/Chat` (web + `wwwroot/apps` = mã nguồn Vue) · `tests/Chat.*`.
+Thay đổi DB: script SQL viết tay trong `dbchanglog/` (không EF migrations) — `docs/database/README.md`.
+
 ## Lệnh build / test
 
 ```bash
 export PATH="/c/Program Files/dotnet:$PATH"   # máy dev: dotnet không có trong PATH
 
-dotnet build backend/PhongTot.Chat.sln -warnaserror
-dotnet format backend/PhongTot.Chat.sln --verify-no-changes
-dotnet test backend/PhongTot.Chat.sln          # integration test cần Docker
-dotnet run --project backend/src/PhongTot.Chat.Api
+dotnet build Chat.sln -warnaserror
+dotnet format Chat.sln --verify-no-changes
+dotnet test Chat.sln                           # integration test cần Docker
+dotnet run --project Presentations/Chat
 
-cd frontend && npm run lint && npm run typecheck && npm test && npm run build && npm run stylelint   # Vue 3 + Vite (ADR-0026)
-cd frontend && npm run gen:api                 # sinh lại libs/api-client (NSwag, env OPENAPI_URL) — không sửa tay
+cd Presentations/Chat/wwwroot/apps && npm run lint && npm run typecheck && npm test && npm run build && npm run stylelint   # Vue 3 + Vite (ADR-0026)
+cd Presentations/Chat/wwwroot/apps && npm run gen:api                 # sinh lại libs/api-client (NSwag, env OPENAPI_URL) — không sửa tay
 ```
 
 ## Gọi team

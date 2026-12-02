@@ -9,18 +9,18 @@ setlocal
 set "PATH=C:\Program Files\dotnet;C:\Program Files\nodejs;%PATH%"
 set "ROOT=%~dp0.."
 if "%PORT%"=="" set "PORT=5080"
-set "API=%ROOT%\backend\src\PhongTot.Chat.Api"
+set "API=%ROOT%\Presentations\Chat"
 
 echo.
 echo ================= PHONG TOT CHAT =================
 echo   Cong: %PORT%
 echo ==================================================
 
-REM --- Cong dang bi giu? Neu la ban Phong Tot Chat cu (PhongTot.Chat.Api) thi tu tat; app khac thi bao loi. ---
+REM --- Cong dang bi giu? Neu la ban Phong Tot Chat cu (Chat.dll / PhongTot.Chat.Api) thi tu tat; app khac thi bao loi. ---
 netstat -ano -p tcp | findstr LISTENING | findstr /c:":%PORT% " >nul
 if not errorlevel 1 (
   echo [i] Cong %PORT% dang bi giu - kiem tra co phai Phong Tot Chat cu khong...
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "$c = Get-NetTCPConnection -LocalPort %PORT% -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not $c) { exit 0 }; $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $c.OwningProcess); if ($p.CommandLine -match 'PhongTot\.Chat\.Api') { Write-Output ('[i] Tat ban cu (pid ' + $p.ProcessId + ')'); Stop-Process -Id $p.ProcessId -Force; Start-Sleep -Milliseconds 800; exit 0 } else { Write-Output ('[LOI] Cong %PORT% bi chuong trinh khac chiem: ' + $p.Name + ' (pid ' + $p.ProcessId + ')'); exit 1 }"
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "$c = Get-NetTCPConnection -LocalPort %PORT% -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not $c) { exit 0 }; $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $c.OwningProcess); if ($p.CommandLine -match 'PhongTot\.Chat\.Api|Presentations\\Chat|\\Chat\.dll') { Write-Output ('[i] Tat ban cu (pid ' + $p.ProcessId + ')'); Stop-Process -Id $p.ProcessId -Force; Start-Sleep -Milliseconds 800; exit 0 } else { Write-Output ('[LOI] Cong %PORT% bi chuong trinh khac chiem: ' + $p.Name + ' (pid ' + $p.ProcessId + ')'); exit 1 }"
   if errorlevel 1 exit /b 1
 )
 
@@ -29,7 +29,7 @@ where dotnet >nul 2>nul || (echo [LOI] Khong thay .NET SDK ^(C:\Program Files\do
 
 echo.
 echo [1/3] Build giao dien (chat-web + admin, ban dev)...
-pushd "%ROOT%\frontend"
+pushd "%ROOT%\Presentations\Chat\wwwroot\apps"
 if not exist node_modules (
   call npm install || goto :fail
 )
@@ -50,7 +50,7 @@ echo   (Doi dong "Now listening on" ben duoi roi mo trinh duyet)
 echo ==================================================
 cd /d "%API%"
 REM Cau hinh (chuoi ket noi DB, khoa dev...) lay tu appsettings.Development.json - khong truyen o day.
-dotnet bin\Debug\net8.0\PhongTot.Chat.Api.dll --environment Development --urls http://localhost:%PORT%
+dotnet bin\Debug\net8.0\Chat.dll --environment Development --urls http://localhost:%PORT%
 exit /b %errorlevel%
 
 :fail

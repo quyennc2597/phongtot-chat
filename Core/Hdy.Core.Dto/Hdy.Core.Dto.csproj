@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- CORE / DTO (kiểu cp-pt — D-039): Models trả cho client (DTO, kết quả báo cáo…). -->
+  <PropertyGroup>
+    <RootNamespace>Hdy.Dto</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Hdy.Core.Domain\Hdy.Core.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -79,7 +79,7 @@ node pfr-stub.mjs 5090
 $env:ASPNETCORE_ENVIRONMENT='Development'; $env:ASPNETCORE_URLS='http://localhost:5081'
 $env:ConnectionStrings__ChatDb='Server=.\SQLEXPRESS;Database=PhongTotChat;Trusted_Connection=True;TrustServerCertificate=True'
 $env:PhongTot__UseRealRoomCatalog='true'; $env:PhongTot__ApiBaseUrl='http://localhost:5090'
-dotnet run --project ../../backend/src/PhongTot.Chat.Api --no-launch-profile
+dotnet run --project ../../Presentations/Chat --no-launch-profile
 # 3) chat-web ở 4201 proxy tới 5081
 cd ../../frontend; npx.cmd ng serve chat-web --port 4201 --proxy-config ../tools/e2e-realtime/proxy.test.json
 # 4) chạy test

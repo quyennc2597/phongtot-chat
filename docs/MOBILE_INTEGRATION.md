@@ -2,7 +2,7 @@
 
 Dành cho đội React Native của 3 app: **Khách** (PFR), **Pro / môi giới** (PFP), **Host / chủ nhà** (PFH).
 Chat được viết một lần bằng Angular (`chat-web`, domain `https://chat.phongtot.com`) và nhúng vào app qua `react-native-webview`.
-Hai bên nói chuyện qua hợp đồng **pt-bridge** (`frontend/libs/pt-bridge`, PROMPT mục 12).
+Hai bên nói chuyện qua hợp đồng **pt-bridge** (`Presentations/Chat/wwwroot/apps/libs/pt-bridge`, PROMPT mục 12).
 Mẫu code copy được: [`samples/react-native/`](../samples/react-native/README.md).
 
 ---
@@ -29,7 +29,7 @@ Quy tắc:
 
 ---
 
-## 2. Hợp đồng sự kiện (tóm tắt — nguồn chuẩn: `frontend/libs/pt-bridge/src/types.ts`)
+## 2. Hợp đồng sự kiện (tóm tắt — nguồn chuẩn: `Presentations/Chat/wwwroot/apps/libs/pt-bridge/src/types.ts`)
 
 **Native → Web** (native gửi bằng `webViewRef.current.injectJavaScript(encodeNativeToWeb(msg))`)
 

@@ -14,7 +14,7 @@
 
 Cấu hình máy chủ — chọn một trong hai:
 - **File** (IIS / chạy exe trên Windows): chép `appsettings.Production.template.json` (có sẵn trong bản publish) thành `appsettings.Production.json`
-  cùng thư mục với `PhongTot.Chat.Api.exe` rồi điền. Bản publish **không** mang file này nên chép bản mới lên không đè cấu hình thật;
+  cùng thư mục với `Chat.exe` rồi điền. Bản publish **không** mang file này nên chép bản mới lên không đè cấu hình thật;
   file nằm trong `.gitignore`, không commit.
 - **Biến môi trường** như bảng dưới.
 
@@ -44,8 +44,8 @@ Biến môi trường (dấu `__` = cấp con trong cấu hình .NET):
 
 | Lệnh | Chế độ |
 |---|---|
-| `docker compose up -d --build` | **Production** (mặc định an toàn): `/dev/token` tắt, Swagger/Hangfire dashboard tắt, không tự migrate/seed |
-| `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` | **Development** cục bộ: migrate + seed, `DevAuth__Enabled=true`, `PhongTot__UseFake=true`, Swagger/Scalar, Hangfire dashboard; khoá lấy từ `DEV_JWT_SIGNING_KEY`/`DEV_FILES_URL_SIGNING_KEY` (bắt buộc tiền tố `DEV-ONLY-`) |
+| `docker compose up -d --build` | **Production** (mặc định an toàn): `/dev/token` tắt, Swagger/Hangfire dashboard tắt, không tự tạo schema/seed |
+| `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` | **Development** cục bộ: DB trống → tạo schema + seed, `DevAuth__Enabled=true`, `PhongTot__UseFake=true`, Swagger/Scalar, Hangfire dashboard; khoá lấy từ `DEV_JWT_SIGNING_KEY`/`DEV_FILES_URL_SIGNING_KEY` (bắt buộc tiền tố `DEV-ONLY-`) |
 | `scripts/dev.ps1` / `scripts/dev.sh` | Development ngoài docker, cùng quy tắc `DEV-ONLY-` (không đọc `JWT_SIGNING_KEY`) |
 
 - Cổng SQL (1433) và API (8080) chỉ bind `127.0.0.1` — không lộ ra LAN/Wi-Fi.
@@ -69,16 +69,15 @@ Client tự kết nối lại SignalR và gọi `GET /api/sync?lastMessageId=` n
    stylelint, test frontend; build `-warnaserror`, format, unit test backend; integration test nếu Docker chạy), lỗi là dừng, đạt mới
    publish → thư mục + zip trong `artifacts\`. (VS → Publish → `FolderProfile` không tự kiểm tra.)
 2. Sao lưu: `scripts/backup/backup-sql.sh full` (hoặc `.ps1 -Kind Full`).
-3. Migration: tạo script idempotent từ máy build rồi chạy trên DB production (không để app tự migrate ở Production):
+3. Thay đổi DB (D-039, không có EF migrations): chạy lần lượt các script **mới** trong `dbchanglog/` (theo số thứ tự, chưa chạy ở
+   môi trường này) — DB mới tinh chạy `000_baseline.sql`. App ở Production KHÔNG tự tạo / sửa schema.
    ```bash
-   dotnet ef migrations script --idempotent -o migrate.sql \
-     --project backend/src/PhongTot.Chat.Repository --startup-project backend/src/PhongTot.Chat.Api
-   sqlcmd -S <server> -d PhongTotChat -i migrate.sql -b
+   sqlcmd -S <server> -d PhongTotChat -i dbchanglog/<số>_<tên>.sql -b
    ```
-4. Publish: `dotnet publish backend/src/PhongTot.Chat.Api -c Release -o /opt/phongtot-chat/releases/<ver>` (tự build giao diện vào `wwwroot/` — chat-web ở `/`, admin ở `/admin/`, ADR-0020; máy build cần Node ≥ 22.12) rồi đổi symlink `current` (Linux) / thả `app_offline.htm` → chép → xoá `app_offline.htm` (IIS).
+4. Publish: `dotnet publish Presentations/Chat -c Release -o /opt/phongtot-chat/releases/<ver>` (tự build giao diện vào `wwwroot/` — chat-web ở `/`, admin ở `/admin/`, ADR-0020; máy build cần Node ≥ 22.12) rồi đổi symlink `current` (Linux) / thả `app_offline.htm` → chép → xoá `app_offline.htm` (IIS).
 5. Restart: `systemctl restart phongtot-chat` (Linux) / recycle App Pool (IIS).
 6. Kiểm tra: `curl -fsS https://chat.phongtot.com/health/ready`; mở chat-web, gửi 1 tin thử 2 tab.
-7. Rollback: trỏ lại release trước + (nếu migration phá vỡ) khôi phục DB theo mục 6.
+7. Rollback: trỏ lại release trước + (nếu script DB phá vỡ) khôi phục DB theo mục 6.
 
 Unit systemd mẫu (`/etc/systemd/system/phongtot-chat.service`):
 ```ini
@@ -87,7 +86,7 @@ Description=Phong Tot Chat API
 After=network.target
 [Service]
 WorkingDirectory=/opt/phongtot-chat/current
-ExecStart=/usr/bin/dotnet /opt/phongtot-chat/current/PhongTot.Chat.Api.dll
+ExecStart=/usr/bin/dotnet /opt/phongtot-chat/current/Chat.dll
 EnvironmentFile=/etc/phongtot-chat/env       # chmod 600, chứa secret
 Environment=ASPNETCORE_URLS=http://127.0.0.1:5080
 User=phongtot-chat

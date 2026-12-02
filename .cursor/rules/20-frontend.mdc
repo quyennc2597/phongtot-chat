@@ -1,12 +1,12 @@
 ---
 description: Frontend Angular — tham chiếu AGENTS.md mục 4–7
-globs: frontend/**/*.ts,frontend/**/*.html,frontend/**/*.scss
+globs: Presentations/Chat/wwwroot/apps/**/*.ts,Presentations/Chat/wwwroot/apps/**/*.html,Presentations/Chat/wwwroot/apps/**/*.scss
 alwaysApply: false
 ---
 Áp dụng @AGENTS.md (Frontend, Test, Cấm). Không lặp lại quy tắc ở đây.
-Không sửa `frontend/libs/api-client` (sinh bằng `npm run gen:api`).
+Không sửa `Presentations/Chat/wwwroot/apps/libs/api-client` (sinh bằng `npm run gen:api`).
 
-Lệnh (trong `frontend/`):
+Lệnh (trong `Presentations/Chat/wwwroot/apps/`):
 ```bash
 npm run lint && npm test && npm run build
 npm run stylelint

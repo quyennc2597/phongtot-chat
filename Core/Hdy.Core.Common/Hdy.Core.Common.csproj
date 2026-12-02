@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    CORE / COMMON (cấu trúc kiểu cp-pt — D-039): enum, hằng số, helper dùng chung mọi tầng (DbTime, AuditUser).
+    Không tham chiếu project nào khác.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Hdy.Common</RootNamespace>
+  </PropertyGroup>
+</Project>

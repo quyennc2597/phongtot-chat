@@ -13,11 +13,10 @@ dist/
 .nx/
 coverage/
 # Runtime data
-backend/src/PhongTot.Chat.Api/logs/
-backend/src/PhongTot.Chat.Api/App_Data/
+Presentations/Chat/logs/
+Presentations/Chat/App_Data/
 # Neo vào gốc: `storage/` trần sẽ nuốt cả mã nguồn `Repository/Storage`, `Integrations/Storage` (CI đỏ).
 /storage/
-/backend/storage/
 *.log
 # Secrets
 .env
@@ -38,7 +37,9 @@ publish/
 artifacts/
 efbundle*
 migrate*.sql
-backend/src/PhongTot.Chat.Api/wwwroot/
+# wwwroot của project web: chỉ mã nguồn Vue (apps/) được commit; bản build giao diện chép vào lúc publish.
+Presentations/Chat/wwwroot/*
+!Presentations/Chat/wwwroot/apps/
 .idea/
 # Chứng chỉ / khóa
 *.pfx

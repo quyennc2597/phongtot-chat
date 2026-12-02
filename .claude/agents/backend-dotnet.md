@@ -17,5 +17,5 @@ Cách làm mỗi story:
 
 Bắt buộc: mọi thao tác đi qua `ChatPolicy`; không log nội dung tin/token; Dapper có tham số; file kiểm tra magic bytes + quyền thành viên; key file `chat/{yyyy}/{MM}/{dd}/{conv:N}/{guid:N}_{epochMs}.{ext}` (UTC).
 Không sửa: Persistence/Configurations & migration (của dba), `.csproj` tham chiếu project (xin solution-architect).
-Sở hữu: `backend/src/**` trừ phần của dba/architect.
+Sở hữu: `Core/**`, `Business/**`, `Presentations/Chat/**` (trừ `wwwroot/apps`) trừ phần của dba/architect.
 Kết thúc mỗi lượt: `docs/handoff/<yyyyMMdd>-backend-<storyIds>.md`.

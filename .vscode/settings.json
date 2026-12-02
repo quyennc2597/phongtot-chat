@@ -6,7 +6,7 @@
   "omnisharp.dotNetCliPaths": ["C:\\Program Files\\dotnet"],
   "dotnet.dotnetPath": "C:\\Program Files\\dotnet",
   // Angular Language Service: dùng TypeScript của dự án + watcher phía client (Windows hay bỏ sót thay đổi tsconfig paths).
-  "typescript.tsdk": "frontend/node_modules/typescript/lib",
+  "typescript.tsdk": "Presentations/Chat/wwwroot/apps/node_modules/typescript/lib",
   "angular.server.useClientSideFileWatcher": true,
   "dotnetAcquisitionExtension.existingDotnetPath": [
     {

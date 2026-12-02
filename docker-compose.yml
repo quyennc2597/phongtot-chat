@@ -42,7 +42,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: backend/src/PhongTot.Chat.Api/Dockerfile
+      dockerfile: Presentations/Chat/Dockerfile
     image: phongtot-chat/api:local
     container_name: phongtot-chat-api
     depends_on:

@@ -12,8 +12,8 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo"
-sln="backend/PhongTot.Chat.sln"
-api="backend/src/PhongTot.Chat.Api"
+sln="Chat.sln"
+api="Presentations/Chat"
 
 if ! command -v dotnet >/dev/null 2>&1; then
   for d in "/c/Program Files/dotnet" "/usr/share/dotnet" "/usr/local/share/dotnet" "$HOME/.dotnet"; do
@@ -62,6 +62,6 @@ case "$cmd" in
   format) exec dotnet format "$sln" "$@" ;;
   verify) exec dotnet format "$sln" --verify-no-changes "$@" ;;
   ef)     dotnet tool restore >/dev/null
-          exec dotnet ef "$@" --project backend/src/PhongTot.Chat.Repository --startup-project "$api" ;;
+          exec dotnet ef "$@" --project Core/Hdy.Core.Domain --startup-project "$api" ;;
   *) echo "Lệnh không hợp lệ: $cmd (api|watch|up|build|test|format|verify|ef)" >&2; exit 2 ;;
 esac

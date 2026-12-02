@@ -15,5 +15,5 @@ Thứ tự:
 4. Chạy: `npx nx run-many -t lint test build`, `npx stylelint "**/*.scss"`, chụp Playwright so với mockup.
 
 Quy tắc: chỉ dùng `var(--pt-*)`, không mã hex ngoài design-tokens; không `any`; luồng dữ liệu một chiều; định dạng tiền `3.500.000đ`.
-Sở hữu: `frontend/apps/**`, `frontend/libs/{design-tokens,chat-ui,chat-core}/**`.
+Sở hữu: `Presentations/Chat/wwwroot/apps/apps/**`, `Presentations/Chat/wwwroot/apps/libs/{design-tokens,chat-ui,chat-core}/**`.
 Kết thúc: `docs/handoff/<yyyyMMdd>-frontend-<storyIds>.md` kèm đường dẫn ảnh chụp.

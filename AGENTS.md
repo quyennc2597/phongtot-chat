@@ -18,13 +18,20 @@
 
 ## 1. Kiến trúc (PROMPT 2A) — test kiến trúc kiểm tra bằng NetArchTest
 
-3 lớp kiểu pfr-api (ADR-0019, thay Clean Architecture 4 lớp):
+Cấu trúc kiểu cp-pt (D-039 / ADR-0028; trước đó 3 lớp ADR-0019). Solution `Chat.sln` ở gốc repo:
 ```
-Api (Presentation) ──► Service (Business) ──► Repository (Data)
+1.Core           Core/Hdy.Core.Common      (Hdy.Common)      enum, hằng số, DbTime, AuditUser — không phụ thuộc gì
+                 Core/Hdy.Core.Domain      (Hdy.Domain)      Entities, ValueObjects, Exceptions, EntityMaps, Context/ChatDbContext, Seed
+                 Core/Hdy.Core.Dto         (Hdy.Dto)         Models (DTO đọc, báo cáo)
+                 Core/Hdy.Core.Repository  (Hdy.Repository)  Repositories/<Feature>/I<Feature>Repository + Impl, IUnitOfWork, Storage
+2.Business       Business/Hdy.Service      (Hdy.Service)     nghiệp vụ
+3.Presentations  Presentations/Chat        (Chat)            Minimal API, Hub, Auth + wwwroot/apps (mã nguồn Vue)
+4.Tests          tests/Chat.UnitTests, tests/Chat.IntegrationTests
+Chiều phụ thuộc: Chat ──► Hdy.Service ──► Hdy.Repository ──► Hdy.Dto ──► Hdy.Domain ──► Hdy.Common
 ```
-- **Repository** (`PhongTot.Chat.Repository`): Entities/Enums/ValueObjects (giữ hành vi, `DomainException` + mã), `Context/ChatDbContext` + Configurations + Migrations + Seed, `Models/*` (DTO đọc), `Storage/*`, `Repositories/<Feature>/I<Feature>Repository` + `<Feature>RepositoryImpl`, `IUnitOfWork`. **Mọi SQL / truy vấn EF chỉ nằm trong `*RepositoryImpl`** (ghi EF Core, đọc nặng Dapper). Không tham chiếu Service/Api.
-- **Service** (`PhongTot.Chat.Service`): `I<Feature>Service` + `<Feature>Service` (`sealed partial`, mỗi file một nhóm use case, constructor ở `<Feature>Service.cs`), `ChatPolicy`, Validators, `Common/Result/Actor`, `Abstractions/` (cổng: `IClock`, `IRealtimeNotifier`, `IUserDirectory`…), `Integrations/` (pfr-api, FCM, Hangfire, presence). Chỉ dùng `I*Repository` + `IUnitOfWork` — **không** EF Core, Dapper, SqlClient, SignalR. DI: `services.AddChatService(config, env)` (gọi `AddChatRepository`).
-- **Api**: chỉ tham chiếu Service; inject `I<Feature>Service`. **Không** dùng `ChatDbContext`, Dapper, `SqlConnection`, `I*Repository`. Ngoại lệ có kiểm soát: `SignalRNotifier : IRealtimeNotifier` nằm ở Api vì cần `IHubContext<ChatHub>` (ADR-0005).
+- **Core** (`Hdy.Core.*`): Entities giữ hành vi (`DomainException` + mã), kế thừa `AuditableEntity` (D-035); `ChatDbContext` + EntityMaps; `Models/*` (DTO đọc); `Repositories/<Feature>/I<Feature>Repository` + `<Feature>RepositoryImpl`, `IUnitOfWork`, `Storage/*`. **Mọi SQL / truy vấn EF chỉ nằm trong `*RepositoryImpl`** (ghi EF Core, đọc nặng Dapper). Core không tham chiếu Business / Presentations.
+- **Service** (`Hdy.Service`): `I<Feature>Service` + `<Feature>Service` (`sealed partial`, mỗi file một nhóm use case, constructor ở `<Feature>Service.cs`), `ChatPolicy`, Validators, `Common/Result/Actor`, `Abstractions/` (cổng: `IClock`, `IRealtimeNotifier`, `IUserDirectory`…), `Integrations/` (pfr-api, FCM, Hangfire, presence). Chỉ dùng `I*Repository` + `IUnitOfWork` — **không** EF Core, Dapper, SqlClient, SignalR. DI: `services.AddChatService(config, env)` (gọi `AddChatRepository`).
+- **Presentations/Chat** (Api): csproj chỉ tham chiếu `Hdy.Service`; inject `I<Feature>Service`. **Không** dùng `ChatDbContext`, Dapper, `SqlConnection`, `I*Repository`. Ngoại lệ có kiểm soát: `SignalRNotifier : IRealtimeNotifier` nằm ở Api vì cần `IHubContext<ChatHub>` (ADR-0005).
 - **Method service = một use case cũ**: `<Tên>Async(Actor actor, TCommand cmd, CancellationToken ct)` trả `Result<T>`; record `Command`/`Query` + `Validator` (FluentValidation) giữ trong file của use case. **Không MediatR.**
 - **Không viết logic (kể cả logic quyền) trong Hub, Endpoint hay callback hạ tầng** — gồm Hub `Typing`/`JoinConversation`, tus `OnBeforeCreate`/`OnFileComplete`, Hangfire job. Chúng chỉ lấy `Actor` (qua `ICurrentUser`), gọi `I<Feature>Service`, map `Result` → HTTP/ProblemDetails (có `code`) hoặc `HubException`.
 - **Mọi thay đổi aggregate nằm TRONG lambda `ExecuteInTransactionAsync`**, lambda bắt đầu bằng `ClearTracking()` + tải lại aggregate + kiểm tra lại policy (an toàn khi retry — ADR-0013).
@@ -54,11 +61,11 @@ Api (Presentation) ──► Service (Business) ──► Repository (Data)
 
 ## 3. Database
 
-- Mọi thay đổi schema qua **EF Core migration** có tên có nghĩa (`AddMessageReports`, không `Update1`). **Không sửa migration đã merge.**
-- Quy ước: schema `chat`, `NVARCHAR`, `DATETIME2(3)` UTC, enum `TINYINT`, JSON `NVARCHAR(MAX)` + `CHECK (ISJSON(col)=1)`.
+- **KHÔNG dùng EF migrations** (D-039, giống cp-pt). Mọi thay đổi schema = **script SQL viết tay** đánh số kế tiếp trong `dbchanglog/` (`002_Messages_Add_X.sql`…, chạy lại được, có diễn giải MS_Description nếu là cột mã) **và** sửa entity / EntityMaps cho khớp. **Không sửa script đã chạy ở môi trường thật** — sai thì viết script mới. Hướng dẫn: `docs/database/README.md`.
+- Quy ước: schema `dbo`; mọi bảng có `CreatedBy/CreatedDate/UpdatedBy/UpdatedDate/IsDeleted` (khai báo một chỗ ở `AuditableEntity`, D-035); cột trạng thái `StatusId`, cột loại `TypeId` + MS_Description (D-037); `NVARCHAR`; giờ lưu = giờ máy chủ, code dùng UTC (`DbTime`); enum `TINYINT`; JSON `NVARCHAR(MAX)` + `CHECK (ISJSON(col)=1)`.
 - Danh sách dùng **keyset** (`WHERE Id < @before ORDER BY Id DESC`), **cấm OFFSET**.
 - **Không gọi DB trong vòng lặp (N+1)** — gom bằng `IN`/TVP/JOIN.
-- Chỉ `dba-sqlserver` sửa `PhongTot.Chat.Repository/Context/**`, `PhongTot.Chat.Repository/Repositories/**`. Lệnh migration: `dotnet ef migrations add <Tên> --project src/PhongTot.Chat.Repository --startup-project src/PhongTot.Chat.Api --output-dir Context/Migrations` (chạy trong `backend/`, sau `dotnet tool restore`).
+- Chỉ `dba-sqlserver` sửa `Core/Hdy.Core.Domain/Context/**`, `Core/Hdy.Core.Domain/EntityMaps/**`, `Core/Hdy.Core.Repository/Repositories/**`, `dbchanglog/**`. Đối chiếu script với model: `dotnet ef dbcontext script --project Core/Hdy.Core.Domain --startup-project Presentations/Chat` (sau `dotnet tool restore`). Dev / integration test: DB trống → app tự tạo schema từ entity (`EnsureCreated`).
 
 ## 4. Frontend
 
@@ -69,11 +76,11 @@ Api (Presentation) ──► Service (Business) ──► Repository (Data)
 - **Không dùng `any`.** Mọi đăng ký sự kiện huỷ khi unmount (`onUnmounted`/`effect` trong setup tự dừng). Không gọi API trong component presentational.
 - Không thư viện UI lớn (Vuetify, Element Plus, PrimeVue…). Phần chat dùng chung đặt ở `libs/chat-feature` (`PtChatThread`) — sửa một chỗ, mọi app được sửa.
 - Trong WebView token lấy qua `pt-bridge` (`auth:token`), không đọc từ URL, không lưu localStorage.
-- Ranh giới lib bằng `no-restricted-imports` trong `frontend/eslint.config.js` (ADR-0026): chat-ui không import chat-core/api-client/pt-bridge; chat-core không import chat-ui/app/`.vue`; design-tokens không import gì; chat-web không import `apps/admin`.
+- Ranh giới lib bằng `no-restricted-imports` trong `Presentations/Chat/wwwroot/apps/eslint.config.js` (ADR-0026): chat-ui không import chat-core/api-client/pt-bridge; chat-core không import chat-ui/app/`.vue`; design-tokens không import gì; chat-web không import `apps/admin`.
 
 ## 5. Test
 
-- Use case mới → **unit test** (`backend/tests/PhongTot.Chat.UnitTests`).
+- Use case mới → **unit test** (`tests/Chat.UnitTests`).
 - Endpoint hoặc Hub mới → **integration test** (Testcontainers MsSql + SignalR client).
 - Sửa bug → kèm test tái hiện bug.
 - `ArchitectureTests` (NetArchTest) phải luôn xanh.
@@ -94,13 +101,13 @@ $env:PATH = "C:\Program Files\dotnet;$env:PATH"
 
 Backend (chạy từ gốc repo):
 ```bash
-dotnet build backend/PhongTot.Chat.sln -warnaserror
-dotnet format backend/PhongTot.Chat.sln --verify-no-changes
-dotnet test backend/PhongTot.Chat.sln
+dotnet build Chat.sln -warnaserror
+dotnet format Chat.sln --verify-no-changes
+dotnet test Chat.sln
 ```
-- Integration test cần Docker (Testcontainers). Máy không có Docker → chạy tối thiểu `dotnet test backend/tests/PhongTot.Chat.UnitTests` và **ghi rõ “integration test chưa chạy (thiếu Docker)”** trong handoff.
+- Integration test cần Docker (Testcontainers). Máy không có Docker → chạy tối thiểu `dotnet test tests/Chat.UnitTests` và **ghi rõ “integration test chưa chạy (thiếu Docker)”** trong handoff.
 
-Frontend (chạy trong `frontend/`):
+Frontend (chạy trong `Presentations/Chat/wwwroot/apps/`):
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build     # Vue + Vite (ADR-0026) — thay cho "nx run-many" của PROMPT
 npm run stylelint
@@ -116,7 +123,7 @@ Không báo “xong” khi còn lệnh đỏ. Lệnh nào không chạy được
 
 - Thêm thư viện ngoài danh sách PROMPT mục 1 mà **không** ghi lý do vào `docs/DECISIONS.md` (NuGet thêm ở `Directory.Packages.props`, không ghi `Version` trong csproj).
 - Tắt rule lint/analyzer để cho qua (`#pragma warning disable`, `eslint-disable`, `<NoWarn>`) mà không có comment giải thích. Tắt rule theo path trong `.editorconfig` kèm lý do.
-- Sửa file sinh tự động (`frontend/libs/api-client`).
+- Sửa file sinh tự động (`Presentations/Chat/wwwroot/apps/libs/api-client`).
 - Đặt `TargetFramework` trong từng csproj (phải để ở `Directory.Build.props`).
 - Sửa repo `D:\app\pfr-api` (chỉ đọc).
 - Sửa file ngoài vùng sở hữu của mình (xem `docs/TEAM.md`) — cần sửa chéo thì ghi vào handoff cho chủ sở hữu.

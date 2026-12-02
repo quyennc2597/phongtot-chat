@@ -2,15 +2,15 @@
 
 Chủ sở hữu: `qa-test-engineer`. Cập nhật: 20/11/2026 (vòng 3 lớp, ADR-0019).
 
-> Kết quả 20/11/2026: `dotnet test backend/PhongTot.Chat.sln` → Unit 255/255, Integration 45/45 (SQL Express cục bộ). BUG-001…006 đã sửa/đóng.
+> Kết quả 20/11/2026: `dotnet test Chat.sln` → Unit 255/255, Integration 45/45 (SQL Express cục bộ). BUG-001…006 đã sửa/đóng.
 
 ## 1. Cấp độ test & công cụ
 
 | Cấp | Project / thư mục | Công cụ | Chạy |
 |---|---|---|---|
-| Unit + kiến trúc | `backend/tests/PhongTot.Chat.UnitTests` | xUnit, FluentAssertions, NetArchTest | `dotnet test backend/tests/PhongTot.Chat.UnitTests` |
-| Integration | `backend/tests/PhongTot.Chat.IntegrationTests` | WebApplicationFactory, SQL Server thật, SignalR .NET client | `dotnet test backend/tests/PhongTot.Chat.IntegrationTests` |
-| E2E | `frontend/e2e` | Playwright | (chưa viết — đợt sau) |
+| Unit + kiến trúc | `tests/Chat.UnitTests` | xUnit, FluentAssertions, NetArchTest | `dotnet test tests/Chat.UnitTests` |
+| Integration | `tests/Chat.IntegrationTests` | WebApplicationFactory, SQL Server thật, SignalR .NET client | `dotnet test tests/Chat.IntegrationTests` |
+| E2E | `Presentations/Chat/wwwroot/apps/e2e` | Playwright | (chưa viết — đợt sau) |
 | Hồi quy giao diện | `tests/visual` | Playwright screenshot, ngưỡng ≤1% | (chưa viết — đợt sau) |
 
 ### Fixture integration (`Infrastructure/`)

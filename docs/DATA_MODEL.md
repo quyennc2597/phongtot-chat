@@ -1,6 +1,6 @@
 # Mô hình dữ liệu — Phòng Tốt Chat (SQL Server)
 
-Chủ sở hữu: **dba-sqlserver**. Nguồn sự thật: `backend/src/PhongTot.Chat.Repository/Context/Configurations/*`
+Chủ sở hữu: **dba-sqlserver**. Nguồn sự thật: `Core/Hdy.Core.Domain/Context/Configurations/*`
 và migration `Persistence/Migrations/*_InitialCreate.cs`. Đặc tả: PROMPT mục 6.
 
 ## Quy ước
@@ -248,7 +248,7 @@ Sai khác có chủ ý so với mockup (mockup mâu thuẫn nhau / không có nh
 
 ## Vận hành
 
-- Migration: `cd backend && dotnet tool restore && dotnet dotnet-ef migrations add <Tên> --project src/PhongTot.Chat.Repository --startup-project src/PhongTot.Chat.Api --output-dir Context/Migrations`
+- Thay đổi schema: script SQL viết tay trong `dbchanglog/` (không EF migrations — D-039), xem `docs/database/README.md`.
   (máy chỉ có runtime .NET 10: đặt `DOTNET_ROLL_FORWARD=Major`). Factory design-time đọc `ConnectionStrings__ChatDb`.
 - Full-Text không chạy trong transaction → migration dùng `suppressTransaction: true`. LocalDB/Express thường không có FTS → bỏ qua, chạy lại script trong migration sau khi cài.
 - Sao lưu: `docs/sql/backup.sql` (FULL hằng ngày + LOG 15 phút, recovery FULL).

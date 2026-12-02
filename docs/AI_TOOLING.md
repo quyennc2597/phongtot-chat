@@ -51,8 +51,8 @@ REST/GraphQL tắt, MCP chỉ bật `describe-entities` + `read-records`; `chat.
 ## 6. Hook tự format (Claude Code)
 
 `.claude/settings.json` → PostToolUse (`Edit|Write|MultiEdit`) chạy `scripts/hooks/format-on-edit.sh`:
-- `.ts/.html/.scss` (và JSON trong `frontend/`) → `prettier --write` (ưu tiên `frontend/node_modules/.bin/prettier`, rồi gốc repo, rồi `npx --no-install`).
-- `.cs` → `dotnet format backend/PhongTot.Chat.sln --no-restore --include <file>` (~5 giây).
+- `.ts/.html/.scss` (và JSON trong `Presentations/Chat/wwwroot/apps/`) → `prettier --write` (ưu tiên `Presentations/Chat/wwwroot/apps/node_modules/.bin/prettier`, rồi gốc repo, rồi `npx --no-install`).
+- `.cs` → `dotnet format Chat.sln --no-restore --include <file>` (~5 giây).
 - Thiếu node/dotnet/prettier → bỏ qua êm (luôn exit 0). Bỏ qua `libs/api-client`, `bin/`, `obj/`, `node_modules/`.
 - Windows: Claude Code chạy hook bằng Git Bash — cần cài Git for Windows.
 

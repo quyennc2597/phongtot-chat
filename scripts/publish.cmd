@@ -15,8 +15,8 @@ setlocal
 set "PATH=C:\Program Files\dotnet;C:\Program Files\nodejs;%PATH%"
 set "ROOT=%~dp0.."
 for %%i in ("%ROOT%") do set "ROOT=%%~fi"
-set "SLN=%ROOT%\backend\PhongTot.Chat.sln"
-set "FE=%ROOT%\frontend"
+set "SLN=%ROOT%\Chat.sln"
+set "FE=%ROOT%\Presentations\Chat\wwwroot\apps"
 
 set "SKIP_CHECKS="
 set "NO_PAUSE="
@@ -62,22 +62,22 @@ echo [2/4] Kiem tra backend...
 echo       - Build Release ^(canh bao = loi^)
 dotnet build "%SLN%" -c Release -warnaserror -nologo -v q || (echo [LOI] Build backend loi hoac co canh bao. & goto :fail)
 echo       - Dinh dang code ^(dotnet format^)
-dotnet format "%SLN%" --verify-no-changes --no-restore || (echo [LOI] Sai dinh dang - chay: dotnet format backend\PhongTot.Chat.sln & goto :fail)
+dotnet format "%SLN%" --verify-no-changes --no-restore || (echo [LOI] Sai dinh dang - chay: dotnet format Chat.sln & goto :fail)
 echo       - Unit test
-dotnet test "%ROOT%\backend\tests\PhongTot.Chat.UnitTests" -c Release --no-build -nologo -v q || (echo [LOI] Unit test backend do. & goto :fail)
+dotnet test "%ROOT%\tests\Chat.UnitTests" -c Release --no-build -nologo -v q || (echo [LOI] Unit test backend do. & goto :fail)
 docker info >nul 2>nul
 if errorlevel 1 (
   echo       - [CANH BAO] Docker khong chay: BO QUA integration test ^(SQL Server that qua Testcontainers^).
 ) else (
   echo       - Integration test ^(Docker^)
-  dotnet test "%ROOT%\backend\tests\PhongTot.Chat.IntegrationTests" -c Release --no-build -nologo -v q || (echo [LOI] Integration test do. & goto :fail)
+  dotnet test "%ROOT%\tests\Chat.IntegrationTests" -c Release --no-build -nologo -v q || (echo [LOI] Integration test do. & goto :fail)
 )
 
 REM ---------------------------------------------------------------- publish
 :publish
 echo.
 echo [3/4] dotnet publish (Release, gom ca giao dien)...
-dotnet publish "%ROOT%\backend\src\PhongTot.Chat.Api" -c Release -o "%OUT%" -nologo || goto :fail
+dotnet publish "%ROOT%\Presentations\Chat" -c Release -o "%OUT%" -nologo || goto :fail
 if not exist "%OUT%\wwwroot\index.html" (echo [LOI] Ban publish thieu giao dien chat-web. & goto :fail)
 if not exist "%OUT%\wwwroot\admin\index.html" (echo [LOI] Ban publish thieu giao dien admin. & goto :fail)
 
