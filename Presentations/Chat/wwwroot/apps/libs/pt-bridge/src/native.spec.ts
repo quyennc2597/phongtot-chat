@@ -58,7 +58,7 @@ describe('buildInjectedJavaScriptBeforeContentLoaded', () => {
     const doc = { documentElement: { classList: { add: (c: string) => (win['cls'] = c) } } };
     // eslint-disable-next-line no-new-func
     new Function('window', 'document', js)(win, doc);
-    expect(win['__PT_EMBED__']).toEqual({ platform: 'android', appVersion: '5.2.0', bridgeVersion: 2 });
+    expect(win['__PT_EMBED__']).toEqual({ platform: 'android', appVersion: '5.2.0', bridgeVersion: 3 });
     expect(win['__ptBridgeQueue']).toEqual([]);
     expect(typeof win['__ptBridgeReceive']).toBe('function');
     expect(win['cls']).toBe('pt-embed');
@@ -71,8 +71,10 @@ describe('AppType ↔ mã pfr-api', () => {
     expect(toPfrAppCode('customer')).toBe('PFR');
     expect(toPfrAppCode('broker')).toBe('PFP');
     expect(toPfrAppCode('host')).toBe('PFH');
+    expect(toPfrAppCode('admin')).toBe('PFW');
     expect(fromPfrAppCode('pfp')).toBe('broker');
-    expect(fromPfrAppCode('PFW')).toBeNull();
+    expect(fromPfrAppCode('PFW')).toBe('admin');
+    expect(fromPfrAppCode('XYZ')).toBeNull();
   });
 });
 

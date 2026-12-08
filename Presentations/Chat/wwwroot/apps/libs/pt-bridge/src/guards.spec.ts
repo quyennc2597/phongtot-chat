@@ -56,7 +56,7 @@ describe('isNativeToWeb', () => {
     {},
     { type: 'unknown:event' },
     { type: 'auth:token', token: '', appType: 'broker' },
-    { type: 'auth:token', token: 'x', appType: 'admin' },
+    { type: 'auth:token', token: 'x', appType: 'PFW' },
     { type: 'auth:token', token: 123, appType: 'customer' },
     { type: 'media:picked', attachmentId: '12', key: 'k', kind: 'image' },
     { type: 'media:picked', attachmentId: 12, key: 'k', kind: 'document' },
@@ -118,7 +118,8 @@ describe('isAppType', () => {
     expect(isAppType('customer')).toBe(true);
     expect(isAppType('broker')).toBe(true);
     expect(isAppType('host')).toBe(true);
-    expect(isAppType('admin')).toBe(false);
+    expect(isAppType('admin')).toBe(true); // app Phòng Tốt for Work (BRIDGE_VERSION 3)
+    expect(isAppType('work')).toBe(false);
     expect(isAppType('PFR')).toBe(false);
   });
 });

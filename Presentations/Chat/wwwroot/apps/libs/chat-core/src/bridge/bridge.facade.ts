@@ -58,7 +58,7 @@ export class BridgeFacade {
 
   constructor() {
     pt.configure({
-      webAppType: this.config.appKey === 'admin' ? 'customer' : this.config.appKey,
+      webAppType: this.config.appKey,
       webTokenProvider: () => this.getWebSessionToken(),
     });
     this.offNative = onNativeMessage(

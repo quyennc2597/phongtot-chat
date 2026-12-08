@@ -20,8 +20,9 @@ export * from './types';
  * Phiên bản giao thức bridge. Tăng khi thêm sự kiện/trường (không phá vỡ).
  *  1: hợp đồng PROMPT mục 12.
  *  2: thêm `media:pick.conversationId?` (19/11/2026).
+ *  3: thêm appType `admin` (app Phòng Tốt for Work, WebView mở /admin/) (08/12/2026).
  */
-export const BRIDGE_VERSION = 2;
+export const BRIDGE_VERSION = 3;
 
 /**
  * Parse `event.nativeEvent.data` của `onMessage`. Trả `null` nếu không đúng hợp đồng
@@ -99,10 +100,19 @@ export function buildInjectedJavaScriptBeforeContentLoaded(opts: InjectedScriptO
 
 /** appType bridge → mã pfr-api (để native gắn header `X-App-Type` khi tự gọi API chat). */
 export function toPfrAppCode(appType: AppType): PfrAppCode {
-  return appType === 'broker' ? 'PFP' : appType === 'host' ? 'PFH' : 'PFR';
+  switch (appType) {
+    case 'broker':
+      return 'PFP';
+    case 'host':
+      return 'PFH';
+    case 'admin':
+      return 'PFW';
+    default:
+      return 'PFR';
+  }
 }
 
-/** Suy appType bridge từ mã app của pfr-api (PFR/PFP/PFH). PFW (admin) không nhúng WebView → null. */
+/** Suy appType bridge từ mã app của pfr-api (PFR/PFP/PFH/PFW). Mã lạ → null. */
 export function fromPfrAppCode(code: string): AppType | null {
   switch (code.toUpperCase()) {
     case 'PFR':
@@ -111,6 +121,8 @@ export function fromPfrAppCode(code: string): AppType | null {
       return 'broker';
     case 'PFH':
       return 'host';
+    case 'PFW':
+      return 'admin';
     default:
       return null;
   }

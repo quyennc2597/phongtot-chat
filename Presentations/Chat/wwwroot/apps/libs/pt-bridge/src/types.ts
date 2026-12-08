@@ -6,11 +6,15 @@
  * nên dùng được ở cả chat-web (Angular) và app React Native.
  */
 
-/** Loại app đang nhúng chat (giá trị trong bridge). */
-export type AppType = 'customer' | 'broker' | 'host';
+/**
+ * Loại app đang nhúng chat (giá trị trong bridge). Mỗi vai trò là một app riêng; một tài khoản có thể có nhiều vai trò
+ * nên app PHẢI nói rõ mình là app nào (server kiểm tra token có vai trò đó — ChatIdentityReader).
+ * `admin` (app Phòng Tốt for Work) thêm 08/12/2026, tương thích ngược (BRIDGE_VERSION 3): WebView mở `/admin/`.
+ */
+export type AppType = 'customer' | 'broker' | 'host' | 'admin';
 
 /** Mã AppType của pfr-api tương ứng (dùng cho header `X-App-Type`). */
-export type PfrAppCode = 'PFR' | 'PFP' | 'PFH';
+export type PfrAppCode = 'PFR' | 'PFP' | 'PFH' | 'PFW';
 
 export type MediaKind = 'image' | 'video';
 export type FileKind = 'image' | 'video' | 'document';
@@ -195,7 +199,7 @@ export type MessageOf<U extends { type: string }, T extends U['type']> = Extract
 
 // ---------------------------------------------------------------- Hằng số
 
-export const APP_TYPES: readonly AppType[] = ['customer', 'broker', 'host'];
+export const APP_TYPES: readonly AppType[] = ['customer', 'broker', 'host', 'admin'];
 
 export const NATIVE_TO_WEB_TYPES: readonly NativeToWebType[] = [
   'auth:token',
@@ -226,11 +230,12 @@ export const WEB_TO_NATIVE_TYPES: readonly WebToNativeType[] = [
 
 export const FILE_ERROR_REASONS: readonly FileErrorReason[] = ['permission_denied', 'network', 'expired_url', 'storage_full', 'unknown'];
 
-/** appType bridge → mã AppType pfr-api (app khách = PFR, Pro/môi giới = PFP, Host = PFH). */
+/** appType bridge → mã AppType pfr-api (app khách = PFR, Pro/môi giới = PFP, Host = PFH, for Work/admin = PFW). */
 export const PFR_APP_CODE: Readonly<Record<AppType, PfrAppCode>> = {
   customer: 'PFR',
   broker: 'PFP',
   host: 'PFH',
+  admin: 'PFW',
 };
 
 /** Tên header gửi kèm mọi request REST khi JWT không có claim `app`. */

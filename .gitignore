@@ -41,6 +41,41 @@ migrate*.sql
 Presentations/Chat/wwwroot/*
 !Presentations/Chat/wwwroot/apps/
 .idea/
+# Tài liệu, script DB, test: chỉ giữ trên máy, không đưa lên git (người dùng yêu cầu 08/12/2026)
+/docs/
+/dbchanglog/
+/tests/
+# Không thuộc logic / build / triển khai — chỉ giữ trên máy (người dùng yêu cầu 08/12/2026)
+/tools/
+/samples/
+/design/
+/PROMPT_PhongTot_Chat.md
+/AGENTS.md
+/CLAUDE.md
+/.claude/
+/.cursor/
+/.mcp.json
+/.vscode/
+/scripts/hooks/
+/scripts/dev.ps1
+/scripts/dev.sh
+/.config/
+/docker-compose.yml
+/docker-compose.dev.yml
+/.dockerignore
+/deploy/sqlserver/
+/package.json
+/package-lock.json
+/.husky/
+/commitlint.config.mjs
+/lint-staged.config.mjs
+/.prettierrc.json
+/.prettierignore
+# File sao lưu / tạm của editor, merge
+*.bak
+*.orig
+*.tmp
+*~
 # Chứng chỉ / khóa
 *.pfx
 *.pem

@@ -5,6 +5,7 @@ using Chat.Endpoints;
 using Hdy.Common.Enums;
 using Hdy.Service.Abstractions;
 using Hdy.Service.Common;
+using Hdy.Service.Integrations.PhongTot;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -14,7 +15,7 @@ namespace Chat.Auth;
 /// <summary>
 /// CHỈ khi <see cref="DevAuthOptions.IsActive"/> (Development + DevAuth:Enabled + PhongTot:UseFake + khóa "DEV-ONLY-…"): <c>GET /dev/token?userId=&amp;app=&amp;name=&amp;userName=&amp;hours=</c> sinh JWT HS256 bằng khóa dev,
 /// claim giống pfr-api (nameid, unique_name, given_name, roles = JSON array, role). Roles suy từ app:
-/// customer → [], broker → ["Agent"], host → ["Owner"], admin → ["Admin"]. Không thêm claim "app"
+/// customer → [], broker → ["Agent"], host → ["Owner"], admin → ["Admin"]. Thiếu name / userName → lấy của tài khoản seed cùng userId. Không thêm claim "app"
 /// (giống token thật) → client phải gửi X-App-Type / ?app=.
 /// </summary>
 public static class DevTokenEndpoint
@@ -31,6 +32,11 @@ public static class DevTokenEndpoint
                 }
 
                 var appType = PhongTotApps.Parse(app) ?? AppType.Customer;
+
+                // Không truyền tên → lấy của tài khoản seed; nếu không, claim tên = userId sẽ ghi đè tên hiển thị trong DB dev.
+                var seed = FakePhongTotData.Users.FirstOrDefault(u => string.Equals(u.UserId, userId, StringComparison.OrdinalIgnoreCase));
+                name ??= seed?.DisplayName;
+                userName ??= seed?.UserName;
                 var created = DevTokenFactory.Create(options.Value, devAuth.Value, clock, userId, userName, name, DevTokenFactory.RolesFor([appType]), hours ?? 12);
                 return created is { } t
                     ? ApiResults.Ok(new DevTokenResponse(t.Token, t.ExpiresAt, userId, PhongTotApps.ToCode(appType)))
