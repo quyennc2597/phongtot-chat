@@ -1,5 +1,6 @@
 import { createApp, h, ref } from 'vue';
 import {
+  webAuthScope,
   type AppKey,
   type WebSessionInfo,
   fetchWebSession,
@@ -10,6 +11,8 @@ import {
 } from '@phongtot/chat-core';
 import PtLoginPage from './PtLoginPage.vue';
 import type { WebLoginOutcome } from './types';
+
+const CUSTOMER_ONLY: readonly AppKey[] = ['customer'];
 
 const ALL_APPS: readonly AppKey[] = ['customer', 'broker', 'host', 'admin'];
 
@@ -57,6 +60,10 @@ function presetApp(here: 'web' | 'admin', apps: readonly AppKey[], saved: AppKey
   if (here === 'admin' && apps.includes('admin')) {
     return 'admin';
   }
+  // Khung chat khách: luôn là Khách thuê (phiên riêng — không lấy vai trò admin / môi giới đã chọn ở nơi khác).
+  if (here === 'web' && webAuthScope() === 'customer' && apps.includes('customer')) {
+    return 'customer';
+  }
   const requested = parseAppKey(new URLSearchParams(window.location.search).get('app'));
   for (const app of [saved, requested]) {
     if (here === 'web' && app && app !== 'admin' && apps.includes(app)) {
@@ -88,7 +95,8 @@ async function showLogin(
           ref: page,
           apiBaseUrl: options.apiBaseUrl ?? '',
           subtitle: options.subtitle,
-          allowedApps: ALL_APPS,
+          // Khung chat khách: chỉ vai trò Khách thuê.
+          allowedApps: webAuthScope() === 'customer' ? CUSTOMER_ONLY : ALL_APPS,
           devAccounts: options.devAccounts ?? [],
           preferApp: options.here === 'admin' ? 'admin' : null,
           // ADR-0027: web chat cho khách nhập số điện thoại là chat ngay (admin thì không).

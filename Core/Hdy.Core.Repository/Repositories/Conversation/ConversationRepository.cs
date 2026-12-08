@@ -18,7 +18,8 @@ public interface IConversationRepository
 
     Task<Conversation?> FindByPairKeyAsync(string pairKey, CancellationToken ct);
 
-    Task<Conversation?> FindOpenSupportAsync(long requesterParticipantId, ContextType contextType, string? contextId, CancellationToken ct);
+    /// <summary>Hội thoại hỗ trợ (chưa khoá) gần nhất của người dùng — mỗi người một hội thoại với Phòng Tốt Hỗ trợ, mọi phòng / tòa nhà (D-043).</summary>
+    Task<Conversation?> FindOpenSupportAsync(long requesterParticipantId, CancellationToken ct);
 
     void Add(Conversation conversation);
 
@@ -94,14 +95,16 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         ) su
         """;
 
-    /// <summary>Nhánh thêm của hộp thư admin (admin chưa là thành viên): Support chưa gán/gán cho tôi + Direct của chung đội admin.</summary>
+    /// <summary>
+    /// Nhánh thêm của hộp thư admin (admin chưa là thành viên): mọi Support (chưa ai nhận, của tôi, của người khác — D-046)
+    /// + Direct của chung đội admin.
+    /// </summary>
     private const string AdminInboxExtraScope = """
 
             UNION ALL
             SELECT c.Id, NULL, CAST(0 AS bit)
             FROM dbo.Conversations c
             WHERE c.TypeId = 2
-              AND (c.AssignedAdminParticipantId IS NULL OR c.AssignedAdminParticipantId = @Viewer)
               AND NOT EXISTS (SELECT 1 FROM dbo.ConversationMembers x WHERE x.ConversationId = c.Id AND x.ParticipantId = @Viewer)
             UNION ALL
             SELECT c.Id, NULL, CAST(0 AS bit)
@@ -111,9 +114,17 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
               AND NOT EXISTS (SELECT 1 FROM dbo.ConversationMembers x WHERE x.ConversationId = c.Id AND x.ParticipantId = @Viewer)
         """;
 
+    /// <summary>
+    /// Hỗ trợ đang do admin khác xử lý: không tính chưa đọc cho người xem (người đó lo) — chỉ hiện để biết và nhận thay (D-046).
+    /// Giữ đồng bộ với điều kiện cùng nội dung trong <see cref="GetAdminCountsAsync"/> và <see cref="GetItemAsync"/>.
+    /// </summary>
+    private const string OthersSupportNoUnread =
+        "WHEN c.TypeId = 2 AND c.AssignedAdminParticipantId IS NOT NULL AND c.AssignedAdminParticipantId <> @Viewer THEN 0";
+
     private const string ConversationColumns = """
         c.Id, c.TypeId, c.StatusId, c.ContextTypeId, c.ContextId, c.ContextTitle,
         c.LastMessageId, c.LastMessageAt, c.LastMessagePreview, c.IsFlagged, c.AssignedAdminParticipantId,
+        (SELECT aa.DisplayName FROM dbo.ChatParticipants aa WHERE aa.Id = c.AssignedAdminParticipantId) AS AssignedAdminName,
         lm.SenderParticipantId AS LastSenderId, lm.StatusId AS LastMessageStatusId
         """;
 
@@ -143,15 +154,14 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
     public Task<Conversation?> FindByPairKeyAsync(string pairKey, CancellationToken ct) =>
         Db.Conversations.Include(c => c.Members).FirstOrDefaultAsync(c => c.PairKey == pairKey, ct);
 
-    public Task<Conversation?> FindOpenSupportAsync(long requesterParticipantId, ContextType contextType, string? contextId, CancellationToken ct) =>
+    public Task<Conversation?> FindOpenSupportAsync(long requesterParticipantId, CancellationToken ct) =>
         Db.Conversations
             .Include(c => c.Members)
             .Where(c => c.TypeId == ConversationType.Support
                 && c.CreatedByParticipantId == requesterParticipantId
-                && c.StatusId != ConversationStatus.Locked
-                && c.ContextTypeId == contextType
-                && c.ContextId == contextId)
-            .OrderByDescending(c => c.CreatedDate)
+                && c.StatusId != ConversationStatus.Locked)
+            .OrderByDescending(c => c.LastMessageAt ?? c.CreatedDate)
+            .ThenByDescending(c => c.CreatedDate)
             .FirstOrDefaultAsync(ct);
 
     public void Add(Conversation conversation) => Db.Conversations.Add(conversation);
@@ -178,7 +188,7 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
             ), Q AS (
             """).Append("\n    SELECT ").Append(ConversationColumns).Append(',');
         sql.Append(admin
-            ? "\n        CASE WHEN s.IsMember = 1 THEN s.UnreadCount ELSE su.Unread END AS UnreadCount,"
+            ? "\n        CASE WHEN s.IsMember = 1 THEN s.UnreadCount " + OthersSupportNoUnread + " ELSE su.Unread END AS UnreadCount,"
             : "\n        s.UnreadCount AS UnreadCount,");
         sql.Append("\n        s.IsMember, cp.*,");
         sql.Append(admin
@@ -193,6 +203,11 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
 
         sql.Append(")\nSELECT TOP (@Limit) * FROM Q q\nWHERE 1 = 1");
         AppendKeyset(sql, query.CursorLastMessageAt, query.CursorId);
+
+        if (admin)
+        {
+            AppendAssignment(sql, query.Assignment);
+        }
 
         switch (query.Filter)
         {
@@ -237,6 +252,7 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         sql.Append("""
 
             CASE WHEN me.ParticipantId IS NOT NULL THEN me.UnreadCount
+                 WHEN @ViewerIsAdmin = 1 AND c.TypeId = 2 AND c.AssignedAdminParticipantId IS NOT NULL AND c.AssignedAdminParticipantId <> @Viewer THEN 0
                  WHEN @ViewerIsAdmin = 1 AND (c.TypeId = 2 OR (c.TypeId = 1 AND c.AssignedAdminParticipantId IS NOT NULL)) THEN su.Unread
                  ELSE 0 END AS UnreadCount,
             CAST(CASE WHEN me.ParticipantId IS NULL THEN 0 ELSE 1 END AS bit) AS IsMember,
@@ -330,7 +346,9 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
             """ + AdminInboxExtraScope + """
 
             ), Inbox AS (
-                SELECT CASE WHEN s.IsMember = 1 THEN s.UnreadCount ELSE su.Unread END AS Unread
+                SELECT CASE WHEN s.IsMember = 1 THEN s.UnreadCount
+                            WHEN c.TypeId = 2 AND c.AssignedAdminParticipantId IS NOT NULL AND c.AssignedAdminParticipantId <> @Viewer THEN 0
+                            ELSE su.Unread END AS Unread
                 FROM Scope s
                 JOIN dbo.Conversations c ON c.Id = s.ConversationId
 
@@ -355,6 +373,35 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
     }
 
     // ---- Ánh xạ ------------------------------------------------------------------------------
+
+    private static void AppendAssignment(StringBuilder sql, AdminAssignment assignment)
+    {
+        switch (assignment)
+        {
+            case AdminAssignment.Unassigned:
+                sql.Append("\n  AND q.TypeId = 2 AND q.AssignedAdminParticipantId IS NULL");
+                break;
+            case AdminAssignment.Mine:
+                sql.Append("\n  AND q.AssignedAdminParticipantId = @Viewer");
+                break;
+            case AdminAssignment.Others:
+                sql.Append("\n  AND q.AssignedAdminParticipantId IS NOT NULL AND q.AssignedAdminParticipantId <> @Viewer");
+                break;
+            default:
+                break;
+        }
+    }
+
+    /// <summary>Người đang xử lý theo góc nhìn admin đang xem (D-046).</summary>
+    private static string? AssignmentOf(ConversationRow r, long viewerParticipantId)
+    {
+        if (r.AssignedAdminParticipantId is { } assigned)
+        {
+            return assigned == viewerParticipantId ? "mine" : "others";
+        }
+
+        return r.TypeId == ConversationType.Support ? "unassigned" : null;
+    }
 
     private static ConversationListItemDto ToDto(ConversationRow r, long viewerParticipantId, bool viewerIsAdmin)
     {
@@ -396,6 +443,8 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
             UnreadCount = Math.Max(0, r.UnreadCount),
             IsFlagged = r.IsFlagged,
             AssignedAdminParticipantId = r.AssignedAdminParticipantId,
+            Assignment = viewerIsAdmin ? AssignmentOf(r, viewerParticipantId) : null,
+            AssignedAdminName = viewerIsAdmin ? r.AssignedAdminName : null,
             Counterpart = counterpart,
             SecondParty = secondParty,
         };

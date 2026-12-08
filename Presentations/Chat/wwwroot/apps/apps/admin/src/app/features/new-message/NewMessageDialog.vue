@@ -9,6 +9,7 @@ import { AppType, ContextType, type ParticipantDto, initialsOf, inject, roleKind
 import { vFocusTrap } from '@phongtot/chat-feature';
 import { PtAvatar, PtIcon } from '@phongtot/chat-ui';
 import { AdminStore, type RoomOption } from '../../core/admin.store';
+import { withoutHiddenRoles } from '../../core/admin-features';
 
 type TargetType = typeof AppType.Customer | typeof AppType.Broker | typeof AppType.Host;
 
@@ -65,29 +66,32 @@ const admin = inject(AdminStore);
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
 let searchSeq = 0;
 
-const targets: readonly TargetOption[] = [
-  {
-    value: AppType.Customer,
-    title: 'Khách hàng',
-    sub: 'App Phòng tốt',
-    placeholder: 'Tìm khách hàng theo tên, SĐT...',
-    typeLabel: 'Khách hàng',
-  },
-  {
-    value: AppType.Broker,
-    title: 'Môi giới',
-    sub: 'Phòng tốt for Pro',
-    placeholder: 'Tìm môi giới theo tên, SĐT...',
-    typeLabel: 'Môi giới',
-  },
-  {
-    value: AppType.Host,
-    title: 'Chủ nhà',
-    sub: 'Phòng tốt for Host',
-    placeholder: 'Tìm chủ nhà theo tên, tòa nhà...',
-    typeLabel: 'Chủ nhà',
-  },
-];
+const targets: readonly TargetOption[] = withoutHiddenRoles<TargetOption>(
+  [
+    {
+      value: AppType.Customer,
+      title: 'Khách hàng',
+      sub: 'App Phòng tốt',
+      placeholder: 'Tìm khách hàng theo tên, SĐT...',
+      typeLabel: 'Khách hàng',
+    },
+    {
+      value: AppType.Broker,
+      title: 'Môi giới',
+      sub: 'Phòng tốt for Pro',
+      placeholder: 'Tìm môi giới theo tên, SĐT...',
+      typeLabel: 'Môi giới',
+    },
+    {
+      value: AppType.Host,
+      title: 'Chủ nhà',
+      sub: 'Phòng tốt for Host',
+      placeholder: 'Tìm chủ nhà theo tên, tòa nhà...',
+      typeLabel: 'Chủ nhà',
+    },
+  ],
+  (t) => t.value,
+);
 
 const target = ref<TargetType>(AppType.Host);
 const query = ref('');

@@ -5,11 +5,12 @@
  * - Mobile 390 (Main.png): tab bar dưới 5 mục; ẨN khi `?embed=1` / trong WebView (app native có tab bar riêng).
  * Xử lý `chat:open` từ native: mở hội thoại theo id, hoặc mở/tạo hội thoại theo phòng.
  */
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { RouterView, useRouter } from 'vue-router';
 import {
   AppType,
   BridgeFacade,
+  type ChatOpenRequest,
   ChatHubService,
   ContextType,
   ConversationStore,
@@ -41,6 +42,23 @@ const home = PHONGTOT_WEB;
 const account = webAccountView();
 const unread = computed(() => conversations.totalUnread());
 const connection = computed(() => hub.connectionState());
+/**
+ * Dải "Mất kết nối / Đang kết nối lại": chỉ hiện khi đã từng kết nối rồi mất, hoặc sau 5 giây vẫn chưa nối được —
+ * không nháy lên trong lúc mở chat (realtime đang nối lần đầu).
+ */
+const everConnected = ref(false);
+const connectGraceOver = ref(false);
+setTimeout(() => (connectGraceOver.value = true), 5000);
+watch(
+  connection,
+  (s) => {
+    if (s === 'connected') everConnected.value = true;
+  },
+  { immediate: true },
+);
+const showConnBanner = computed(
+  () => (connection.value === 'reconnecting' || connection.value === 'disconnected') && (everConnected.value || connectGraceOver.value),
+);
 const showWebHeader = computed(() => layout.desktop() && !launch.embedded);
 const showTabBar = computed(() => !layout.desktop() && !launch.embedded);
 
@@ -52,8 +70,25 @@ const tabs: readonly TabItem[] = [
   { label: 'Tài khoản', icon: 'user', href: `${PHONGTOT_WEB}/tai-khoan` },
 ];
 
-if (launch.roomId) {
-  void handleChatOpen(undefined, launch.roomId);
+/** Đã có lệnh mở chat cụ thể (URL / native) → không tự mở Hỗ trợ nữa. */
+let chatOpenRequested = false;
+
+/**
+ * Đang mở thẳng một hội thoại (nút chat ở phongtot.com) → che danh sách tin nhắn cho tới khi vào hội thoại,
+ * tránh màn "Tin nhắn" nháy lên rồi nhảy sang hội thoại. Tối đa 8 giây (lỗi mạng → vẫn hiện danh sách).
+ */
+const opening = ref(Boolean(launch.roomId || launch.buildingId || launch.brokerUserName || launch.appKey === 'customer'));
+setTimeout(() => (opening.value = false), 8000);
+const hideList = computed(() => opening.value && router.currentRoute.value.name !== 'conversation');
+
+if (launch.roomId || launch.buildingId || launch.brokerUserName) {
+  void handleChatOpen({
+    roomId: launch.roomId ?? undefined,
+    buildingId: launch.buildingId ?? undefined,
+    targetUserName: launch.brokerUserName ?? undefined,
+  }).finally(() => (opening.value = false));
+} else if (launch.appKey === 'customer') {
+  void openSupportForNewCustomer().finally(() => (opening.value = false));
 }
 watch(
   () => bridge.chatOpenRequest(),
@@ -62,7 +97,7 @@ watch(
       return;
     }
     bridge.consumeChatOpen();
-    void handleChatOpen(req.conversationId, req.roomId, req.targetUserId);
+    void handleChatOpen(req);
   },
   { immediate: true },
 );
@@ -71,23 +106,106 @@ function logout(): void {
   logoutWebSession();
 }
 
-async function handleChatOpen(conversationId?: string, roomId?: string, targetUserId?: string): Promise<void> {
+/**
+ * Khách vào chat không kèm môi giới / phòng và chưa có hội thoại nào (vd. khách vừa nhập SĐT) → tự mở Phòng Tốt Hỗ trợ (admin).
+ * Khách đã có hội thoại thì giữ danh sách, không kéo sang Hỗ trợ. Server mở lại hội thoại hỗ trợ cũ nếu có (không tạo trùng).
+ */
+async function openSupportForNewCustomer(): Promise<void> {
+  try {
+    await conversations.load();
+    if (chatOpenRequested || conversations.visible().length > 0 || router.currentRoute.value.name === 'conversation') {
+      return;
+    }
+    await openSupport();
+  } catch (err: unknown) {
+    console.warn('[chat] tải danh sách hội thoại lỗi', err);
+  }
+}
+
+const VIEWED_KEY = 'pt-chat:viewed:';
+const VIEWED_MAX = 100;
+
+/**
+ * Nhớ (localStorage, theo hội thoại) các trang đã báo "Khách đang xem" trên thiết bị này.
+ * Trả true nếu trang CHƯA báo (và ghi nhớ lại); false nếu đã báo. localStorage lỗi → true (vẫn báo; server bỏ trùng tin cuối).
+ */
+function rememberPageView(conversationId: string, url: string): boolean {
+  try {
+    const key = VIEWED_KEY + conversationId;
+    const raw = window.localStorage.getItem(key);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    const seen = Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+    if (seen.includes(url)) {
+      return false;
+    }
+    window.localStorage.setItem(key, JSON.stringify([...seen, url].slice(-VIEWED_MAX)));
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+/** Đã ghi "Khách đang xem" cho lần mở chat này chưa (mỗi lần trang phongtot.com mở khung chat chỉ ghi một lần). */
+let pageViewNoted = false;
+
+/** Khách mở chat từ trang phongtot.com (`?page=`) → server thêm tin hệ thống "Khách đang xem: <link>" cho môi giới / admin. */
+function notePageViewOnce(conversationId: string): void {
+  if (pageViewNoted || !launch.pageUrl || launch.appKey !== 'customer') {
+    return;
+  }
+  pageViewNoted = true;
+  // Trên thiết bị này đã báo trang này cho hội thoại này rồi (khách xem lại tòa nhà / phòng cũ) → không ghi lại "Khách đang xem".
+  if (!rememberPageView(conversationId, launch.pageUrl)) {
+    return;
+  }
+  void conversations.notePageView(conversationId, launch.pageUrl);
+}
+
+async function openSupport(): Promise<void> {
+  try {
+    const conv = await conversations.open({ targetAppTypeId: AppType.Admin, contextTypeId: ContextType.None });
+    notePageViewOnce(conv.id);
+    await router.push({ name: 'conversation', params: { id: conv.id } });
+  } catch (err: unknown) {
+    console.warn('[chat] mở hội thoại hỗ trợ lỗi', err);
+  }
+}
+
+/**
+ * Mở chat theo lệnh từ URL / native. Người nhận: UserName hoặc UserId (client gửi), không có thì người phụ trách phòng / tòa nhà.
+ * Ngữ cảnh: phòng (ưu tiên) hoặc tòa nhà khách đang xem. Khách mà không có môi giới hợp lệ → server tự chuyển Phòng Tốt Hỗ trợ (ADR-0029).
+ */
+async function handleChatOpen(req: ChatOpenRequest): Promise<void> {
+  const { conversationId, targetUserId, targetUserName } = req;
+  const roomId = req.roomId || undefined;
+  const buildingId = roomId ? undefined : req.buildingId || undefined;
+  const contextId = roomId ?? buildingId;
   if (conversationId) {
+    chatOpenRequested = true;
     await router.push({ name: 'conversation', params: { id: conversationId } });
     return;
   }
-  if (!roomId && !targetUserId) {
+  const hasTarget = Boolean(targetUserId || targetUserName);
+  if (!contextId && !hasTarget) {
+    // Khách không kèm môi giới / phòng → Phòng Tốt Hỗ trợ.
+    if (launch.appKey === 'customer') {
+      chatOpenRequested = true;
+      await openSupport();
+    }
     return;
   }
+  chatOpenRequested = true;
   // Khách nhắn môi giới; môi giới nhắn chủ nhà; chủ nhà nhắn môi giới.
   const targetAppType = launch.appKey === 'broker' ? AppType.Host : AppType.Broker;
   try {
     const conv = await conversations.open({
       targetUserId: targetUserId ?? null,
-      targetAppTypeId: targetUserId ? targetAppType : null,
-      contextTypeId: roomId ? ContextType.Room : ContextType.None,
-      contextId: roomId ?? null,
+      targetUserName: targetUserName ?? null,
+      targetAppTypeId: hasTarget ? targetAppType : null,
+      contextTypeId: roomId ? ContextType.Room : buildingId ? ContextType.Building : ContextType.None,
+      contextId: contextId ?? null,
     });
+    notePageViewOnce(conv.id);
     await router.push({ name: 'conversation', params: { id: conv.id } });
   } catch (err: unknown) {
     console.warn('[chat] chat:open lỗi', err);
@@ -116,11 +234,15 @@ async function handleChatOpen(conversationId?: string, roomId?: string, targetUs
         <a v-else class="me" :href="home + '/tai-khoan'" aria-label="Tài khoản"><PtIcon name="user" :size="18" /></a>
       </div>
     </header>
-    <p v-if="connection === 'reconnecting' || connection === 'disconnected'" class="conn" role="status">
+    <p v-if="showConnBanner" class="conn" role="status">
       {{ connection === 'reconnecting' ? 'Đang kết nối lại…' : 'Mất kết nối – tin sẽ được gửi khi có mạng' }}
     </p>
     <main class="main" :class="{ 'with-tabs': showTabBar }">
-      <RouterView />
+      <div v-if="hideList" class="opening" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Đang mở cuộc trò chuyện…</span>
+      </div>
+      <RouterView v-show="!hideList" />
     </main>
     <nav v-if="showTabBar" class="tabbar" aria-label="Điều hướng chính">
       <template v-for="t in tabs" :key="t.label">

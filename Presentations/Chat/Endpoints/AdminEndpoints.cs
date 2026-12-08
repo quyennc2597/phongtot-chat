@@ -53,6 +53,13 @@ public static class AdminEndpoints
             .Produces<ResponseDto<ModerationReport>>()
             .ProducesErrors();
 
+        // D-047: nhân viên hỗ trợ để "Chuyển cho nhân viên khác".
+        admin.MapGet("/staff", async (ICurrentUser user, ISupportStaffService staff, CancellationToken ct) =>
+                (await staff.GetAsync(await user.GetActorAsync(ct), ct)).ToHttp())
+            .WithName("GetSupportStaff")
+            .Produces<ResponseDto<IReadOnlyList<SupportStaffDto>>>()
+            .ProducesErrors();
+
         admin.MapGet("/counts", async (ICurrentUser user, IAdminService adminService, CancellationToken ct) =>
                 (await adminService.GetCountsAsync(await user.GetActorAsync(ct), new GetAdminCountsQuery(), ct)).ToHttp())
             .WithName("GetAdminCounts")

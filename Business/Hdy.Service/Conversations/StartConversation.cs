@@ -1,20 +1,24 @@
 using FluentValidation;
+using Hdy.Common.Auditing;
 using Hdy.Service.Common;
 using Hdy.Service.Participants;
 
 namespace Hdy.Service.Conversations;
 
 /// <summary>
-/// Mở hoặc tạo hội thoại 1-1. Người nhận chỉ định bằng <c>TargetParticipantId</c> hoặc <c>TargetUserId + TargetAppTypeId</c>.
-/// <c>TargetAppTypeId = Admin</c> → hội thoại hỗ trợ. Có ngữ cảnh Phòng mà không có người nhận → tự tìm môi giới (khách) / chủ nhà (môi giới) của phòng từ pfr-api.
-/// Khách nhắn theo phòng mà phòng CHƯA có môi giới (hoặc không tìm thấy môi giới) → mặc định mở hội thoại với Phòng Tốt Hỗ trợ, giữ ngữ cảnh phòng.
+/// Mở hoặc tạo hội thoại 1-1. Người nhận chỉ định bằng <c>TargetParticipantId</c>, hoặc <c>TargetUserName</c> / <c>TargetUserId</c> + <c>TargetAppTypeId</c>.
+/// <c>TargetAppTypeId = Admin</c> → hội thoại hỗ trợ. Có ngữ cảnh Phòng / Tòa nhà mà không có người nhận → tự tìm môi giới (khách) / chủ nhà (môi giới)
+/// của phòng / tòa nhà từ pfr-api.
+/// Khách nhắn môi giới: môi giới do client gửi (UserName / UserId, ưu tiên) hoặc môi giới phụ trách phòng. Không có môi giới, môi giới không tồn tại /
+/// không phải môi giới / bị cấm, hoặc phòng không tồn tại → mặc định mở hội thoại với Phòng Tốt Hỗ trợ (admin), giữ ngữ cảnh phòng (ADR-0029).
 /// </summary>
 public sealed record StartConversationCommand(
     long? TargetParticipantId,
     string? TargetUserId,
     AppType? TargetAppTypeId,
     ContextType ContextTypeId,
-    string? ContextId);
+    string? ContextId,
+    string? TargetUserName = null);
 
 public sealed class StartConversationValidator : AbstractValidator<StartConversationCommand>
 {
@@ -24,11 +28,12 @@ public sealed class StartConversationValidator : AbstractValidator<StartConversa
         RuleFor(x => x.ContextId).MaximumLength(64);
         RuleFor(x => x.ContextId).NotEmpty().When(x => x.ContextTypeId != ContextType.None);
         RuleFor(x => x.TargetUserId).MaximumLength(64);
+        RuleFor(x => x.TargetUserName).MaximumLength(AuditDefaults.UserMaxLength);
         RuleFor(x => x)
             .Must(x => x.TargetParticipantId is > 0
-                || (!string.IsNullOrWhiteSpace(x.TargetUserId) && x.TargetAppTypeId is not null)
+                || ((!string.IsNullOrWhiteSpace(x.TargetUserId) || !string.IsNullOrWhiteSpace(x.TargetUserName)) && x.TargetAppTypeId is not null)
                 || x.TargetAppTypeId == AppType.Admin
-                || (x.ContextTypeId == ContextType.Room && !string.IsNullOrWhiteSpace(x.ContextId)))
+                || (x.ContextTypeId is (ContextType.Room or ContextType.Building) && !string.IsNullOrWhiteSpace(x.ContextId)))
             .WithMessage("Cần chỉ định người nhận.");
     }
 }
@@ -56,21 +61,33 @@ public sealed partial class ConversationService
         }
         else
         {
+            // Khách tìm môi giới (client gửi môi giới, hoặc suy ra từ phòng) mà không có / không hợp lệ → Phòng Tốt Hỗ trợ (admin) tiếp nhận,
+            // khách không bị bỏ lại (ADR-0024, ADR-0029).
+            var customerToBroker = actor.AppTypeId == AppType.Customer
+                && command.TargetParticipantId is null
+                && command.TargetAppTypeId is null or AppType.Broker;
+
             var targetRef = await BuildTargetAsync(actor, command, ct);
+            Result<ChatParticipant> target = Error.NotFound("Phòng chưa có môi giới.");
             if (!targetRef.IsSuccess)
             {
-                return targetRef.Error!;
+                target = targetRef.Error!;
+            }
+            else if (targetRef.Value is { } r)
+            {
+                target = await resolver.ResolveAsync(r, ct);
             }
 
-            var fromRoom = command.TargetParticipantId is null && string.IsNullOrWhiteSpace(command.TargetUserId);
-            var target = targetRef.Value is { } r ? await resolver.ResolveAsync(r, ct) : Error.NotFound("Phòng chưa có môi giới.");
             if (target.IsSuccess)
             {
                 opened = await opener.OpenDirectAsync(sender, target.Value!, command.ContextTypeId, command.ContextId, ct);
+                if (!opened.IsSuccess && customerToBroker && string.Equals(opened.Error!.Code, "target_unavailable", StringComparison.Ordinal))
+                {
+                    opened = await opener.OpenSupportAsync(sender, command.ContextTypeId, command.ContextId, ct);
+                }
             }
-            else if (fromRoom && actor.AppTypeId == AppType.Customer)
+            else if (customerToBroker)
             {
-                // Không có môi giới để nhắn → Phòng Tốt Hỗ trợ tiếp nhận (khách không bị bỏ lại).
                 opened = await opener.OpenSupportAsync(sender, command.ContextTypeId, command.ContextId, ct);
             }
             else
@@ -91,16 +108,20 @@ public sealed partial class ConversationService
     /// <summary>Người nhận; <c>null</c> = khách nhắn phòng chưa có môi giới (→ hỗ trợ).</summary>
     private async Task<Result<ParticipantRef?>> BuildTargetAsync(Actor actor, StartConversationCommand command, CancellationToken ct)
     {
-        if (command.TargetParticipantId is > 0 || !string.IsNullOrWhiteSpace(command.TargetUserId))
+        if (command.TargetParticipantId is > 0 || !string.IsNullOrWhiteSpace(command.TargetUserId) || !string.IsNullOrWhiteSpace(command.TargetUserName))
         {
-            return new ParticipantRef(command.TargetParticipantId, command.TargetUserId, command.TargetAppTypeId);
+            // UserName → server hỏi pfr-api lấy UserId + kiểm tra vai trò (ParticipantResolver); client không gửi tên / ảnh.
+            return new ParticipantRef(command.TargetParticipantId, command.TargetUserId, command.TargetAppTypeId, command.TargetUserName?.Trim());
         }
 
-        // "Nhắn môi giới" từ màn chi tiết phòng: người nhận suy ra từ phòng.
-        var room = await rooms.GetRoomAsync(command.ContextId!, ct);
+        // "Nhắn môi giới" từ màn chi tiết phòng / trang tòa nhà: người nhận suy ra từ phòng / tòa nhà (pfr-api).
+        var isBuilding = command.ContextTypeId == ContextType.Building;
+        var room = isBuilding
+            ? await rooms.GetBuildingAsync(command.ContextId!, ct)
+            : await rooms.GetRoomAsync(command.ContextId!, ct);
         if (room is null)
         {
-            return Error.NotFound("Không tìm thấy phòng.");
+            return Error.NotFound(isBuilding ? "Không tìm thấy tòa nhà." : "Không tìm thấy phòng.");
         }
 
         return actor.AppTypeId switch

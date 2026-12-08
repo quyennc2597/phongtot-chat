@@ -50,7 +50,7 @@ public sealed partial class FileTests(ChatApiFactory factory)
     }
 
     private Task<long> AttachmentsAsync(Guid conversationId) =>
-        factory.ScalarAsync("SELECT COUNT(*) FROM chat.Attachments WHERE ConversationId = @c", ("@c", conversationId));
+        factory.ScalarAsync("SELECT COUNT(*) FROM dbo.Attachments WHERE ConversationId = @c", ("@c", conversationId));
 
     private async Task<(ChatUser A, ChatUser B, Guid Conv)> PairAsync()
     {

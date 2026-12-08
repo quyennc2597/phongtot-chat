@@ -23,6 +23,7 @@ import {
 } from '@phongtot/chat-core';
 import { PtChatThread, vFocusTrap } from '@phongtot/chat-feature';
 import { PtContextBanner, PtConversationHeader, PtIcon, PtRoomCard } from '@phongtot/chat-ui';
+import { isInWebView } from '@phongtot/pt-bridge';
 import { LAUNCH_OPTIONS_TOKEN } from '../../core/launch-token';
 import { LayoutService } from '../../core/layout.service';
 import RoomPanel from './RoomPanel.vue';
@@ -96,7 +97,7 @@ const placeholder = computed(() => {
 const quickReplies = computed(() => templateStore.quickQuestions());
 const isHostApp = launch.appKey === 'host';
 
-/** Mẫu tin cá nhân (môi giới / chủ nhà) — chip "Mẫu tin:" + "Quản lý" mở trang Mẫu tin của tôi. */
+/** Mẫu tin cá nhân (môi giới / chủ nhà) — chip "Mẫu tin:" + "⚙ Cài đặt mẫu tin" mở trang Mẫu tin của tôi. */
 const myTemplates = computed(() => templateStore.templates().map((t) => ({ id: t.id, label: t.title, body: t.body })));
 const canManageTemplates = computed(() => templateStore.canManage());
 
@@ -133,7 +134,16 @@ function call(): void {
   }
 }
 
+/**
+ * Trên web: phòng / tòa nhà của hội thoại có link trang phongtot.com (server dựng từ pfr-api) → mở đúng trang khách đã xem.
+ * Trong app (WebView) hoặc chưa có link → native / link mặc định của pt-bridge như cũ.
+ */
 function openRoom(roomId: string, buildingId?: string | null): void {
+  const page = room.value?.roomId === roomId ? room.value.pageUrl : null;
+  if (page && !isInWebView()) {
+    window.open(page, '_blank', 'noopener');
+    return;
+  }
   bridge.openRoom(roomId, buildingId);
 }
 
@@ -200,6 +210,13 @@ async function confirmBlock(): Promise<void> {
     flash('Chặn thất bại.');
   }
   closeDialog();
+}
+
+/** Môi giới / chủ nhà: nút "Trả lời" trên thẻ phòng ghim → trích dẫn tin "Khách đang xem" mới nhất. */
+function replyPinnedRoom(): void {
+  if (!thread.value?.replyToPageView()) {
+    flash('Chưa có tin "Khách đang xem" để trả lời.');
+  }
 }
 
 function flash(text: string): void {
@@ -270,7 +287,13 @@ function flash(text: string): void {
 
       <!-- MobileChat.png: thẻ phòng ghim ĐỨNG YÊN dưới header, ngoài vùng cuộn tin -->
       <div v-if="pinnedRoom" class="pinned">
-        <PtRoomCard :room="pinnedRoom" :pinned="true" @open-room="openRoom($event, pinnedRoom.buildingId)" />
+        <PtRoomCard
+          :room="pinnedRoom"
+          :pinned="true"
+          :replyable="launch.appKey !== 'customer'"
+          @open-room="openRoom($event, pinnedRoom.buildingId)"
+          @reply="replyPinnedRoom()"
+        />
       </div>
 
       <!-- Khung chat dùng chung (libs/chat-feature): danh sách tin + ô soạn tin + trả lời + xem ảnh lớn -->
@@ -307,6 +330,8 @@ function flash(text: string): void {
       <RoomPanel
         :room="room"
         :media="media"
+        :replyable="launch.appKey !== 'customer'"
+        @reply="replyPinnedRoom()"
         @view-room="openRoom($event)"
         @deposit="openRoom($event)"
         @open-media="openMediaByKey($event)"
@@ -322,6 +347,8 @@ function flash(text: string): void {
         <RoomPanel
           :room="room"
           :media="media"
+          :replyable="launch.appKey !== 'customer'"
+          @reply="replyPinnedRoom()"
           @view-room="openRoom($event)"
           @deposit="openRoom($event)"
           @open-media="openMediaByKey($event)"

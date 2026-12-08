@@ -37,6 +37,8 @@ public sealed class ChatApiFactory : WebApplicationFactory<Program>, IAsyncLifet
             ["Jwt:SigningKey"] = TestTokens.SigningKey,
             ["Files:UrlSigningKey"] = FileSigningKey,
             ["PhongTot:UseFake"] = "true",
+            // User-secrets của máy dev có thể bật phòng thật (pfr-api) → test phải luôn dùng dữ liệu giả.
+            ["PhongTot:UseRealRoomCatalog"] = "false",
             ["Hangfire:Enabled"] = "false",
             ["Hangfire:DashboardEnabled"] = "false",
             ["Database:MigrateOnStartup"] = "false",

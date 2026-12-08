@@ -21,6 +21,9 @@ public sealed record SendMessageRequest(Guid ConversationId, Guid ClientMsgId, M
 
 public sealed record MarkReadRequest(long LastMessageId);
 
+/// <summary>Link trang phongtot.com khách đang xem khi mở chat.</summary>
+public sealed record PageViewRequest(string? Url);
+
 public sealed record ReportRequest(ReportReason Reason, string? Note);
 
 public sealed record SignFilesRequest(IReadOnlyList<string> Keys);

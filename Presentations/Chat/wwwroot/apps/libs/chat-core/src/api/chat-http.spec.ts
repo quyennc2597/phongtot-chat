@@ -65,7 +65,9 @@ describe('ChatHttp', () => {
   });
 
   it('ApiResponse thành công → trả data (null → undefined)', async () => {
-    fetchMock.mockResolvedValueOnce(res(200, { isSuccess: true, statusCode: 200, errorCode: null, message: null, data: { id: 7 }, traceId: 'abc' }));
+    fetchMock.mockResolvedValueOnce(
+      res(200, { isSuccess: true, statusCode: 200, errorCode: null, message: null, data: { id: 7 }, traceId: 'abc' }),
+    );
     await expect(http.get('/api/x')).resolves.toEqual({ id: 7 });
     fetchMock.mockResolvedValueOnce(res(200, { isSuccess: true, statusCode: 200, data: null }));
     await expect(http.post('/api/x')).resolves.toBeUndefined();
@@ -73,7 +75,14 @@ describe('ChatHttp', () => {
 
   it('ApiResponse lỗi → HttpError với problem.title = message, problem.code = errorCode', async () => {
     fetchMock.mockResolvedValueOnce(
-      res(403, { isSuccess: false, statusCode: 403, errorCode: 'not_member', message: 'Bạn không phải thành viên.', data: null, traceId: 't1' }),
+      res(403, {
+        isSuccess: false,
+        statusCode: 403,
+        errorCode: 'not_member',
+        message: 'Bạn không phải thành viên.',
+        data: null,
+        traceId: 't1',
+      }),
     );
     const err = (await http.get('/api/x').catch((e: unknown) => e)) as HttpError;
     expect(err).toBeInstanceOf(HttpError);

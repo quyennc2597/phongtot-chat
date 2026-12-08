@@ -72,6 +72,7 @@ export class ChatSession {
           this.conversationsStore.upsert(d.conversation);
         }
         this.messageStore.setReadStates(conversationId, d.readStates);
+        if (d.viewerParticipantId) this.messageStore.viewerId.set(d.viewerParticipantId);
         this.canSend.update((all) => ({ ...all, [conversationId]: d.canSend }));
       })
       .catch((err: unknown) => console.warn('[chat] tải chi tiết hội thoại lỗi', err));
@@ -154,6 +155,7 @@ export class ChatSession {
         this.conversationsStore.upsert(d.conversation);
       }
       this.messageStore.setReadStates(conversationId, d.readStates ?? []);
+      if (d.viewerParticipantId) this.messageStore.viewerId.set(d.viewerParticipantId);
       this.canSend.update((all) => ({ ...all, [conversationId]: d.canSend }));
       this.hub.noteMessageId(d.conversation.lastMessageId);
     } catch (err: unknown) {

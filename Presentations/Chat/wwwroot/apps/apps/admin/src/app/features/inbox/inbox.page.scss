@@ -27,6 +27,37 @@ pt-monitor-page {
   background: var(--pt-surface);
 }
 
+/* D-046: Tất cả / Chưa ai nhận / Của tôi / Của người khác (segmented, trên ô tìm kiếm). */
+.assign-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin: var(--pt-space-3) var(--pt-space-3) 0;
+  padding: 3px;
+  border-radius: var(--pt-radius-button);
+  background: var(--pt-input);
+}
+
+.assign-tabs button {
+  flex: 1;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: calc(var(--pt-radius-button) - 2px);
+  font-size: var(--pt-fs-caption);
+  font-weight: var(--pt-fw-semibold);
+  white-space: nowrap;
+  color: var(--pt-muted-2);
+  background: none;
+  cursor: pointer;
+}
+
+.assign-tabs button.active {
+  color: var(--pt-navy);
+  background: var(--pt-surface);
+  box-shadow: var(--pt-shadow-card);
+}
+
 .detail {
   display: flex;
   min-width: 0;

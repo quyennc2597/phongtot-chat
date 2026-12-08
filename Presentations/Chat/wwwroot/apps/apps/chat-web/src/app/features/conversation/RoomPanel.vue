@@ -12,8 +12,10 @@ const props = withDefaults(
     room?: RoomCardView | null;
     tags?: readonly string[];
     media?: readonly ImageTileView[];
+    /** Môi giới / chủ nhà: nút "Trả lời" (trích dẫn tin "Khách đang xem" mới nhất) — giống thẻ phòng ghim ở màn hẹp. */
+    replyable?: boolean;
   }>(),
-  { room: null, tags: () => [], media: () => [] },
+  { room: null, tags: () => [], media: () => [], replyable: false },
 );
 
 const emit = defineEmits<{
@@ -21,6 +23,7 @@ const emit = defineEmits<{
   deposit: [roomId: string];
   openMedia: [key: string];
   report: [];
+  reply: [];
 }>();
 
 /** Tag truyền vào (nếu có) hoặc tag trong thẻ phòng. */
@@ -54,6 +57,9 @@ const price = computed(() => {
       <div class="actions">
         <button type="button" class="pt-btn" @click="emit('viewRoom', room.roomId)">Xem chi tiết</button>
         <button type="button" class="pt-btn pt-btn--primary" @click="emit('deposit', room.roomId)">Đặt cọc</button>
+        <button v-if="replyable" type="button" class="pt-btn reply" :aria-label="'Trả lời về phòng ' + room.title" @click="emit('reply')">
+          Trả lời về phòng này
+        </button>
       </div>
     </section>
     <p v-else class="empty">Cuộc trò chuyện chưa gắn với phòng nào.</p>

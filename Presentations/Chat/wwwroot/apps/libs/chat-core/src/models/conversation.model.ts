@@ -26,6 +26,10 @@ export interface ConversationListItemDto {
   unreadCount: number;
   isFlagged: boolean;
   assignedAdminParticipantId?: number | null;
+  /** (Chỉ admin, D-046) Ai đang xử lý theo góc nhìn người xem. */
+  assignment?: AdminAssignmentKey | null;
+  /** (Chỉ admin) Tên nhân viên đang xử lý. */
+  assignedAdminName?: string | null;
   counterpart: CounterpartDto;
   /** Chỉ có ở admin giám sát: người thứ hai của cặp. */
   secondParty?: CounterpartDto | null;
@@ -46,6 +50,8 @@ export interface ConversationDetailDto {
   conversation: ConversationListItemDto;
   readStates: MemberReadStateDto[];
   canSend: boolean;
+  /** Participant của người đang xem (D-048) — tách tin "Bạn" với tin đồng nghiệp admin. */
+  viewerParticipantId?: number;
 }
 
 /** Khớp `ConversationRoomDto` (GetConversationRoom.cs) — phòng / tòa nhà lấy trực tiếp từ pfr-api. */
@@ -59,14 +65,23 @@ export interface ConversationRoomDto {
   availableRooms: number | null;
   thumbUrl: string | null;
   tags: string[];
+  /** Link trang tòa nhà trên phongtot.com khách đã xem (server dựng từ pfr-api). */
+  pageUrl?: string | null;
 }
 
 export type ConversationFilterKey = 'all' | 'unread' | 'support';
+
+/** Hộp thư admin: người đang xử lý hội thoại (D-046). */
+export type AdminAssignmentKey = 'unassigned' | 'mine' | 'others';
+/** Bộ lọc "Chưa ai nhận / Của tôi / Của người khác" ('all' = không lọc). */
+export type AdminAssignmentFilter = 'all' | AdminAssignmentKey;
 
 /** Body `POST /api/conversations` (StartConversationCommand). */
 export interface StartConversationRequest {
   targetParticipantId?: number | null;
   targetUserId?: string | null;
+  /** UserName pfr-api của người nhận (vd. môi giới do trang phongtot.com gửi — ADR-0029); server tự tra UserId + kiểm tra vai trò. */
+  targetUserName?: string | null;
   targetAppTypeId?: AppType | null;
   contextTypeId: ContextType;
   contextId?: string | null;

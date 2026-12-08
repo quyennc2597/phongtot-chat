@@ -36,7 +36,7 @@ export function isNativeToWeb(v: unknown): v is NativeToWeb {
     case 'auth:token':
       return isNonEmptyStr(v['token']) && isAppType(v['appType']);
     case 'chat:open':
-      return optStr(v['conversationId']) && optStr(v['roomId']) && optStr(v['targetUserId']);
+      return optStr(v['conversationId']) && optStr(v['roomId']) && optStr(v['targetUserId']) && optStr(v['targetUserName']);
     case 'media:picked':
       return isNum(v['attachmentId']) && isNonEmptyStr(v['key']) && isMediaKind(v['kind']) && optStr(v['thumbKey']);
     case 'location:result':

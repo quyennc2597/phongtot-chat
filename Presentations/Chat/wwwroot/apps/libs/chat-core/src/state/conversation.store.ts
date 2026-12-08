@@ -1,6 +1,7 @@
-import { ChatApiService } from '../api/chat-api.service';
+import { ChatApiService, type ConversationListParams } from '../api/chat-api.service';
 import { inject } from '../di';
 import {
+  type AdminAssignmentFilter,
   AppType,
   type ConversationFilterKey,
   type ConversationListItemDto,
@@ -64,6 +65,8 @@ export class ConversationStore {
   private readonly items = signal<readonly ConversationListItemDto[]>([]);
   readonly filter = signal<ConversationFilterKey>('all');
   readonly role = signal<AppType | null>(null);
+  /** (Admin) Chưa ai nhận / Của tôi / Của người khác — D-046. */
+  readonly assigned = signal<AdminAssignmentFilter>('all');
   readonly keyword = signal('');
   readonly selectedId = signal<string | null>(null);
   readonly nextCursor = signal<string | null>(null);
@@ -79,11 +82,13 @@ export class ConversationStore {
   readonly visible = computed(() => {
     const f = this.filter();
     const role = this.role();
+    const assigned = this.assigned();
     const kw = normalizeSearch(this.keyword());
     return this.items().filter((c) => {
       if (f === 'unread' && c.unreadCount <= 0) return false;
       if (f === 'support' && c.typeId !== ConversationType.Support && c.counterpart.appTypeId !== AppType.Admin) return false;
       if (role !== null && c.counterpart.appTypeId !== role) return false;
+      if (assigned !== 'all' && c.assignment !== assigned) return false;
       if (kw) {
         const hay = normalizeSearch(`${c.counterpart.displayName} ${c.contextTitle ?? ''} ${c.counterpart.phoneMasked ?? ''}`);
         if (!hay.includes(kw)) return false;
@@ -111,10 +116,10 @@ export class ConversationStore {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const page = await this.api.getConversations({ filter: this.filter(), role: this.role(), q: this.keyword().trim() || null });
+      const page = await this.api.getConversations(this.listParams());
       if (seq !== this.requestSeq) return;
       // Chỉ thay toàn bộ khi tải danh sách đầy đủ; khi đang lọc thì gộp để số "Chưa đọc" / badge không bị sai.
-      this.mergeAll(page.items, this.filter() === 'all' && this.role() === null && !this.keyword().trim());
+      this.mergeAll(page.items, this.filter() === 'all' && this.role() === null && this.assigned() === 'all' && !this.keyword().trim());
       this.nextCursor.set(page.nextCursor ?? null);
     } catch (err: unknown) {
       if (seq === this.requestSeq) this.error.set('Không tải được danh sách hội thoại.');
@@ -129,7 +134,7 @@ export class ConversationStore {
     if (!cursor || this.loading()) return;
     this.loading.set(true);
     try {
-      const page = await this.api.getConversations({ cursor, filter: this.filter(), role: this.role(), q: this.keyword().trim() || null });
+      const page = await this.api.getConversations({ ...this.listParams(), cursor });
       this.mergeAll(page.items, false);
       this.nextCursor.set(page.nextCursor ?? null);
     } finally {
@@ -141,6 +146,17 @@ export class ConversationStore {
     if (this.filter() === filter) return;
     this.filter.set(filter);
     void this.load().catch(() => undefined);
+  }
+
+  /** (Admin) Lọc theo người đang xử lý. */
+  setAssigned(assigned: AdminAssignmentFilter): void {
+    if (this.assigned() === assigned) return;
+    this.assigned.set(assigned);
+    void this.load().catch(() => undefined);
+  }
+
+  private listParams(): ConversationListParams {
+    return { filter: this.filter(), role: this.role(), q: this.keyword().trim() || null, assigned: this.assigned() };
   }
 
   setRole(role: AppType | null): void {
@@ -164,6 +180,15 @@ export class ConversationStore {
     this.upsert(conv);
     this.select(conv.id);
     return conv;
+  }
+
+  /** Ghi "Khách đang xem: <link>" vào hội thoại (tin hệ thống, đến qua Hub). Lỗi không chặn việc chat. */
+  async notePageView(conversationId: string, url: string): Promise<void> {
+    try {
+      await this.api.notePageView(conversationId, url);
+    } catch (err: unknown) {
+      console.warn('[chat] ghi trang đang xem lỗi', err);
+    }
   }
 
   /** Thêm/cập nhật 1 hội thoại (Hub `conversationUpdated`, kết quả open...). */

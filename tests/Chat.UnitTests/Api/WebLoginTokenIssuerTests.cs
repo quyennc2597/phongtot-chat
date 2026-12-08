@@ -125,4 +125,47 @@ public sealed class WebLoginTokenIssuerTests
 
         issuer.IssueGuest("guest-abc", "0912345678", "Khách", TimeSpan.FromDays(1)).Should().BeNull();
     }
+
+    [Fact]
+    public void Ghi_nho_khach_dung_so_cung_trinh_duyet_thi_lay_lai_khach_cu()
+    {
+        var issuer = Create();
+        var cookie = issuer.RememberGuest("guest-abc", "0912345678", _now.AddDays(180));
+
+        cookie.Should().NotBeNull();
+        cookie.Should().NotContain("0912345678");
+        issuer.RecallGuest(cookie, "0912345678").Should().Be("guest-abc");
+    }
+
+    [Fact]
+    public void Ghi_nho_khach_nhap_so_khac_thi_la_khach_moi()
+    {
+        var issuer = Create();
+        var cookie = issuer.RememberGuest("guest-abc", "0912345678", _now.AddDays(180));
+
+        issuer.RecallGuest(cookie, "0987654321").Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("v1.guest-abc.9999999999")]
+    [InlineData("v1.seed-admin.9999999999.xxx")]
+    [InlineData("v2.guest-abc.9999999999.xxx")]
+    public void Ghi_nho_khach_cookie_sai_thi_null(string? cookie)
+    {
+        Create().RecallGuest(cookie, "0912345678").Should().BeNull();
+    }
+
+    [Fact]
+    public void Ghi_nho_khach_sua_ma_khach_hoac_het_han_thi_null()
+    {
+        var issuer = Create();
+        var cookie = issuer.RememberGuest("guest-abc", "0912345678", _now.AddDays(180))!;
+        var forged = cookie.Replace("guest-abc", "guest-xyz", StringComparison.Ordinal);
+        var expired = issuer.RememberGuest("guest-abc", "0912345678", _now.AddMinutes(-1));
+
+        issuer.RecallGuest(forged, "0912345678").Should().BeNull();
+        issuer.RecallGuest(expired, "0912345678").Should().BeNull();
+    }
 }

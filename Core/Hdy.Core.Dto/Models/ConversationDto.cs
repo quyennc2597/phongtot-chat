@@ -32,6 +32,14 @@ public sealed record ConversationListItemDto
 
     public long? AssignedAdminParticipantId { get; init; }
 
+    /// <summary>
+    /// (Chỉ admin) Ai đang xử lý theo góc nhìn người xem: <c>unassigned</c> (hỗ trợ chưa ai nhận), <c>mine</c>, <c>others</c>; null = không áp dụng.
+    /// </summary>
+    public string? Assignment { get; init; }
+
+    /// <summary>(Chỉ admin) Tên nhân viên đang xử lý — không bao giờ trả cho người dùng.</summary>
+    public string? AssignedAdminName { get; init; }
+
     public CounterpartDto Counterpart { get; init; } = CounterpartDto.Support;
 
     /// <summary>Cặp vai trò, dùng cho admin giám sát (vd. Customer↔Broker).</summary>
@@ -57,6 +65,21 @@ public enum ConversationFilter
     Support = 2,
 }
 
+/// <summary>Hộp thư admin: lọc theo người đang xử lý (D-046).</summary>
+public enum AdminAssignment
+{
+    All = 0,
+
+    /// <summary>Hỗ trợ chưa admin nào nhận.</summary>
+    Unassigned = 1,
+
+    /// <summary>Đang giao cho tôi.</summary>
+    Mine = 2,
+
+    /// <summary>Đang giao cho admin khác.</summary>
+    Others = 3,
+}
+
 /// <summary>Truy vấn danh sách — keyset theo (LastMessageAt, Id).</summary>
 public sealed record ConversationListQuery(
     long ParticipantId,
@@ -66,6 +89,7 @@ public sealed record ConversationListQuery(
     string? Keyword,
     DateTime? CursorLastMessageAt,
     Guid? CursorId,
-    int Limit);
+    int Limit,
+    AdminAssignment Assignment = AdminAssignment.All);
 
 public sealed record ConversationPage(IReadOnlyList<ConversationListItemDto> Items, string? NextCursor);

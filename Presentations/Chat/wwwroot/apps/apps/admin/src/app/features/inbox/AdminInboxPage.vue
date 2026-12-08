@@ -5,9 +5,10 @@
  */
 import { computed } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
-import { AppType, ConversationStore, inject, toConversationItemView } from '@phongtot/chat-core';
+import { type AdminAssignmentFilter, AppType, ConversationStore, inject, toConversationItemView } from '@phongtot/chat-core';
 import { type ConversationItemView, type ConversationListChip, PtConversationList, PtIcon } from '@phongtot/chat-ui';
 import AdminTopBar from '../../layout/AdminTopBar.vue';
+import { withoutHiddenRoles } from '../../core/admin-features';
 
 /** Chip vai trò: khoá 'all' hoặc mã AppType. */
 const ROLE_CHIPS: readonly ConversationListChip[] = [
@@ -17,12 +18,20 @@ const ROLE_CHIPS: readonly ConversationListChip[] = [
   { key: String(AppType.Host), label: 'Chủ nhà' },
 ];
 
+/** D-046: lọc theo người đang xử lý — admin khác vẫn thấy hội thoại đồng nghiệp đang xử lý và nhận thay được. */
+const ASSIGN_TABS: readonly { key: AdminAssignmentFilter; label: string }[] = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'unassigned', label: 'Chưa ai nhận' },
+  { key: 'mine', label: 'Của tôi' },
+  { key: 'others', label: 'Của người khác' },
+];
+
 const store = inject(ConversationStore);
 const router = useRouter();
 const route = useRoute();
 
 const hasChild = computed(() => route.matched.length > 1);
-const chips = ROLE_CHIPS;
+const chips = withoutHiddenRoles(ROLE_CHIPS, (c) => c.key);
 const activeChip = computed(() => {
   const role = store.role();
   return role === null ? 'all' : String(role);
@@ -60,6 +69,19 @@ function open(id: string): void {
 
     <div class="layout" :class="{ 'has-child': hasChild }">
       <section class="list" aria-label="Hộp thư của tôi">
+        <div class="assign-tabs" role="radiogroup" aria-label="Lọc theo người xử lý">
+          <button
+            v-for="t in ASSIGN_TABS"
+            :key="t.key"
+            type="button"
+            role="radio"
+            :class="{ active: store.assigned() === t.key }"
+            :aria-checked="store.assigned() === t.key"
+            @click="store.setAssigned(t.key)"
+          >
+            {{ t.label }}
+          </button>
+        </div>
         <PtConversationList
           variant="admin"
           search-placeholder="Tên, SĐT, mã tòa nhà..."

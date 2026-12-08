@@ -46,6 +46,50 @@ pt-admin-conversation-page {
   display: none;
 }
 
+/* D-046: thanh "Chưa ai nhận" / "Đang xử lý: …" dưới header. */
+.assign-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--pt-space-2) var(--pt-space-3);
+  align-items: center;
+  padding: var(--pt-space-2) var(--pt-space-4);
+  border-bottom: 1px solid var(--pt-divider);
+  font-size: var(--pt-fs-sub);
+  color: var(--pt-muted-2);
+  background: var(--pt-input);
+}
+
+.assign-bar.unassigned {
+  color: var(--pt-pending-fg);
+  background: var(--pt-pending-bg);
+}
+
+.assign-bar.mine {
+  color: var(--pt-teal-dark);
+  background: var(--pt-teal-25);
+}
+
+.assign-bar .who {
+  font-weight: var(--pt-fw-semibold);
+}
+
+.assign-bar .hint {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--pt-fs-caption);
+}
+
+.assign-bar .pt-btn {
+  margin-left: auto;
+}
+
+.pinned {
+  flex: none;
+  padding: var(--pt-space-3) var(--pt-space-3) 0;
+  background: var(--pt-bg);
+}
+
 .flag-summary {
   display: flex;
   gap: 6px;
@@ -209,6 +253,13 @@ pt-admin-conversation-page {
 
   .muted {
     color: var(--pt-muted);
+  }
+
+  // Link trang phongtot.com khách đã xem: hiện nguyên đường dẫn, xuống dòng khi dài.
+  .page-url {
+    display: block;
+    margin-bottom: 4px;
+    overflow-wrap: anywhere;
   }
 }
 

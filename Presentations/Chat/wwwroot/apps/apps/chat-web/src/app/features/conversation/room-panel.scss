@@ -86,6 +86,10 @@ pt-room-panel {
   margin-top: var(--pt-space-3);
 }
 
+.actions .reply {
+  grid-column: 1 / -1;
+}
+
 .media {
   margin-top: auto;
   padding-top: var(--pt-space-4);

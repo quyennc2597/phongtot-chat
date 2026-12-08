@@ -15,10 +15,10 @@ namespace Chat.IntegrationTests;
 public sealed class MessagingTests(ChatApiFactory factory)
 {
     private Task<long> CountMessagesAsync(Guid conversationId) =>
-        factory.ScalarAsync("SELECT COUNT(*) FROM chat.Messages WHERE ConversationId = @c", ("@c", conversationId));
+        factory.ScalarAsync("SELECT COUNT(*) FROM dbo.Messages WHERE ConversationId = @c", ("@c", conversationId));
 
     private Task<long> UnreadAsync(Guid conversationId, long participantId) =>
-        factory.ScalarAsync("SELECT UnreadCount FROM chat.ConversationMembers WHERE ConversationId = @c AND ParticipantId = @p", ("@c", conversationId), ("@p", participantId));
+        factory.ScalarAsync("SELECT UnreadCount FROM dbo.ConversationMembers WHERE ConversationId = @c AND ParticipantId = @p", ("@c", conversationId), ("@p", participantId));
 
     // ---------- IT1 / US-057 ----------
     [Fact]

@@ -5,8 +5,14 @@ using Hdy.Service.Common;
 
 namespace Hdy.Service.Conversations;
 
-/// <summary>Danh sách hội thoại của tôi, keyset theo (LastMessageAt, Id). Admin: "Hộp thư của tôi".</summary>
-public sealed record GetMyConversationsQuery(string? Cursor, ConversationFilter Filter, AppType? Role, string? Keyword, int Limit = 30);
+/// <summary>Danh sách hội thoại của tôi, keyset theo (LastMessageAt, Id). Admin: "Hộp thư của tôi" (+ lọc theo người đang xử lý, D-046).</summary>
+public sealed record GetMyConversationsQuery(
+    string? Cursor,
+    ConversationFilter Filter,
+    AppType? Role,
+    string? Keyword,
+    int Limit = 30,
+    AdminAssignment Assignment = AdminAssignment.All);
 
 public sealed class GetMyConversationsValidator : AbstractValidator<GetMyConversationsQuery>
 {
@@ -34,7 +40,16 @@ public sealed partial class ConversationService
         }
 
         var items = await conversations.GetListAsync(
-            new ConversationListQuery(actor.ParticipantId, actor.IsAdmin, query.Filter, query.Role, query.Keyword, cursorAt, cursorId, query.Limit + 1),
+            new ConversationListQuery(
+                actor.ParticipantId,
+                actor.IsAdmin,
+                query.Filter,
+                query.Role,
+                query.Keyword,
+                cursorAt,
+                cursorId,
+                query.Limit + 1,
+                actor.IsAdmin ? query.Assignment : AdminAssignment.All),
             ct);
 
         var page = items.Take(query.Limit).Select(i => i with { Counterpart = WithPresence(i.Counterpart) }).ToList();

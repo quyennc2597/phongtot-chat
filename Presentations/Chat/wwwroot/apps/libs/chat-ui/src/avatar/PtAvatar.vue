@@ -3,7 +3,7 @@
  * Avatar tròn: ảnh hoặc chữ viết tắt trên nền theo vai trò, chấm online 12px (viền trắng).
  * Kích thước chuẩn: 52 (danh sách mobile), 44 (web), 40 (header/admin), 32 (trong tin).
  */
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { RoleKind } from '../models/view-models';
 
 const props = withDefaults(
@@ -17,6 +17,15 @@ const props = withDefaults(
     admin?: boolean;
   }>(),
   { initials: '', url: null, size: 44, online: false, role: null, admin: false },
+);
+
+/** Ảnh lỗi (404, CDN chặn…) → hiện chữ viết tắt thay vì ô trống; đổi URL thì thử lại. */
+const broken = ref(false);
+watch(
+  () => props.url,
+  () => {
+    broken.value = false;
+  },
 );
 
 const fontSize = computed(() => Math.round(props.size * 0.34));
@@ -34,7 +43,7 @@ const toneClass = computed(() => {
 <template>
   <component :is="'pt-avatar'">
     <span :class="toneClass" :style="{ width: `${size}px`, height: `${size}px`, fontSize: `${fontSize}px` }">
-      <img v-if="url" :src="url" alt="" :width="size" :height="size" loading="lazy" />
+      <img v-if="url && !broken" :src="url" alt="" :width="size" :height="size" loading="lazy" @error="broken = true" />
       <span v-else aria-hidden="true">{{ initials }}</span>
     </span>
     <template v-if="online">

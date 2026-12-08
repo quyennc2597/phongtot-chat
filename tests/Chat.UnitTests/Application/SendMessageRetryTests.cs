@@ -144,6 +144,7 @@ public sealed class SendMessageRetryTests
             store.Moderation,
             store,
             new PayloadNormalizer(attachments, Stub<IRoomCatalog>.Create(), Stub<IAppointmentGateway>.Create(), Stub<IDepositGateway>.Create()),
+            Stub<IRoomCatalog>.Create(),
             new AutoModerator(Microsoft.Extensions.Options.Options.Create(new ModerationOptions())),
             Stub<IRealtimeNotifier>.Create(),
             Stub<IBackgroundJobs>.Create(),

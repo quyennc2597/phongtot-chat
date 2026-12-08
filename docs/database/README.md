@@ -8,7 +8,9 @@ Dự án **không dùng EF migrations** (giống cp-pt). EF Core chỉ dùng đ�
 |---|---|
 | `000_baseline.sql` | DB **mới tinh**: tạo toàn bộ bảng, index, ràng buộc, diễn giải cột (MS_Description). Tạo DB trước với collation `Vietnamese_100_CI_AS_SC_UTF8`. |
 | `001_Drop_EFMigrationsHistory.sql` | DB **đã tạo bằng EF migrations trước 02/12/2026** (máy dev, test): bỏ bảng lịch sử migration không dùng nữa. |
-| `002_…`, `003_…` | Mỗi thay đổi schema sau này là một file mới, số kế tiếp. |
+| `002_Seed_MessageTemplates.sql` | **Dữ liệu mặc định** (câu hỏi gợi ý cho khách + lời chào mặc định). Production bắt buộc chạy — app chỉ tự nạp khi Development. Chạy lại không trùng. |
+| `003_…`, `004_…` | Mỗi thay đổi schema / dữ liệu sau này là một file mới, số kế tiếp. |
+| `create_PhongTotChat_full.sql` | **File gộp cho máy / server mới**: tạo database (collation UTF-8) + `000` + `002` trong một lần chạy (SSMS / DataGrip / sqlcmd). DB đã có bảng → tự dừng, không đụng dữ liệu. Thêm script mới thì gộp lại file này. |
 
 Bảng Hangfire (schema `hangfire`) do Hangfire tự tạo khi app khởi động.
 

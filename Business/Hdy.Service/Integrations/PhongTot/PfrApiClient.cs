@@ -33,6 +33,18 @@ public sealed class PhongTotOptions
     /// <summary>Gốc URL ảnh khi pfr-api trả đường dẫn tương đối và không có ServerPath (vd. https://img.phongtot.com).</summary>
     public string MediaBaseUrl { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Gốc trang web phongtot.com để dựng link trang tòa nhà từ <c>Url</c> (slug tương đối) của pfr-api
+    /// (vd. "cho-thue-phong-tro-hn/quan-cau-giay/timehouse-...-tn4415" → https://phongtot.com/cho-thue-...). Rỗng → không dựng link.
+    /// </summary>
+    public string WebBaseUrl { get; set; } = "https://phongtot.com";
+
+    /// <summary>
+    /// Tên miền trang web Phòng Tốt mà tin "Khách đang xem: &lt;link&gt;" được nhận (link do trang phongtot.com gửi qua <c>?page=</c>).
+    /// Link khác tên miền bị bỏ. Dev thêm "localhost" (appsettings.Development.json).
+    /// </summary>
+    public string[] PageHosts { get; set; } = ["phongtot.com", "www.phongtot.com"];
+
     public int TimeoutSeconds { get; set; } = 10;
 
     public int CacheMinutes { get; set; } = 5;

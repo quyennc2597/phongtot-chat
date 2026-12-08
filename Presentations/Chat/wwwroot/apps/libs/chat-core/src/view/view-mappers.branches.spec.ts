@@ -145,3 +145,27 @@ describe('buildMessageRows — gộp ảnh đang gửi', () => {
     expect(rows[0]?.message).toMatchObject({ state: 'sending', messageId: 2, messageIds: [1, 2] });
   });
 });
+
+describe('buildMessageRows — tin đội hỗ trợ (D-048)', () => {
+  const support: ConversationListItemDto = {
+    ...conv,
+    typeId: ConversationType.Support,
+    counterpart: { participantId: 9, displayName: 'Khách A', appTypeId: AppType.Customer, isOnline: false },
+  };
+  const fromStaff = (id: number, sender: number, staff: string): ChatMessage =>
+    msg(id, { senderParticipantId: sender, senderAppType: AppType.Admin, senderDisplayName: 'Phòng Tốt Hỗ trợ', senderStaffName: staff });
+
+  it('tin của mình ghi "Bạn", tin đồng nghiệp ghi tên họ', () => {
+    const rows = buildMessageRows([fromStaff(1, 7, 'Thu Hà'), fromStaff(2, 8, 'Minh Anh')], {
+      conversation: support,
+      signedUrls: {},
+      admin: true,
+      showSenderNames: true,
+      viewerParticipantId: 7,
+    });
+    expect(rows.filter((r) => r.message).map((r) => r.message?.senderName)).toEqual([
+      'Bạn · Thu Hà (Phòng Tốt Hỗ trợ)',
+      'Minh Anh (Phòng Tốt Hỗ trợ)',
+    ]);
+  });
+});

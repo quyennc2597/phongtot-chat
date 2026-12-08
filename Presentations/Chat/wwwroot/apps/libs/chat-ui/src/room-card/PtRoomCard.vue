@@ -2,6 +2,7 @@
 /**
  * Thẻ phòng (MobileChat.png): ảnh 64px, tên tòa 14/600, địa chỉ 12px, "từ **3.500.000đ** · Còn 1 phòng", link "Xem".
  * Bấm "Xem" → container gọi `pt.openRoom(roomId)` (native mở màn Chi tiết phòng).
+ * `replyable` (thẻ ghim phía admin / môi giới): thêm nút "Trả lời" → container trích dẫn tin "Khách đang xem" mới nhất.
  */
 import { computed } from 'vue';
 import type { RoomCardView } from '../models/view-models';
@@ -11,11 +12,13 @@ const props = withDefaults(
     room: RoomCardView;
     /** Thẻ ghim đầu hội thoại (khác thẻ trong tin ở khoảng cách ngoài). */
     pinned?: boolean;
+    /** Hiện nút "Trả lời" trên thẻ. */
+    replyable?: boolean;
   }>(),
-  { pinned: false },
+  { pinned: false, replyable: false },
 );
 
-const emit = defineEmits<{ openRoom: [roomId: string] }>();
+const emit = defineEmits<{ openRoom: [roomId: string]; reply: [roomId: string] }>();
 
 const price = computed(() => {
   const p = props.room.price;
@@ -38,6 +41,16 @@ const price = computed(() => {
           <span v-if="room.availability"> · {{ room.availability }}</span>
         </p>
       </div>
+      <button
+        v-if="replyable"
+        type="button"
+        class="view reply"
+        :aria-label="'Trả lời về phòng ' + room.title"
+        title="Trả lời"
+        @click="emit('reply', room.roomId)"
+      >
+        Trả lời
+      </button>
       <button type="button" class="view" :aria-label="'Xem phòng ' + room.title" @click="emit('openRoom', room.roomId)">Xem</button>
     </article>
   </component>
@@ -118,5 +131,9 @@ pt-room-card {
   background: none;
   font-weight: var(--pt-fw-semibold);
   color: var(--pt-teal);
+}
+
+.reply {
+  color: var(--pt-muted);
 }
 </style>

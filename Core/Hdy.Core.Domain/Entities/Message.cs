@@ -102,12 +102,14 @@ public sealed class Message : AuditableEntity
         return preview.Length <= 200 ? preview : preview[..200];
     }
 
-    public static Message CreateSystem(Guid conversationId, string content, DateTime utcNow) => new()
+    /// <summary>Tin hệ thống (không có người gửi). <paramref name="payload"/>: JSON kèm theo, vd. <c>{"pageUrl":"..."}</c> của tin "Khách đang xem".</summary>
+    public static Message CreateSystem(Guid conversationId, string content, DateTime utcNow, string? payload = null) => new()
     {
         ConversationId = conversationId,
         SenderParticipantId = null,
         ClientMsgId = Guid.NewGuid(),
         TypeId = MessageType.System,
+        Payload = payload,
         Content = content.Length <= MaxContentLength ? content : content[..MaxContentLength],
         CreatedDate = utcNow,
     };

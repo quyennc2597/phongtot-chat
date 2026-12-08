@@ -171,7 +171,10 @@ describe('ConversationStore', () => {
 
   it('applyMessage cập nhật preview, unread và đưa lên đầu', async () => {
     await s.conversations.load();
-    s.conversations.applyMessage(dto(50, 'x', { conversationId: 'a', typeId: MessageType.Image, createdAt: '2026-11-19T12:00:00Z' }), false);
+    s.conversations.applyMessage(
+      dto(50, 'x', { conversationId: 'a', typeId: MessageType.Image, createdAt: '2026-11-19T12:00:00Z' }),
+      false,
+    );
     const first = s.conversations.conversations()[0];
     expect(first?.id).toBe('a');
     expect(first?.lastMessagePreview).toBe('[Ảnh]');

@@ -41,6 +41,24 @@ public static class AuthEndpoints
     /// <summary>Vai trò đã chọn (không phải bí mật — API vẫn kiểm role theo token), giữ để tải lại trang không hỏi lại.</summary>
     public const string AppCookie = "pt_chat_app";
     public const string CsrfHeader = "X-PT-Chat";
+
+    /// <summary>
+    /// Khung chat KHÁCH (nút chat ở phongtot.com, <c>?app=customer</c>) gửi header <c>X-PT-Chat-Scope: customer</c> → dùng cặp cookie phiên RIÊNG.
+    /// Nhân viên đăng nhập admin / môi giới trên cùng trình duyệt không bị dùng làm "khách", và khách nhập SĐT không đá văng phiên admin.
+    /// </summary>
+    public const string ScopeHeader = "X-PT-Chat-Scope";
+    public const string CustomerSessionCookie = "pt_chat_customer_session";
+    public const string CustomerAppCookie = "pt_chat_customer_app";
+
+    private static bool IsCustomerScope(HttpContext http) =>
+        string.Equals(http.Request.Headers[ScopeHeader].ToString(), "customer", StringComparison.Ordinal);
+
+    private static string SessionCookieOf(HttpContext http) => IsCustomerScope(http) ? CustomerSessionCookie : SessionCookie;
+
+    private static string AppCookieOf(HttpContext http) => IsCustomerScope(http) ? CustomerAppCookie : AppCookie;
+
+    /// <summary>"Ghi nhớ khách" (chat chỉ cần SĐT): giữ sau khi thoát, chỉ dùng ở <c>POST /api/auth/guest</c> — xem <see cref="WebLoginTokenIssuer.RecallGuest"/>.</summary>
+    public const string GuestCookie = "pt_chat_guest";
     private const string CookiePath = "/api/auth";
     private const int MaxUserName = 100;
     private const int MaxPassword = 200;
@@ -72,8 +90,8 @@ public static class AuthEndpoints
                 // Token SSO nhận trực tiếp từ pfr-api → đổi sang token chat (cùng người dùng / role, ký bằng khóa chat).
                 var token = issuer.Issue(result.Value!);
                 var expires = ExpiryOf(token) ?? clock.UtcNow.AddHours(8);
-                http.Response.Cookies.Append(SessionCookie, token, CookieOptions(http, expires));
-                http.Response.Cookies.Delete(AppCookie, CookieOptions(http, null));
+                http.Response.Cookies.Append(SessionCookieOf(http), token, CookieOptions(http, expires));
+                http.Response.Cookies.Delete(AppCookieOf(http), CookieOptions(http, null));
                 return ApiResults.Ok(new LoginResponse(token));
             })
             .AllowAnonymous()
@@ -100,14 +118,22 @@ public static class AuthEndpoints
 
                 var displayName = GuestIdentity.DisplayName(phone, GuestIdentity.CleanName(body.Name));
                 var lifetime = guest.Value.SessionLifetime();
-                var token = issuer.IssueGuest(GuestIdentity.NewUserId(), phone, displayName, lifetime);
+                // Cùng trình duyệt + đúng số đã nhập lần trước → dùng lại khách cũ (hội thoại cũ); khác → khách mới (ADR-0027, bổ sung).
+                var remember = guest.Value.RememberLifetime();
+                var userId = (remember is null ? null : issuer.RecallGuest(http.Request.Cookies[GuestCookie], phone)) ?? GuestIdentity.NewUserId();
+                var token = issuer.IssueGuest(userId, phone, displayName, lifetime);
                 if (token is null)
                 {
                     return Error.Forbidden("guest_disabled", "Chưa hỗ trợ chat không cần tài khoản. Vui lòng đăng nhập.").ToProblem();
                 }
 
-                http.Response.Cookies.Append(SessionCookie, token, CookieOptions(http, clock.UtcNow + lifetime));
-                http.Response.Cookies.Append(AppCookie, "customer", CookieOptions(http, clock.UtcNow + lifetime));
+                http.Response.Cookies.Append(SessionCookieOf(http), token, CookieOptions(http, clock.UtcNow + lifetime));
+                http.Response.Cookies.Append(AppCookieOf(http), "customer", CookieOptions(http, clock.UtcNow + lifetime));
+                if (remember is { } keep && issuer.RememberGuest(userId, phone, clock.UtcNow + keep) is { } remembered)
+                {
+                    http.Response.Cookies.Append(GuestCookie, remembered, CookieOptions(http, clock.UtcNow + keep));
+                }
+
                 return ApiResults.Ok(new LoginResponse(token));
             })
             .AllowAnonymous()
@@ -124,20 +150,20 @@ public static class AuthEndpoints
                     return Error.Forbidden("csrf", "Thiếu header X-PT-Chat.").ToProblem();
                 }
 
-                var token = http.Request.Cookies[SessionCookie];
+                var token = http.Request.Cookies[SessionCookieOf(http)];
                 var expires = string.IsNullOrEmpty(token) ? null : ExpiryOf(token);
                 if (expires is null || expires <= clock.UtcNow.AddSeconds(30))
                 {
                     if (!string.IsNullOrEmpty(token))
                     {
-                        http.Response.Cookies.Delete(SessionCookie, CookieOptions(http, null));
+                        http.Response.Cookies.Delete(SessionCookieOf(http), CookieOptions(http, null));
                     }
 
                     return ApiResults.Fail(StatusCodes.Status401Unauthorized, "no_session", "Chưa đăng nhập.");
                 }
 
                 http.Response.Headers.CacheControl = "no-store";
-                var app = PhongTotApps.Parse(http.Request.Cookies[AppCookie]) is { } a ? AppKey(a) : null;
+                var app = PhongTotApps.Parse(http.Request.Cookies[AppCookieOf(http)]) is { } a ? AppKey(a) : null;
                 return ApiResults.Ok(new SessionTokenResponse(token!, expires.Value, app));
             })
             .AllowAnonymous()
@@ -154,7 +180,7 @@ public static class AuthEndpoints
                     return Error.Forbidden("csrf", "Thiếu header X-PT-Chat.").ToProblem();
                 }
 
-                var token = http.Request.Cookies[SessionCookie];
+                var token = http.Request.Cookies[SessionCookieOf(http)];
                 if (string.IsNullOrEmpty(token) || ExpiryOf(token) is not { } expires)
                 {
                     return ApiResults.Fail(StatusCodes.Status401Unauthorized, "no_session", "Chưa đăng nhập.");
@@ -165,7 +191,7 @@ public static class AuthEndpoints
                     return Error.Validation("invalid_app", "Vai trò không hợp lệ.").ToProblem();
                 }
 
-                http.Response.Cookies.Append(AppCookie, AppKey(app), CookieOptions(http, expires));
+                http.Response.Cookies.Append(AppCookieOf(http), AppKey(app), CookieOptions(http, expires));
                 return ApiResults.Done();
             })
             .AllowAnonymous()
@@ -175,8 +201,14 @@ public static class AuthEndpoints
 
         auth.MapPost("/logout", (HttpContext http) =>
             {
-                http.Response.Cookies.Delete(SessionCookie, CookieOptions(http, null));
-                http.Response.Cookies.Delete(AppCookie, CookieOptions(http, null));
+                // Cookie khách là SameSite=None (D-049) → trang khác site không được tự gửi form đăng xuất.
+                if (!http.Request.Headers.ContainsKey(CsrfHeader))
+                {
+                    return Error.Forbidden("csrf", "Thiếu header X-PT-Chat.").ToProblem();
+                }
+
+                http.Response.Cookies.Delete(SessionCookieOf(http), CookieOptions(http, null));
+                http.Response.Cookies.Delete(AppCookieOf(http), CookieOptions(http, null));
                 return ApiResults.Done();
             })
             .AllowAnonymous()
@@ -236,15 +268,31 @@ public static class AuthEndpoints
         }
     }
 
-    private static CookieOptions CookieOptions(HttpContext http, DateTime? expires) => new()
+    /// <summary>
+    /// D-049: chat chạy ở tên miền KHÁC site web (chat.homedy.com nhúng trong phongtot.com) → cookie phiên KHÁCH
+    /// (<c>X-PT-Chat-Scope: customer</c>, khung nhúng) dùng <c>SameSite=None; Secure; Partitioned</c> (CHIPS): trình duyệt
+    /// giữ cookie riêng cho khung chat nằm trong phongtot.com, site khác không dùng được. Chỉ khi HTTPS (None bắt buộc Secure).
+    /// Cookie nhân viên (admin / môi giới mở thẳng trang chat) giữ <c>SameSite=Strict</c>.
+    /// </summary>
+    private static CookieOptions CookieOptions(HttpContext http, DateTime? expires)
     {
-        HttpOnly = true,
-        Secure = http.Request.IsHttps,
-        SameSite = SameSiteMode.Strict,
-        Path = CookiePath,
-        IsEssential = true,
-        Expires = expires is { } e ? new DateTimeOffset(DateTime.SpecifyKind(e, DateTimeKind.Utc)) : null,
-    };
+        var embedded = http.Request.IsHttps && IsCustomerScope(http);
+        var options = new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = http.Request.IsHttps,
+            SameSite = embedded ? SameSiteMode.None : SameSiteMode.Strict,
+            Path = CookiePath,
+            IsEssential = true,
+            Expires = expires is { } e ? new DateTimeOffset(DateTime.SpecifyKind(e, DateTimeKind.Utc)) : null,
+        };
+        if (embedded)
+        {
+            options.Extensions.Add("Partitioned");
+        }
+
+        return options;
+    }
 
 
     private static string AppKey(AppType app) => app switch

@@ -99,11 +99,11 @@ async function compose(): Promise<void> {
             v-if="templateStore.canManage()"
             type="button"
             class="tpl-btn"
-            aria-label="Mẫu tin của tôi"
-            title="Mẫu tin của tôi"
+            title="Cài đặt mẫu tin trả lời nhanh"
             @click="openTemplates()"
           >
-            <PtIcon name="layers" :size="20" />
+            <PtIcon name="layers" :size="18" />
+            <span>Mẫu tin</span>
           </button>
           <button type="button" class="compose" aria-label="Nhắn Phòng Tốt Hỗ trợ" title="Nhắn Phòng Tốt Hỗ trợ" @click="compose()">
             <PtIcon name="compose" :size="22" />

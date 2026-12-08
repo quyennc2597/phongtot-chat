@@ -103,25 +103,56 @@ a.active {
   display: none;
 }
 
-/* ---------- 768–1279px: sidebar thu gọn còn icon (rail) ---------- */
-@media (width < 1280px) {
+/* Nút thu gọn / mở rộng menu (máy tính, máy tính bảng). */
+.collapse-btn {
+  display: flex;
+  gap: var(--pt-space-3);
+  align-items: center;
+  width: 100%;
+  min-height: var(--pt-touch);
+  margin-top: auto;
+  margin-bottom: var(--pt-space-2);
+  padding: 0 var(--pt-space-3);
+  border: 0;
+  border-radius: var(--pt-radius-button);
+  font-size: var(--pt-fs-sub);
+  text-align: left;
+  color: var(--pt-navy-muted-text);
+  background: none;
+  cursor: pointer;
+}
+
+.collapse-btn:hover {
+  background: var(--pt-navy-dark-2);
+}
+
+.collapse-btn + .account {
+  margin-top: 0;
+}
+
+/* ---------- Sidebar thu gọn còn icon (rail): mặc định 768–1279px, hoặc người dùng bấm "Thu gọn" ---------- */
+@media (width >= 768px) {
   .sidebar {
+    transition: width 0.15s ease-out;
+  }
+
+  .sidebar.rail {
     align-items: center;
     width: 72px;
     padding: var(--pt-space-4) var(--pt-space-2);
   }
 
-  .brand {
+  .rail .brand {
     padding: 0 0 var(--pt-space-5);
   }
 
-  .brand .logo {
+  .rail .brand .logo {
     font-size: 13px;
     text-align: center;
   }
 
-  .brand .sub,
-  .label {
+  .rail .brand .sub,
+  .rail .label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -130,14 +161,15 @@ a.active {
     white-space: nowrap;
   }
 
-  a {
+  .rail a,
+  .rail .collapse-btn {
     position: relative;
     justify-content: center;
     width: 52px;
     padding: 0;
   }
 
-  .badge {
+  .rail .badge {
     position: absolute;
     top: 2px;
     right: 0;
@@ -251,6 +283,10 @@ a.active {
     height: auto;
     overflow: visible;
     clip-path: none;
+  }
+
+  .collapse-btn {
+    display: none;
   }
 
   .close-btn {

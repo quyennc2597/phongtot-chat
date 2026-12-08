@@ -27,7 +27,7 @@ public sealed partial class AdminService
 
         var assigneeId = command.AdminParticipantId ?? actor.ParticipantId;
         var assignee = await participants.FindByIdAsync(assigneeId, ct);
-        if (assignee is null || !assignee.IsAdmin)
+        if (assignee is null || !assignee.IsAdmin || assignee.StatusId == ParticipantStatus.Banned)
         {
             return Error.Validation("invalid_assignee", "Người được giao phải là quản trị viên.");
         }
@@ -44,6 +44,8 @@ public sealed partial class AdminService
             await notifier.JoinConversationAsync(conversation.Id, [assignee.Id], ct);
         }
 
+        // D-046: mọi admin thấy "Đang xử lý: …" đổi ngay (hộp thư chung), không chỉ thành viên.
+        await notifier.AdminInboxUpdatedAsync(conversation.Id, ct);
         return await ConversationStatePublisher.PublishAsync(conversation, notifier, ct);
     }
 }

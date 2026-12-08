@@ -75,6 +75,38 @@
   background: var(--pt-avatar-indigo-bg);
 }
 
+.opening {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pt-space-3);
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: var(--pt-fs-caption);
+  color: var(--pt-muted);
+}
+
+.opening .spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--pt-border);
+  border-top-color: var(--pt-teal);
+  border-radius: 50%;
+  animation: pt-spin 0.8s linear infinite;
+}
+
+@keyframes pt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening .spinner {
+    animation: none;
+  }
+}
+
 .conn {
   flex: none;
   padding: 6px var(--pt-space-4);

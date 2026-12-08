@@ -4,6 +4,7 @@ import { computed, ref, shallowRef } from 'vue';
 import { RouterLink } from 'vue-router';
 import { AppType, inject } from '@phongtot/chat-core';
 import { AdminStore } from '../../core/admin.store';
+import { withoutHiddenRoles } from '../../core/admin-features';
 
 interface AudienceOption {
   value: AppType;
@@ -12,13 +13,16 @@ interface AudienceOption {
 
 const admin = inject(AdminStore);
 
-const audiences: readonly AudienceOption[] = [
-  { value: AppType.Customer, label: 'Khách hàng' },
-  { value: AppType.Broker, label: 'Môi giới' },
-  { value: AppType.Host, label: 'Chủ nhà' },
-];
+const audiences: readonly AudienceOption[] = withoutHiddenRoles<AudienceOption>(
+  [
+    { value: AppType.Customer, label: 'Khách hàng' },
+    { value: AppType.Broker, label: 'Môi giới' },
+    { value: AppType.Host, label: 'Chủ nhà' },
+  ],
+  (a) => a.value,
+);
 
-const targets = shallowRef<readonly AppType[]>([AppType.Customer, AppType.Broker, AppType.Host]);
+const targets = shallowRef<readonly AppType[]>(audiences.map((a) => a.value));
 const title = ref('');
 const body = ref('');
 const scheduledAt = ref('');

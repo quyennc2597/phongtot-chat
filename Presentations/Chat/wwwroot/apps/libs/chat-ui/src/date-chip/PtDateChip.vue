@@ -5,14 +5,17 @@ withDefaults(
     label: string;
     /** Tin hệ thống ("Phòng Tốt Hỗ trợ bắt đầu cuộc trò chuyện · 16:55"). */
     system?: boolean;
+    /** Tin hệ thống có link (vd. "Khách đang xem: …") → cả nhãn là link mở tab mới. */
+    href?: string | null;
   }>(),
-  { system: false },
+  { system: false, href: null },
 );
 </script>
 
 <template>
   <component :is="'pt-date-chip'">
-    <span :role="system ? 'note' : 'separator'">{{ label }}</span>
+    <a v-if="href" class="link" :href="href" target="_blank" rel="noopener noreferrer" :title="href" role="note">{{ label }}</a>
+    <span v-else :role="system ? 'note' : 'separator'">{{ label }}</span>
   </component>
 </template>
 
@@ -23,7 +26,8 @@ pt-date-chip {
   margin: var(--pt-space-2) 0;
 }
 
-span {
+span,
+a {
   max-width: 90%;
   padding: 3px 10px;
   border-radius: var(--pt-radius-pill);
@@ -31,5 +35,11 @@ span {
   color: var(--pt-muted-2);
   text-align: center;
   background: var(--pt-chip-date);
+}
+
+a.link {
+  color: var(--pt-teal-link);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
 }
 </style>

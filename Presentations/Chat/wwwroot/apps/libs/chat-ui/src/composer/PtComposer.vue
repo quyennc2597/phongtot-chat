@@ -26,7 +26,7 @@ const props = withDefaults(
     placeholder?: string;
     quickReplies?: readonly string[];
     templates?: readonly ComposerTemplate[];
-    /** Hiện chip "Quản lý" / "+ Tạo mẫu tin" (môi giới, chủ nhà) → phát `manageTemplates`. */
+    /** Hiện chip "⚙ Cài đặt mẫu tin" / "+ Tạo mẫu tin" (môi giới, chủ nhà) → phát `manageTemplates`. */
     canManageTemplates?: boolean;
     disabled?: boolean;
     /** true trong WebView: bấm ảnh → `requestImage` (native chọn + upload) thay vì input file. */
@@ -222,11 +222,20 @@ function autoGrow(): void {
     </div>
     <div v-if="templates.length > 0 || canManageTemplates" class="chips templates" role="group" aria-label="Mẫu tin">
       <span class="tpl-label">Mẫu tin:</span>
-      <button v-for="t in templates" :key="t.id" type="button" class="chip teal" :disabled="disabled" @click="useTemplate(t)">
-        {{ t.label }}
-      </button>
+      <!-- Nút cài đặt đứng đầu để luôn thấy, dù có nhiều mẫu -->
       <button v-if="canManageTemplates" type="button" class="chip manage" @click="emit('manageTemplates')">
-        {{ templates.length > 0 ? 'Quản lý' : '+ Tạo mẫu tin' }}
+        {{ templates.length > 0 ? '⚙ Cài đặt mẫu tin' : '+ Tạo mẫu tin' }}
+      </button>
+      <button
+        v-for="t in templates"
+        :key="t.id"
+        type="button"
+        class="chip teal"
+        :disabled="disabled"
+        :title="t.label"
+        @click="useTemplate(t)"
+      >
+        {{ t.label }}
       </button>
     </div>
     <div v-if="replyTo" class="replying" role="status">
@@ -354,6 +363,20 @@ pt-composer {
   white-space: nowrap;
   color: var(--pt-ink);
   background: var(--pt-surface);
+}
+
+/* Mẫu tin: xuống dòng + cuộn dọc có thanh cuộn (cuộn ngang ẩn thanh thì chuột máy tính không kéo được). */
+.chips.templates {
+  flex-wrap: wrap;
+  max-height: calc(var(--pt-quick-chip-height) * 2 + var(--pt-space-2) * 2);
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
+.chips.templates .chip.teal {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chip.teal {

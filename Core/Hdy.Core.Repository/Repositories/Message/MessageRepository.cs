@@ -163,6 +163,11 @@ public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory
 
         var unavailable = r.ReplyStatusId is not MessageStatus.Sent;
         var sender = r.ReplySenderAppTypeId == AppType.Admin ? SupportIdentity.DisplayName : r.ReplySenderName;
+        if (type == MessageType.System)
+        {
+            sender = "Hệ thống";
+        }
+
         return new MessageReplyDto(replyId, sender, type, unavailable ? null : Message.PreviewOf(type, r.ReplyContent), unavailable);
     }
 }

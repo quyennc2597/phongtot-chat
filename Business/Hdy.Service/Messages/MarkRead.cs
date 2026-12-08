@@ -15,11 +15,17 @@ public sealed partial class MessageService
         }
 
         var conversation = await conversations.GetByIdAsync(command.ConversationId, ct);
-        var member = conversation?.FindMember(actor.ParticipantId);
-        if (conversation is null || member is null)
+        if (conversation is null)
         {
-            // Admin giám sát (không phải thành viên) không có con trỏ đọc.
             return Error.NotFound("Không tìm thấy cuộc trò chuyện.");
+        }
+
+        var member = conversation.FindMember(actor.ParticipantId);
+        if (member is null)
+        {
+            // Admin mở hội thoại của đồng nghiệp / giám sát (chưa là thành viên) không có con trỏ đọc → bỏ qua,
+            // không báo lỗi (trước đây mỗi lần mở là một dòng ERR "MarkRead not_found" trong log).
+            return actor.IsAdmin ? Unit.Value : Error.NotFound("Không tìm thấy cuộc trò chuyện.");
         }
 
         var upTo = Math.Min(command.LastMessageId, conversation.LastMessageId ?? 0);

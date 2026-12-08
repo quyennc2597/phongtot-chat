@@ -32,7 +32,7 @@ describe('PtComposer', () => {
     const w = mount(PtComposer, { props: { canManageTemplates: true } });
     expect(w.get('.chip.manage').text()).toBe('+ Tạo mẫu tin');
     await w.setProps({ templates: [{ id: 1, label: 'Chào', body: 'Chào anh/chị' }] });
-    expect(w.get('.chip.manage').text()).toBe('Quản lý');
+    expect(w.get('.chip.manage').text()).toBe('⚙ Cài đặt mẫu tin');
     await w.get('.chips.templates .chip.teal').trigger('click');
     expect((w.get('textarea').element as HTMLTextAreaElement).value).toBe('Chào anh/chị');
     await w.get('.chip.manage').trigger('click');

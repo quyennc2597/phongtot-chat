@@ -1,5 +1,6 @@
 import { inject } from '../di';
 import {
+  type AdminAssignmentFilter,
   type AppType,
   type ConversationDetailDto,
   type ConversationGreetingDto,
@@ -28,6 +29,8 @@ export interface ConversationListParams {
   role?: AppType | null;
   q?: string | null;
   limit?: number;
+  /** (Admin) lọc theo người đang xử lý — D-046. */
+  assigned?: AdminAssignmentFilter;
 }
 
 /**
@@ -42,7 +45,14 @@ export class ChatApiService {
   private readonly base = '/api';
 
   getConversations(p: ConversationListParams = {}): Promise<ConversationPage> {
-    const params = { filter: p.filter ?? 'all', limit: p.limit ?? 30, cursor: p.cursor || null, role: p.role ?? null, q: p.q || null };
+    const params = {
+      filter: p.filter ?? 'all',
+      limit: p.limit ?? 30,
+      cursor: p.cursor || null,
+      role: p.role ?? null,
+      q: p.q || null,
+      assigned: p.assigned && p.assigned !== 'all' ? p.assigned : null,
+    };
     return this.http.get<ConversationPage>(`${this.base}/conversations`, { params });
   }
 
@@ -66,6 +76,11 @@ export class ChatApiService {
 
   markRead(conversationId: string, lastMessageId: number): Promise<unknown> {
     return this.http.post(`${this.base}/conversations/${encodeURIComponent(conversationId)}/read`, { lastMessageId });
+  }
+
+  /** Khách mở chat từ trang phongtot.com → server thêm tin hệ thống "Khách đang xem: …" (bỏ qua nếu trùng tin cuối). */
+  notePageView(conversationId: string, url: string): Promise<boolean> {
+    return this.http.post<boolean>(`${this.base}/conversations/${encodeURIComponent(conversationId)}/page-view`, { url });
   }
 
   getUnreadCount(): Promise<UnreadCountDto> {

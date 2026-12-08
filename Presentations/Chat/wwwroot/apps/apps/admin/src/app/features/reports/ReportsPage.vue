@@ -27,7 +27,11 @@ interface TabDef {
   intro: string;
 }
 
-const messagesTab: TabDef = { key: 'messages', label: 'Lưu lượng tin nhắn', intro: 'Số tin nhắn, hội thoại mới và người dùng hoạt động theo ngày.' };
+const messagesTab: TabDef = {
+  key: 'messages',
+  label: 'Lưu lượng tin nhắn',
+  intro: 'Số tin nhắn, hội thoại mới và người dùng hoạt động theo ngày.',
+};
 
 const tabs: readonly TabDef[] = [
   messagesTab,
@@ -229,7 +233,17 @@ function exportCurrent(): void {
         exportCsv(
           'luu-luong-tin-nhan',
           ['Ngày', 'Tổng tin', 'Khách', 'Môi giới', 'Chủ nhà', 'Hỗ trợ', 'Hệ thống', 'Người gửi', 'Hội thoại mới'],
-          volume.value.days.map((d) => [d.day, d.total, d.customer, d.broker, d.host, d.admin, d.system, d.activeSenders, d.newConversations]),
+          volume.value.days.map((d) => [
+            d.day,
+            d.total,
+            d.customer,
+            d.broker,
+            d.host,
+            d.admin,
+            d.system,
+            d.activeSenders,
+            d.newConversations,
+          ]),
         );
       break;
     case 'support':
@@ -245,7 +259,15 @@ function exportCurrent(): void {
         exportCsv(
           'moi-gioi-chu-nha-tra-loi',
           ['Người', 'Vai trò', 'Khách nhắn', 'Đã trả lời', 'Chưa trả lời', 'Tỷ lệ trả lời (%)', 'Trả lời lần đầu TB (phút)'],
-          responders.value.rows.map((r) => [r.displayName, role(r.appTypeId), r.received, r.replied, r.unreplied, r.replyRatePercent, r.avgFirstReplyMinutes]),
+          responders.value.rows.map((r) => [
+            r.displayName,
+            role(r.appTypeId),
+            r.received,
+            r.replied,
+            r.unreplied,
+            r.replyRatePercent,
+            r.avgFirstReplyMinutes,
+          ]),
         );
       break;
     case 'backlog':
@@ -268,7 +290,13 @@ function exportCurrent(): void {
         exportCsv(
           'kiem-duyet-vi-pham',
           ['Người bị báo cáo', 'Vai trò', 'Trạng thái', 'Số báo cáo', 'Tin bị ẩn'],
-          moderation.value.topReported.map((r) => [r.displayName, role(r.appTypeId), participantStatus(r.statusId), r.reports, r.hiddenMessages]),
+          moderation.value.topReported.map((r) => [
+            r.displayName,
+            role(r.appTypeId),
+            participantStatus(r.statusId),
+            r.reports,
+            r.hiddenMessages,
+          ]),
         );
       break;
   }
@@ -342,11 +370,21 @@ function exportCurrent(): void {
       <!-- 1. Lưu lượng tin nhắn -->
       <section v-if="tab.key === 'messages' && volume" :aria-busy="loading">
         <div class="tiles">
-          <div class="tile"><span>Tin nhắn</span><strong>{{ num(volume.totals.messages) }}</strong></div>
-          <div class="tile"><span>Hội thoại mới</span><strong>{{ num(volume.totals.newConversations) }}</strong></div>
-          <div class="tile"><span>Hội thoại có tin</span><strong>{{ num(volume.totals.activeConversations) }}</strong></div>
-          <div class="tile"><span>Người gửi hoạt động</span><strong>{{ num(volume.totals.activeSenders) }}</strong></div>
-          <div class="tile"><span>Tin bị thu hồi</span><strong>{{ num(volume.totals.recalled) }}</strong></div>
+          <div class="tile">
+            <span>Tin nhắn</span><strong>{{ num(volume.totals.messages) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Hội thoại mới</span><strong>{{ num(volume.totals.newConversations) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Hội thoại có tin</span><strong>{{ num(volume.totals.activeConversations) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Người gửi hoạt động</span><strong>{{ num(volume.totals.activeSenders) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Tin bị thu hồi</span><strong>{{ num(volume.totals.recalled) }}</strong>
+          </div>
         </div>
         <div class="panel">
           <h2>Số tin nhắn mỗi ngày</h2>
@@ -355,7 +393,9 @@ function exportCurrent(): void {
         <div class="two">
           <div class="pt-table-wrap">
             <table class="pt-table">
-              <caption>Theo ngày</caption>
+              <caption>
+                Theo ngày
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Ngày</th>
@@ -371,7 +411,9 @@ function exportCurrent(): void {
               <tbody>
                 <tr v-for="d in [...volume.days].reverse()" :key="d.day" :class="{ 'pt-table__off': d.total === 0 }">
                   <td data-label="Ngày">{{ shortDay(d.day) }}</td>
-                  <td class="n" data-label="Tổng"><strong>{{ num(d.total) }}</strong></td>
+                  <td class="n" data-label="Tổng">
+                    <strong>{{ num(d.total) }}</strong>
+                  </td>
                   <td class="n" data-label="Khách">{{ num(d.customer) }}</td>
                   <td class="n" data-label="Môi giới">{{ num(d.broker) }}</td>
                   <td class="n" data-label="Chủ nhà">{{ num(d.host) }}</td>
@@ -384,7 +426,9 @@ function exportCurrent(): void {
           </div>
           <div class="pt-table-wrap narrow">
             <table class="pt-table">
-              <caption>Theo loại tin</caption>
+              <caption>
+                Theo loại tin
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Loại tin</th>
@@ -408,18 +452,34 @@ function exportCurrent(): void {
       <!-- 2. Chất lượng hỗ trợ -->
       <section v-if="tab.key === 'support' && support" :aria-busy="loading">
         <div class="tiles">
-          <div class="tile"><span>Hội thoại hỗ trợ</span><strong>{{ num(support.conversations) }}</strong></div>
-          <div class="tile"><span>Chưa phản hồi</span><strong :class="{ bad: support.unreplied > 0 }">{{ num(support.unreplied) }}</strong></div>
-          <div class="tile"><span>Phản hồi lần đầu (trung vị)</span><strong>{{ duration(support.medianFirstReplyMinutes) }}</strong></div>
-          <div class="tile"><span>Phản hồi lần đầu (trung bình)</span><strong>{{ duration(support.avgFirstReplyMinutes) }}</strong></div>
-          <div class="tile"><span>Phản hồi trong 5 phút</span><strong>{{ pct(support.repliedWithin5MinutesPercent) }}</strong></div>
-          <div class="tile"><span>Phản hồi trong 1 giờ</span><strong>{{ pct(support.repliedWithin1HourPercent) }}</strong></div>
-          <div class="tile"><span>Đã xử lý xong</span><strong>{{ num(support.resolved) }}</strong></div>
+          <div class="tile">
+            <span>Hội thoại hỗ trợ</span><strong>{{ num(support.conversations) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Chưa phản hồi</span><strong :class="{ bad: support.unreplied > 0 }">{{ num(support.unreplied) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Phản hồi lần đầu (trung vị)</span><strong>{{ duration(support.medianFirstReplyMinutes) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Phản hồi lần đầu (trung bình)</span><strong>{{ duration(support.avgFirstReplyMinutes) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Phản hồi trong 5 phút</span><strong>{{ pct(support.repliedWithin5MinutesPercent) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Phản hồi trong 1 giờ</span><strong>{{ pct(support.repliedWithin1HourPercent) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Đã xử lý xong</span><strong>{{ num(support.resolved) }}</strong>
+          </div>
         </div>
         <p class="note">Trung vị cho biết phần lớn người dùng chờ bao lâu (ít bị ảnh hưởng bởi vài ca chờ rất lâu).</p>
         <div class="pt-table-wrap">
           <table class="pt-table">
-            <caption>Theo từng admin</caption>
+            <caption>
+              Theo từng admin
+            </caption>
             <thead>
               <tr>
                 <th scope="col">Admin</th>
@@ -431,7 +491,9 @@ function exportCurrent(): void {
             </thead>
             <tbody>
               <tr v-for="a in support.agents" :key="a.participantId">
-                <td data-label="Admin"><strong>{{ a.displayName }}</strong></td>
+                <td data-label="Admin">
+                  <strong>{{ a.displayName }}</strong>
+                </td>
                 <td class="n" data-label="Phản hồi lần đầu">{{ num(a.firstReplies) }}</td>
                 <td class="n" data-label="Thời gian phản hồi TB">{{ duration(a.avgFirstReplyMinutes) }}</td>
                 <td class="n" data-label="Tin đã gửi">{{ num(a.messagesSent) }}</td>
@@ -448,14 +510,24 @@ function exportCurrent(): void {
       <!-- 3. Môi giới / chủ nhà trả lời khách -->
       <section v-if="tab.key === 'responders' && responders" :aria-busy="loading">
         <div class="tiles">
-          <div class="tile"><span>Hội thoại khách mở</span><strong>{{ num(responders.received) }}</strong></div>
-          <div class="tile"><span>Đã được trả lời</span><strong>{{ num(responders.replied) }}</strong></div>
-          <div class="tile"><span>Tỷ lệ trả lời</span><strong>{{ pct(responders.replyRatePercent) }}</strong></div>
-          <div class="tile"><span>Trả lời lần đầu (TB)</span><strong>{{ duration(responders.avgFirstReplyMinutes) }}</strong></div>
+          <div class="tile">
+            <span>Hội thoại khách mở</span><strong>{{ num(responders.received) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Đã được trả lời</span><strong>{{ num(responders.replied) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Tỷ lệ trả lời</span><strong>{{ pct(responders.replyRatePercent) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Trả lời lần đầu (TB)</span><strong>{{ duration(responders.avgFirstReplyMinutes) }}</strong>
+          </div>
         </div>
         <div class="pt-table-wrap">
           <table class="pt-table">
-            <caption>Theo từng môi giới / chủ nhà (nhiều khách nhắn nhất trước)</caption>
+            <caption>
+              Theo từng môi giới / chủ nhà (nhiều khách nhắn nhất trước)
+            </caption>
             <thead>
               <tr>
                 <th scope="col">Người</th>
@@ -469,7 +541,9 @@ function exportCurrent(): void {
             </thead>
             <tbody>
               <tr v-for="r in responders.rows" :key="r.participantId">
-                <td data-label="Người"><strong>{{ r.displayName }}</strong></td>
+                <td data-label="Người">
+                  <strong>{{ r.displayName }}</strong>
+                </td>
                 <td data-label="Vai trò">{{ role(r.appTypeId) }}</td>
                 <td class="n" data-label="Khách nhắn">{{ num(r.received) }}</td>
                 <td class="n" data-label="Đã trả lời">{{ num(r.replied) }}</td>
@@ -494,17 +568,33 @@ function exportCurrent(): void {
       <!-- 4. Hội thoại tồn đọng -->
       <section v-if="tab.key === 'backlog' && backlog" :aria-busy="loading">
         <div class="tiles">
-          <div class="tile"><span>Đang chờ trả lời</span><strong>{{ num(backlog.summary.total) }}</strong></div>
-          <div class="tile"><span>Dưới 1 giờ</span><strong>{{ num(backlog.summary.under1Hour) }}</strong></div>
-          <div class="tile"><span>1 – 4 giờ</span><strong>{{ num(backlog.summary.from1To4Hours) }}</strong></div>
-          <div class="tile"><span>4 – 24 giờ</span><strong>{{ num(backlog.summary.from4To24Hours) }}</strong></div>
-          <div class="tile"><span>Quá 24 giờ</span><strong :class="{ bad: backlog.summary.over24Hours > 0 }">{{ num(backlog.summary.over24Hours) }}</strong></div>
-          <div class="tile"><span>Chờ Phòng Tốt Hỗ trợ</span><strong>{{ num(backlog.summary.support) }}</strong></div>
-          <div class="tile"><span>Chờ môi giới / chủ nhà</span><strong>{{ num(backlog.summary.direct) }}</strong></div>
+          <div class="tile">
+            <span>Đang chờ trả lời</span><strong>{{ num(backlog.summary.total) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Dưới 1 giờ</span><strong>{{ num(backlog.summary.under1Hour) }}</strong>
+          </div>
+          <div class="tile">
+            <span>1 – 4 giờ</span><strong>{{ num(backlog.summary.from1To4Hours) }}</strong>
+          </div>
+          <div class="tile">
+            <span>4 – 24 giờ</span><strong>{{ num(backlog.summary.from4To24Hours) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Quá 24 giờ</span><strong :class="{ bad: backlog.summary.over24Hours > 0 }">{{ num(backlog.summary.over24Hours) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Chờ Phòng Tốt Hỗ trợ</span><strong>{{ num(backlog.summary.support) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Chờ môi giới / chủ nhà</span><strong>{{ num(backlog.summary.direct) }}</strong>
+          </div>
         </div>
         <div class="pt-table-wrap">
           <table class="pt-table">
-            <caption>Chờ lâu nhất trước (tối đa 200 hội thoại)</caption>
+            <caption>
+              Chờ lâu nhất trước (tối đa 200 hội thoại)
+            </caption>
             <thead>
               <tr>
                 <th scope="col">Đã chờ</th>
@@ -542,17 +632,32 @@ function exportCurrent(): void {
       <!-- 5. Kiểm duyệt & vi phạm -->
       <section v-if="tab.key === 'moderation' && moderation" :aria-busy="loading">
         <div class="tiles">
-          <div class="tile"><span>Tin bị gắn cờ</span><strong>{{ num(moderation.totals.flagged) }}</strong></div>
-          <div class="tile"><span>Tin admin ẩn</span><strong>{{ num(moderation.totals.hidden) }}</strong></div>
-          <div class="tile"><span>Tin bị thu hồi</span><strong>{{ num(moderation.totals.recalled) }}</strong></div>
-          <div class="tile"><span>Báo cáo vi phạm</span><strong>{{ num(moderation.totals.reports) }}</strong></div>
-          <div class="tile"><span>Báo cáo chờ xử lý</span><strong :class="{ bad: moderation.totals.reportsOpen > 0 }">{{ num(moderation.totals.reportsOpen) }}</strong></div>
-          <div class="tile"><span>Lần hạn chế / khoá tài khoản</span><strong>{{ num(moderation.totals.restrictions) }}</strong></div>
+          <div class="tile">
+            <span>Tin bị gắn cờ</span><strong>{{ num(moderation.totals.flagged) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Tin admin ẩn</span><strong>{{ num(moderation.totals.hidden) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Tin bị thu hồi</span><strong>{{ num(moderation.totals.recalled) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Báo cáo vi phạm</span><strong>{{ num(moderation.totals.reports) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Báo cáo chờ xử lý</span
+            ><strong :class="{ bad: moderation.totals.reportsOpen > 0 }">{{ num(moderation.totals.reportsOpen) }}</strong>
+          </div>
+          <div class="tile">
+            <span>Lần hạn chế / khoá tài khoản</span><strong>{{ num(moderation.totals.restrictions) }}</strong>
+          </div>
         </div>
         <div class="two">
           <div class="pt-table-wrap">
             <table class="pt-table">
-              <caption>Lý do gắn cờ tự động</caption>
+              <caption>
+                Lý do gắn cờ tự động
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Lý do</th>
@@ -572,7 +677,9 @@ function exportCurrent(): void {
           </div>
           <div class="pt-table-wrap">
             <table class="pt-table">
-              <caption>Lý do người dùng báo cáo</caption>
+              <caption>
+                Lý do người dùng báo cáo
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Lý do</th>
@@ -593,7 +700,9 @@ function exportCurrent(): void {
         </div>
         <div class="pt-table-wrap">
           <table class="pt-table">
-            <caption>Người bị báo cáo nhiều nhất</caption>
+            <caption>
+              Người bị báo cáo nhiều nhất
+            </caption>
             <thead>
               <tr>
                 <th scope="col">Người</th>
@@ -605,10 +714,14 @@ function exportCurrent(): void {
             </thead>
             <tbody>
               <tr v-for="r in moderation.topReported" :key="r.participantId">
-                <td data-label="Người"><strong>{{ r.displayName }}</strong></td>
+                <td data-label="Người">
+                  <strong>{{ r.displayName }}</strong>
+                </td>
                 <td data-label="Vai trò">{{ role(r.appTypeId) }}</td>
                 <td data-label="Trạng thái">
-                  <span class="pt-badge" :class="{ 'pt-badge--on': r.statusId === ParticipantStatus.Active }">{{ participantStatus(r.statusId) }}</span>
+                  <span class="pt-badge" :class="{ 'pt-badge--on': r.statusId === ParticipantStatus.Active }">{{
+                    participantStatus(r.statusId)
+                  }}</span>
                 </td>
                 <td class="n" data-label="Số báo cáo">{{ num(r.reports) }}</td>
                 <td class="n" data-label="Tin bị ẩn">{{ num(r.hiddenMessages) }}</td>
@@ -621,7 +734,9 @@ function exportCurrent(): void {
         </div>
         <div class="pt-table-wrap">
           <table class="pt-table">
-            <caption>Theo ngày (chỉ ngày có phát sinh)</caption>
+            <caption>
+              Theo ngày (chỉ ngày có phát sinh)
+            </caption>
             <thead>
               <tr>
                 <th scope="col">Ngày</th>

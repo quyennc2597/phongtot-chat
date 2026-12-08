@@ -12,6 +12,7 @@ import {
 } from '../models';
 import {
   type AppointmentStatusKind,
+  type AssigneeView,
   type ConversationHeaderView,
   type ConversationItemView,
   type DepositView,
@@ -19,6 +20,7 @@ import {
   type MessageRow,
   type MessageView,
   type ReplyQuoteView,
+  type RoomCardView,
 } from './view-models';
 
 const IMAGE_GROUP_WINDOW_MS = 2 * 60 * 1000;
@@ -45,7 +47,22 @@ export function toConversationItemView(c: ConversationListItemDto, opts: Convers
     preview: c.lastMessageIsMine && preview ? `Bạn: ${preview}` : preview,
     unread: c.unreadCount,
     flagged: c.isFlagged,
+    assignee: opts.admin ? assigneeOf(c) : null,
   };
+}
+
+/** Nhãn người đang xử lý (chỉ admin, D-046): "Chưa ai nhận" / "Đang xử lý: Bạn" / "Đang xử lý: Thu Hà". */
+export function assigneeOf(c: ConversationListItemDto): AssigneeView | null {
+  switch (c.assignment) {
+    case 'unassigned':
+      return { kind: 'unassigned', label: 'Chưa ai nhận' };
+    case 'mine':
+      return { kind: 'mine', label: 'Đang xử lý: Bạn' };
+    case 'others':
+      return { kind: 'others', label: `Đang xử lý: ${c.assignedAdminName?.trim() || 'nhân viên khác'}` };
+    default:
+      return null;
+  }
 }
 
 /** Tin có phải "của mình" theo góc nhìn người xem. */
@@ -78,6 +95,8 @@ export interface MessageRowOptions {
   admin?: boolean;
   /** Admin giám sát (chỉ đọc): bên phải là secondParty. */
   monitor?: boolean;
+  /** Participant người đang xem: tin đội hỗ trợ của người khác ghi tên họ, không ghi "Bạn" (D-048). */
+  viewerParticipantId?: number | null;
 }
 
 function appointmentKind(status: string): AppointmentStatusKind {
@@ -146,12 +165,16 @@ export function toReplyQuote(r: MessageReplyDto): ReplyQuoteView {
   };
 }
 
+/** Tên người gửi khi trích dẫn tin hệ thống (khớp server: MessageRepository.ToReply). */
+const SYSTEM_SENDER = 'Hệ thống';
+
 /** Tạo trích dẫn từ một tin trong store (khi bấm "Trả lời") — dùng cho ô soạn tin và tin gửi đi. */
 export function replyRefOf(m: ChatMessage): MessageReplyDto {
-  const preview = m.type === MessageType.Text ? (m.content ?? '') : (TYPE_PREVIEW[m.type] ?? '[Tin nhắn]');
+  const preview = m.type === MessageType.Text || m.type === MessageType.System ? (m.content ?? '') : (TYPE_PREVIEW[m.type] ?? '[Tin nhắn]');
   return {
     id: m.id,
-    senderDisplayName: m.senderAppType === AppType.Admin ? 'Phòng Tốt Hỗ trợ' : m.senderDisplayName,
+    senderDisplayName:
+      m.type === MessageType.System ? SYSTEM_SENDER : m.senderAppType === AppType.Admin ? 'Phòng Tốt Hỗ trợ' : m.senderDisplayName,
     typeId: m.type,
     preview: preview.length > 200 ? preview.slice(0, 200) : preview,
     unavailable: m.status !== MessageStatus.Sent,
@@ -176,7 +199,65 @@ function imageTile(m: ChatMessage, signed: Readonly<Record<string, string>>, ind
   return { key, url: url ?? null, alt: `Ảnh ${index + 1}` };
 }
 
-/** Chuyển 1 tin sang view (chưa gộp, chưa gắn tên người gửi). */
+/** Link trong payload tin hệ thống (`{"pageUrl":"https://..."}`), chỉ nhận http(s). */
+export function systemLinkOf(payload: string | null | undefined): string | null {
+  if (!payload) {
+    return null;
+  }
+  try {
+    const json: unknown = JSON.parse(payload);
+    const url = json && typeof json === 'object' ? (json as Record<string, unknown>)['pageUrl'] : null;
+    if (typeof url !== 'string') {
+      return null;
+    }
+    const u = new URL(url);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Thẻ phòng nhỏ trong tin "Khách đang xem" (payload `{"pageUrl","room":{...}}` — server chụp thông tin phòng / tòa nhà lúc khách bấm chat).
+ * Không có `room` hoặc sai kiểu → null (chỉ hiện dòng chữ).
+ */
+export function systemRoomOf(payload: string | null | undefined, pageUrl: string | null = null): RoomCardView | null {
+  if (!payload) {
+    return null;
+  }
+  try {
+    const json: unknown = JSON.parse(payload);
+    const r = json && typeof json === 'object' ? (json as Record<string, unknown>)['room'] : null;
+    if (!r || typeof r !== 'object') {
+      return null;
+    }
+    const o = r as Record<string, unknown>;
+    const str = (k: string): string | null => (typeof o[k] === 'string' ? (o[k] as string) : null);
+    const num = (k: string): number | null => (typeof o[k] === 'number' ? (o[k] as number) : null);
+    const id = str('id');
+    const buildingName = str('buildingName');
+    if (!id || !buildingName) {
+      return null;
+    }
+    const roomTitle = str('roomTitle');
+    const available = num('availableRooms');
+    const thumb = str('thumbUrl');
+    return {
+      roomId: id,
+      buildingId: str('buildingId'),
+      title: roomTitle ? `${buildingName} · ${roomTitle}` : buildingName,
+      address: str('address') ?? '',
+      price: formatPriceFrom(num('priceFrom')),
+      availability: available ? `Còn ${available} phòng` : '',
+      thumbUrl: thumb && /^https?:\/\//i.test(thumb) ? thumb : null,
+      tags: [],
+      pageUrl,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function toMessageView(m: ChatMessage, mine: boolean, opts: MessageRowOptions): MessageView {
   const v = baseView(m, mine);
   const now = opts.now ?? new Date();
@@ -187,8 +268,10 @@ export function toMessageView(m: ChatMessage, mine: boolean, opts: MessageRowOpt
   switch (m.type) {
     case MessageType.Text:
       return v;
-    case MessageType.System:
-      return { ...v, kind: 'system' };
+    case MessageType.System: {
+      const systemLink = systemLinkOf(m.payload);
+      return { ...v, kind: 'system', systemLink, room: systemRoomOf(m.payload, systemLink) };
+    }
     case MessageType.Image:
       return { ...v, kind: 'images', images: [imageTile(m, opts.signedUrls, 0)] };
     case MessageType.Video: {
@@ -335,7 +418,9 @@ export function buildMessageRows(messages: readonly ChatMessage[], opts: Message
         view.senderRoleLabel = roleLabel(m.senderAppType, opts.admin ?? false);
         view.senderInitials = initialsOf(m.senderDisplayName, m.senderAppType);
       } else if (mine && opts.admin && m.senderStaffName) {
-        view.senderName = `Bạn · ${m.senderStaffName} (Phòng Tốt Hỗ trợ)`;
+        // Cùng phía "Phòng Tốt Hỗ trợ" (bên phải); chỉ tin của chính mình mới ghi "Bạn".
+        const byColleague = !!opts.viewerParticipantId && !m.localOrigin && m.senderParticipantId !== opts.viewerParticipantId;
+        view.senderName = byColleague ? `${m.senderStaffName} (Phòng Tốt Hỗ trợ)` : `Bạn · ${m.senderStaffName} (Phòng Tốt Hỗ trợ)`;
       }
     }
     rows.push({ key: m.clientMsgId, dateLabel: null, message: view });

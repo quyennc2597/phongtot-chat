@@ -35,16 +35,21 @@ pt-inbox-page {
   align-items: center;
 }
 
+/* Nút có chữ "Mẫu tin" (môi giới / chủ nhà) — biểu tượng trơn trước đây khó nhận ra. */
 .tpl-btn {
   display: inline-flex;
+  gap: 6px;
   align-items: center;
   justify-content: center;
-  width: var(--pt-touch);
-  height: var(--pt-touch);
-  border: 0;
-  border-radius: 50%;
-  color: var(--pt-muted);
-  background: none;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius-chip);
+  font-size: var(--pt-fs-sub);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--pt-teal-dark);
+  background: var(--pt-surface);
 }
 
 .compose {

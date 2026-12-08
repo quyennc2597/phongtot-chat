@@ -77,6 +77,8 @@ internal sealed class ConversationRow
 
     public long? AssignedAdminParticipantId { get; set; }
 
+    public string? AssignedAdminName { get; set; }
+
     public long? Cp1Id { get; set; }
 
     public string? Cp1UserId { get; set; }
@@ -100,6 +102,17 @@ internal sealed class ConversationRow
     public AppType? Cp2AppType { get; set; }
 
     public string? Cp2Phone { get; set; }
+}
+
+internal sealed class SupportStaffRow
+{
+    public long Id { get; set; }
+
+    public string DisplayName { get; set; } = string.Empty;
+
+    public string? AvatarUrl { get; set; }
+
+    public int OpenAssigned { get; set; }
 }
 
 internal sealed class ParticipantRow

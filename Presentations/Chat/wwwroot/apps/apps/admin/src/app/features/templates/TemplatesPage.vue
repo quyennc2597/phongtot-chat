@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { AppType, type MessageTemplateDto, TemplateKind, inject, roleLabel } from '@phongtot/chat-core';
 import { PtIcon, PtModal } from '@phongtot/chat-ui';
 import { AdminStore } from '../../core/admin.store';
+import { withoutHiddenRoles } from '../../core/admin-features';
 
 interface TabDef {
   kind: TemplateKind;
@@ -78,6 +79,8 @@ const admin = inject(AdminStore);
 
 const tabs = TABS;
 const tab = shallowRef<TabDef>(TABS[0] as TabDef);
+/** Lựa chọn trong hộp thoại (D-045: ẩn "Môi giới"); bảng vẫn hiện đúng nhãn mẫu cũ của môi giới. */
+const targetOptions = computed(() => withoutHiddenRoles(tab.value.targets, (o) => o.value));
 
 const items = computed(() =>
   admin
@@ -133,7 +136,7 @@ function openCreate(): void {
   editingId.value = null;
   title.value = '';
   body.value = '';
-  target.value = tab.value.targets[0]?.value ?? null;
+  target.value = targetOptions.value[0]?.value ?? null;
   active.value = true;
   formError.value = null;
   formOpen.value = true;
@@ -279,7 +282,7 @@ async function confirmDelete(): Promise<void> {
         </template>
         <label for="tp-target">{{ tab.targetLabel }}</label>
         <select id="tp-target" :value="target ?? ''" @change="target = parseTarget(($event.target as HTMLSelectElement).value)">
-          <option v-for="o in tab.targets" :key="o.label" :value="o.value ?? ''">{{ o.label }}</option>
+          <option v-for="o in targetOptions" :key="o.label" :value="o.value ?? ''">{{ o.label }}</option>
         </select>
         <label for="tp-body">{{ tab.bodyLabel }}</label>
         <textarea id="tp-body" v-model="body" :rows="tab.bodyOnly ? 3 : 5" :maxlength="tab.bodyMax"></textarea>

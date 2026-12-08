@@ -5,8 +5,10 @@ using Hdy.Dto.Models;
 using Hdy.Service.Abstractions;
 using Hdy.Service.Common;
 using Hdy.Service.Conversations;
+using Hdy.Service.Integrations.PhongTot;
 using Hdy.Service.Messages;
 using Hdy.Service.Moderation;
+using Microsoft.Extensions.Options;
 
 namespace Chat.Endpoints;
 
@@ -17,7 +19,7 @@ public static class ConversationEndpoints
     {
         var api = app.MapGroup("/api").RequireAuthorization(ChatPolicies.ChatUser).RequireRateLimiting(RateLimitPolicies.Api).WithTags("Conversations");
 
-        api.MapGet("/conversations", async (string? cursor, string? filter, string? role, string? q, int? limit, ICurrentUser user, IConversationService conversations, CancellationToken ct) =>
+        api.MapGet("/conversations", async (string? cursor, string? filter, string? role, string? q, int? limit, string? assigned, ICurrentUser user, IConversationService conversations, CancellationToken ct) =>
             {
                 // C-02: filter=all|unread|support hoặc 0|1|2, không phân biệt hoa thường.
                 var parsedFilter = ConversationFilter.All;
@@ -26,8 +28,15 @@ public static class ConversationEndpoints
                     return Error.Validation("invalid_filter", "filter phải là all|unread|support.").ToProblem();
                 }
 
+                // D-046 (admin): assigned=all|unassigned|mine|others.
+                var parsedAssigned = AdminAssignment.All;
+                if (!string.IsNullOrWhiteSpace(assigned) && !EnumQuery.TryParse(assigned, out parsedAssigned))
+                {
+                    return Error.Validation("invalid_assigned", "assigned phải là all|unassigned|mine|others.").ToProblem();
+                }
+
                 var actor = await user.GetActorAsync(ct);
-                var query = new GetMyConversationsQuery(cursor, parsedFilter, PhongTotApps.Parse(role), q, limit ?? 30);
+                var query = new GetMyConversationsQuery(cursor, parsedFilter, PhongTotApps.Parse(role), q, limit ?? 30, parsedAssigned);
                 return (await conversations.GetMyAsync(actor, query, ct)).ToHttp();
             })
             .WithName("GetMyConversations")
@@ -80,6 +89,13 @@ public static class ConversationEndpoints
                 (await messages.MarkReadAsync(await user.GetActorAsync(ct), new MarkReadCommand(id, body.LastMessageId), ct)).ToNoContent())
             .WithName("MarkRead")
             .Produces<ResponseDto<object>>()
+            .ProducesErrors();
+
+        // Khách mở chat từ trang phongtot.com (?page=) → tin hệ thống "Khách đang xem: …" (chỉ link thuộc PhongTot:PageHosts).
+        api.MapPost("/conversations/{id:guid}/page-view", async (Guid id, PageViewRequest body, ICurrentUser user, IMessageService messages, IOptions<PhongTotOptions> options, CancellationToken ct) =>
+                (await messages.NotePageViewAsync(await user.GetActorAsync(ct), new NotePageViewCommand(id, body.Url), options.Value.PageHosts, ct)).ToHttp())
+            .WithName("NotePageView")
+            .Produces<ResponseDto<bool>>()
             .ProducesErrors();
 
         api.MapGet("/unread-count", async (ICurrentUser user, IMessageService messages, CancellationToken ct) =>

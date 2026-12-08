@@ -23,6 +23,9 @@ public interface IMessageService
 
     /// <summary>Trả true nếu đã phát "typing"; false nếu bị throttle hoặc không có quyền.</summary>
     Task<Result<bool>> NotifyTypingAsync(Actor actor, NotifyTypingCommand command, CancellationToken ct);
+
+    /// <summary>Khách mở chat từ trang phongtot.com → tin hệ thống "Khách đang xem: …". True nếu đã thêm tin (false: trùng tin cuối).</summary>
+    Task<Result<bool>> NotePageViewAsync(Actor actor, NotePageViewCommand command, IEnumerable<string> allowedHosts, CancellationToken ct);
 }
 
 /// <inheritdoc cref="IMessageService" />
@@ -34,6 +37,7 @@ public sealed partial class MessageService(
     IModerationRepository moderation,
     IUnitOfWork unitOfWork,
     PayloadNormalizer payloads,
+    IRoomCatalog rooms,
     AutoModerator moderator,
     IRealtimeNotifier notifier,
     IBackgroundJobs jobs,

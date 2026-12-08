@@ -26,6 +26,7 @@ import {
   inject,
   parsePayload,
   replyRefOf,
+  systemLinkOf,
   toReplyQuote,
 } from '@phongtot/chat-core';
 import {
@@ -71,7 +72,7 @@ const props = withDefaults(
     templates?: readonly ComposerTemplate[];
     showPlus?: boolean;
     showRoomButton?: boolean;
-    /** Môi giới / chủ nhà: chip "Quản lý" mẫu tin cá nhân → `manageTemplates` (trang mở trang quản lý). */
+    /** Môi giới / chủ nhà: chip "⚙ Cài đặt mẫu tin" cá nhân → `manageTemplates` (trang mở trang quản lý). */
     canManageTemplates?: boolean;
     /** Hiện lời chào của bên kia ở đầu cuộc trò chuyện (web chat / WebView). Admin: false. */
     greeting?: boolean;
@@ -178,14 +179,24 @@ const rows = computed<MessageRow[]>(() => {
     showSenderNames: props.senderNames,
     admin: props.admin,
     monitor: props.moderation,
+    viewerParticipantId: messages.viewerId(),
   });
   const cleared = props.clearedFlags;
   const shown =
     cleared.length === 0
       ? built
       : built.map((r) => (r.message && cleared.includes(r.message.messageId) ? { ...r, message: { ...r.message, flagReason: null } } : r));
+  // Tin "Khách đang xem" ghi trước khi server chụp thông tin phòng (không có `room` trong payload) → dùng phòng của hội thoại để vẫn có thẻ + ảnh.
+  const ctxRoom = room.value;
+  const withRoom = ctxRoom
+    ? shown.map((r) =>
+        r.message?.kind === 'system' && r.message.systemLink && !r.message.room
+          ? { ...r, message: { ...r.message, room: { ...ctxRoom, pageUrl: r.message.systemLink } } }
+          : r,
+      )
+    : shown;
   const greet = greetingRow.value;
-  return greet ? [greet, ...shown] : shown;
+  return greet ? [greet, ...withRoom] : withRoom;
 });
 
 /** "đang nhập…" (tên gọi cuối); tick mỗi giây để tự tắt khi hết hạn. */
@@ -302,6 +313,25 @@ function startReply(view: MessageView): void {
   }
 }
 
+/**
+ * Public (nút "Trả lời" trên thẻ phòng ghim): trích dẫn tin hệ thống "Khách đang xem" mới nhất (có `pageUrl`).
+ * Trả false nếu hội thoại chưa có tin đó (hoặc không được gửi).
+ */
+function replyToPageView(): boolean {
+  if (!props.canSend) {
+    return false;
+  }
+  const msgs = messages.messagesOf(props.conversationId);
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i];
+    if (m && m.type === MessageType.System && m.id > 0 && systemLinkOf(m.payload)) {
+      replying.value = replyRefOf(m);
+      return true;
+    }
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------- tệp, vị trí, lịch hẹn
 
 async function download(attachmentId: number): Promise<void> {
@@ -375,7 +405,7 @@ function openMediaByKey(key: string): void {
   });
 }
 
-defineExpose({ openMediaByKey, sendImages, room });
+defineExpose({ openMediaByKey, sendImages, room, replyToPageView });
 </script>
 
 <template>

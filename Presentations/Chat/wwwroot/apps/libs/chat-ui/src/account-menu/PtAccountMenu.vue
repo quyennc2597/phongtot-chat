@@ -2,7 +2,7 @@
 /**
  * MENU TÀI KHOẢN DÙNG CHUNG (web chat header / đầu danh sách, sidebar admin): avatar chữ + tên; bấm mở menu
  * (tên, dòng phụ vd. "Môi giới · 0912…", "Đăng xuất"). Esc / bấm ra ngoài để đóng.
- * `variant="dark"`: trên nền navy (sidebar admin) — 768–1279px chỉ còn avatar (sidebar thu gọn).
+ * `variant="dark"`: trên nền navy (sidebar admin); sidebar thu gọn truyền `compact` → chỉ còn avatar.
  * `placement="up"`: menu mở lên trên (đặt ở đáy sidebar). `compact`: chỉ avatar (đầu danh sách trên điện thoại).
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue';
@@ -230,16 +230,9 @@ pt-account-menu.dark .chev {
   color: var(--pt-navy-muted-text);
 }
 
-/* Sidebar thu gọn (768–1279px): chỉ avatar. */
-@media (768px <= width < 1280px) {
-  pt-account-menu.dark .trigger {
-    justify-content: center;
-    padding: 0;
-  }
-
-  pt-account-menu.dark .name,
-  pt-account-menu.dark .chev {
-    display: none;
-  }
+/* Sidebar admin thu gọn (`compact`): chỉ avatar, căn giữa. */
+pt-account-menu.dark.compact .trigger {
+  justify-content: center;
+  padding: 0;
 }
 </style>

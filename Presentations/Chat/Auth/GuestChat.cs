@@ -18,6 +18,14 @@ public sealed class GuestChatOptions
     public int SessionDays { get; set; } = 30;
 
     public TimeSpan SessionLifetime() => TimeSpan.FromDays(Math.Clamp(SessionDays, 1, 90));
+
+    /// <summary>
+    /// Hạn cookie "ghi nhớ khách" (ngày): thoát ra rồi nhập lại ĐÚNG số đó trên CÙNG trình duyệt → dùng lại khách cũ (hội thoại cũ).
+    /// 0 = tắt (mỗi lần nhập số là khách mới như ADR-0027 ban đầu).
+    /// </summary>
+    public int RememberDays { get; set; } = 180;
+
+    public TimeSpan? RememberLifetime() => RememberDays <= 0 ? null : TimeSpan.FromDays(Math.Min(RememberDays, 365));
 }
 
 /// <summary>Kiểm tra / chuẩn hoá số điện thoại và tên khách nhập.</summary>

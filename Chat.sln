@@ -3,6 +3,8 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Chat", "Presentations\Chat\Chat.csproj", "{8569C326-97C6-46B1-8F27-5681FD38E1AC}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "1.Core", "1.Core", "{E91669BB-B734-8E03-690B-FF5543689634}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hdy.Core.Common", "Core\Hdy.Core.Common\Hdy.Core.Common.csproj", "{5B613A0C-1E05-460E-A2D5-ED6334A8B46E}"
@@ -24,8 +26,6 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Chat.IntegrationTests", "tests\Chat.IntegrationTests\Chat.IntegrationTests.csproj", "{716F0D33-4178-40CA-B3AD-1E96749E931D}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "3.Presentations", "3.Presentations", "{55CF0193-5FF9-F209-E047-2FA042FE9EE3}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Chat", "Presentations\Chat\Chat.csproj", "{8569C326-97C6-46B1-8F27-5681FD38E1AC}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

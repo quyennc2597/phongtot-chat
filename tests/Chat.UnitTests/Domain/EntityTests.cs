@@ -43,6 +43,21 @@ public sealed class ConversationTests
     }
 
     [Fact]
+    public void SwitchSupportContext_doi_sang_phong_khach_vua_xem()
+    {
+        var support = Conversation.StartSupport(_customer, ConversationContext.Of(ContextType.Building, "4415", "Timehouse"), Now);
+
+        support.SwitchSupportContext(ConversationContext.Of(ContextType.Room, "15899", "Timehouse · 301")).Should().BeTrue();
+        support.ContextTypeId.Should().Be(ContextType.Room);
+        support.ContextId.Should().Be("15899");
+        support.ContextTitle.Should().Be("Timehouse · 301");
+
+        support.SwitchSupportContext(ConversationContext.Of(ContextType.Room, "15899", "Timehouse · 301")).Should().BeFalse();
+        support.SwitchSupportContext(ConversationContext.None).Should().BeFalse();
+        support.ContextId.Should().Be("15899");
+    }
+
+    [Fact]
     public void StartSupport_admin_khong_tu_mo()
     {
         var act = () => Conversation.StartSupport(_admin, ConversationContext.None, Now);

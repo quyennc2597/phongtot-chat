@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * Danh sách tin (presentational): nhãn ngày, tin hệ thống, bong bóng, thẻ phòng/lịch hẹn/phiếu cọc, dòng "đang nhập".
- * Tự cuộn xuống cuối khi có tin mới nếu người dùng đang ở gần cuối; cuộn lên đỉnh → phát `loadOlder`.
+ * Tự cuộn xuống cuối khi có tin mới (đang ở gần cuối hoặc tin của mình); đang đọc tin cũ → nút "N tin mới". Cuộn lên đỉnh → phát `loadOlder`.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import PtAppointmentCard from '../appointment-card/PtAppointmentCard.vue';
 import type { AppointmentCardVariant } from '../appointment-card/types';
 import PtDateChip from '../date-chip/PtDateChip.vue';
@@ -11,7 +11,7 @@ import PtDepositCard from '../deposit-card/PtDepositCard.vue';
 import PtFlaggedMessage from '../flagged-message/PtFlaggedMessage.vue';
 import PtMessageBubble from '../message-bubble/PtMessageBubble.vue';
 import type { ImageOpenEvent } from '../message-bubble/types';
-import type { MessageRow, MessageView } from '../models/view-models';
+import type { MessageRow, MessageView, RoomCardView } from '../models/view-models';
 import PtRoomCard from '../room-card/PtRoomCard.vue';
 import PtTypingIndicator from '../typing-indicator/PtTypingIndicator.vue';
 import type { AppointmentActionEvent } from './types';
@@ -64,22 +64,71 @@ defineSlots<{ ptListHeader?: () => unknown }>();
 
 const scroller = ref<HTMLElement | null>(null);
 let stickToBottom = true;
-let lastCount = 0;
+let lastTail: string | null = null;
+/** Số tin mới của người khác đến khi đang đọc tin cũ (không bám đáy) → hiện nút "Tin mới". */
+const unseen = ref(0);
 
-/** Số dòng hiển thị (tin + dòng "đang nhập") — đổi thì sau khi vẽ xong cuộn xuống đáy nếu đang bám đáy (thay afterRenderEffect). */
-const renderedCount = computed(() => props.rows.length + (props.typingName ? 1 : 0));
-function followBottom(count: number): void {
+function scrollToBottom(): void {
+  const el = scroller.value;
+  if (el) {
+    el.scrollTop = el.scrollHeight;
+  }
+  stickToBottom = true;
+  unseen.value = 0;
+}
+
+/**
+ * Đuôi danh sách (khóa dòng cuối + dòng "đang nhập"). Đổi đuôi = có tin mới ở cuối → cuộn xuống nếu đang bám đáy
+ * hoặc tin là của mình. Chỉ nạp thêm tin cũ (đầu danh sách) không đổi đuôi → giữ nguyên chỗ đang đọc.
+ * Không so số dòng: tin mới đến cùng lúc dòng "đang nhập" biến mất thì số dòng không đổi.
+ */
+const tail = computed(() => {
+  const last = props.rows.at(-1);
+  return `${last?.key ?? ''}|${props.typingName ? 1 : 0}`;
+});
+function followBottom(): void {
   const el = scroller.value;
   if (!el) {
     return;
   }
-  if (count !== lastCount && (stickToBottom || lastCount === 0)) {
-    el.scrollTop = el.scrollHeight;
+  const first = lastTail === null;
+  const changed = tail.value !== lastTail;
+  lastTail = tail.value;
+  if (!changed) {
+    return;
   }
-  lastCount = count;
+  const last = props.rows.at(-1)?.message;
+  if (first || stickToBottom || last?.mine) {
+    scrollToBottom();
+  } else if (last && last.kind !== 'system') {
+    unseen.value += 1;
+  }
 }
-onMounted(() => followBottom(renderedCount.value));
-watch(renderedCount, followBottom, { flush: 'post' });
+
+/** Ảnh / thẻ phòng tải xong làm danh sách cao thêm → nếu đang bám đáy thì kéo xuống tiếp (không để tin cuối bị che). */
+function keepBottom(): void {
+  if (stickToBottom && scroller.value) {
+    scroller.value.scrollTop = scroller.value.scrollHeight;
+  }
+}
+let resize: ResizeObserver | null = null;
+onMounted(() => {
+  followBottom();
+  const el = scroller.value;
+  if (!el) {
+    return;
+  }
+  el.addEventListener('load', keepBottom, true); // sự kiện load của <img> không nổi bọt → bắt ở pha capture
+  if (typeof ResizeObserver !== 'undefined') {
+    resize = new ResizeObserver(keepBottom); // khung soạn tin cao lên (trích dẫn, nhiều dòng) → khung tin thấp lại
+    resize.observe(el);
+  }
+});
+onBeforeUnmount(() => {
+  scroller.value?.removeEventListener('load', keepBottom, true);
+  resize?.disconnect();
+});
+watch(tail, followBottom, { flush: 'post' });
 
 /** Bấm trích dẫn: cuộn tới tin gốc (nếu đã tải) và tô sáng. Tin gốc quá cũ chưa tải → bấm "Xem tin cũ hơn". */
 function jumpTo(messageId: number): void {
@@ -95,12 +144,24 @@ function jumpTo(messageId: number): void {
   setTimeout(() => el.classList.remove('pt-flash'), 1700);
 }
 
+/** Thẻ phòng dưới tin "Khách đang xem": "Xem" mở đúng trang khách đã xem; không có link → để container mở phòng. */
+function openPageView(room: RoomCardView, roomId: string): void {
+  if (room.pageUrl) {
+    window.open(room.pageUrl, '_blank', 'noopener');
+    return;
+  }
+  emit('openRoom', { roomId, buildingId: room.buildingId });
+}
+
 function onScroll(): void {
   const el = scroller.value;
   if (!el) {
     return;
   }
   stickToBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  if (stickToBottom) {
+    unseen.value = 0;
+  }
   if (el.scrollTop < 40 && props.hasOlder) {
     emit('loadOlder');
   }
@@ -117,7 +178,15 @@ function onScroll(): void {
       <template v-for="row in rows" :key="row.key">
         <PtDateChip v-if="row.dateLabel" :label="row.dateLabel" />
         <template v-if="row.message">
-          <PtDateChip v-if="row.message.kind === 'system'" :label="row.message.text ?? ''" :system="true" />
+          <PtDateChip
+            v-if="row.message.kind === 'system'"
+            :label="row.message.text ?? ''"
+            :system="true"
+            :href="row.message.systemLink ?? null"
+          />
+          <div v-if="row.message.kind === 'system' && row.message.room" class="card-row page-view">
+            <PtRoomCard :room="row.message.room" @open-room="openPageView(row.message.room, $event)" />
+          </div>
           <template v-else-if="row.message.kind === 'room'">
             <div v-if="row.message.room" class="card-row" :class="{ mine: row.message.mine }" :data-mids="row.message.messageIds.join(' ')">
               <PtRoomCard
@@ -172,14 +241,35 @@ function onScroll(): void {
       </template>
       <PtTypingIndicator v-if="typingName" :name="typingName ?? ''" />
     </div>
+    <button v-if="unseen > 0" type="button" class="new-below" @click="scrollToBottom">
+      {{ unseen }} tin mới <span aria-hidden="true">↓</span>
+    </button>
   </component>
 </template>
 
 <style scoped lang="scss">
 pt-message-list {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+
+.new-below {
+  position: absolute;
+  bottom: var(--pt-space-3);
+  left: 50%;
+  min-height: 36px;
+  padding: 0 var(--pt-space-3);
+  border: 0;
+  border-radius: var(--pt-radius-chip);
+  background: var(--pt-teal);
+  box-shadow: var(--pt-shadow-card);
+  font-size: var(--pt-fs-caption);
+  font-weight: 600;
+  color: var(--pt-on-accent);
+  transform: translateX(-50%);
+  cursor: pointer;
 }
 
 .scroller {
@@ -221,6 +311,11 @@ pt-message-list {
   flex-direction: column;
   align-items: flex-start;
   max-width: min(100%, 450px);
+}
+
+.card-row.page-view {
+  align-self: center;
+  width: min(360px, 100%);
 }
 
 .card-row.full {

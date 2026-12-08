@@ -6,7 +6,12 @@ namespace Hdy.Service.Conversations;
 /// <summary>Chi tiết hội thoại: thông tin người bên kia, trạng thái đọc của các thành viên (để hiện "Đã xem").</summary>
 public sealed record GetConversationQuery(Guid ConversationId);
 
-public sealed record ConversationDetailDto(ConversationListItemDto Conversation, IReadOnlyList<MemberReadStateDto> ReadStates, bool CanSend);
+/// <param name="ViewerParticipantId">Participant của người đang xem — client phân biệt tin "Bạn" với tin của đồng nghiệp admin (D-048).</param>
+public sealed record ConversationDetailDto(
+    ConversationListItemDto Conversation,
+    IReadOnlyList<MemberReadStateDto> ReadStates,
+    bool CanSend,
+    long ViewerParticipantId = 0);
 
 public sealed partial class ConversationService
 {
@@ -29,7 +34,7 @@ public sealed partial class ConversationService
             : dto.Counterpart with { IsOnline = true };
         var reads = await conversations.GetReadStatesAsync(query.ConversationId, ct);
         await monitor.RecordIfMonitoringAsync(actor, conversation, "conversation", ct);
-        return new ConversationDetailDto(dto with { Counterpart = counterpart }, reads, await CanSendNowAsync(actor, conversation, ct));
+        return new ConversationDetailDto(dto with { Counterpart = counterpart }, reads, await CanSendNowAsync(actor, conversation, ct), actor.ParticipantId);
     }
 
     /// <summary>canSend phản ánh đủ: khóa, hạn chế, chặn (không chỉ quyền theo vai trò).</summary>

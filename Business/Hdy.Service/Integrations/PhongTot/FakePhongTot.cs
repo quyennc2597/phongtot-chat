@@ -25,7 +25,7 @@ public static class FakePhongTotData
 
     public static readonly IReadOnlyList<RoomInfo> Buildings =
     [
-        new("suha-home-phu-my", "suha-home-phu-my", "Suha Home Phú Mỹ - Nam Từ Liêm", null, "Ngõ 32 Phú Mỹ, Mỹ Đình 2, Nam Từ Liêm, Hà Nội", 3_500_000m, 1, null, "seed-broker-tuan", "seed-host-lan", ["Gần ĐH", "Có thang máy"]) { BrokerUserName = "tuan.broker", HostUserName = "lan.host" },
+        new("suha-home-phu-my", "suha-home-phu-my", "Suha Home Phú Mỹ - Nam Từ Liêm", null, "Ngõ 32 Phú Mỹ, Mỹ Đình 2, Nam Từ Liêm, Hà Nội", 3_500_000m, 1, null, "seed-broker-tuan", "seed-host-lan", ["Gần ĐH", "Có thang máy"]) { BrokerUserName = "tuan.broker", HostUserName = "lan.host", PageUrl = "https://phongtot.com/cho-thue-phong-tro-hn/quan-nam-tu-liem/suha-home-phu-my" },
         new("friends-team-quan-nhan", "friends-team-quan-nhan", "Friends Team Quan Nhân - Thanh Xuân", null, "Quan Nhân, Thanh Xuân, Hà Nội", 4_200_000m, 2, null, "seed-broker-thuha", "seed-host-thanhthu", []) { BrokerUserName = "thuha.broker", HostUserName = "thanhthu.host" },
         new("ta-home-tran-dien", "ta-home-tran-dien", "TA Home Trần Điền - Thanh Xuân", null, "Trần Điền, Thanh Xuân, Hà Nội", 3_800_000m, 3, null, "seed-broker-nam", "seed-host-thanhthu", []) { BrokerUserName = "nam.broker", HostUserName = "thanhthu.host" },
         new("bp-home-my-dinh", "bp-home-my-dinh", "BP Home Mỹ Đình - Nam Từ Liêm", null, "Mỹ Đình, Nam Từ Liêm, Hà Nội", 4_000_000m, 1, null, "seed-quocbao", "seed-quocbao", []) { BrokerUserName = "quocbao", HostUserName = "quocbao" },
@@ -33,9 +33,9 @@ public static class FakePhongTotData
 
     public static readonly IReadOnlyList<RoomInfo> Rooms =
     [
-        new("suha-phu-my-p402", "suha-home-phu-my", "Suha Home Phú Mỹ - Nam Từ Liêm", "P.402", "Ngõ 32 Phú Mỹ, Mỹ Đình 2, Nam Từ Liêm, Hà Nội", 3_500_000m, 1, null, "seed-broker-tuan", "seed-host-lan", ["Ban công", "Nuôi mèo nhỏ"]) { BrokerUserName = "tuan.broker", HostUserName = "lan.host" },
+        new("suha-phu-my-p402", "suha-home-phu-my", "Suha Home Phú Mỹ - Nam Từ Liêm", "P.402", "Ngõ 32 Phú Mỹ, Mỹ Đình 2, Nam Từ Liêm, Hà Nội", 3_500_000m, 1, null, "seed-broker-tuan", "seed-host-lan", ["Ban công", "Nuôi mèo nhỏ"]) { BrokerUserName = "tuan.broker", HostUserName = "lan.host", PageUrl = "https://phongtot.com/cho-thue-phong-tro-hn/quan-nam-tu-liem/suha-home-phu-my" },
         // Phòng CHƯA có môi giới (chủ nhà tự quản lý): khách bấm "Nhắn" → Phòng Tốt Hỗ trợ tiếp nhận.
-        new("cau-giay-p101", null, "Nhà riêng Cầu Giấy", "P.101", "Dịch Vọng Hậu, Cầu Giấy, Hà Nội", 3_000_000m, 1, null, null, "seed-host-thanhthu", []) { HostUserName = "thanhthu.host" },
+        new("cau-giay-p101", null, "Nhà riêng Cầu Giấy", "P.101", "Dịch Vọng Hậu, Cầu Giấy, Hà Nội", 3_000_000m, 1, null, null, "seed-host-thanhthu", []) { HostUserName = "thanhthu.host", PageUrl = "https://phongtot.com/cho-thue-phong-tro-hn/quan-cau-giay/nha-rieng-cau-giay" },
     ];
 
     /// <summary>Lịch hẹn giả: 17:30 giờ VN (10:30 UTC) của "hôm nay" theo <see cref="IClock"/> (L-06 — không dùng DateTime.UtcNow).</summary>

@@ -36,7 +36,7 @@ Quy tắc:
 | type | Trường | Khi nào |
 |---|---|---|
 | `auth:token` | `token`, `appType: 'customer'\|'broker'\|'host'` | sau `onLoadEnd`, và mỗi lần web gửi `auth:expired` |
-| `chat:open` | `conversationId?`, `roomId?`, `targetUserId?` | bấm push, "Nhắn môi giới" ở màn phòng |
+| `chat:open` | `conversationId?`, `roomId?`, `targetUserName?` (UserName môi giới, ưu tiên), `targetUserId?` | bấm push, "Nhắn môi giới" ở màn phòng. Khách không có môi giới hợp lệ / gửi rỗng → Phòng Tốt Hỗ trợ (ADR-0029) |
 | `media:picked` | `attachmentId`, `key`, `kind`, `thumbKey?` | mỗi ảnh/video đã upload xong sau `media:pick` |
 | `location:result` | `lat`, `lng`, `accuracy` | trả lời `location:request` |
 | `file:progress` | `id`, `percent` | đang tải file |

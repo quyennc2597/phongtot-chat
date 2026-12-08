@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using Hdy.Service.Abstractions;
 using Microsoft.Extensions.Options;
@@ -68,6 +70,48 @@ public sealed class WebLoginTokenIssuer(IOptions<JwtOptions> jwt, IOptions<DevAu
         };
         var now = clock.UtcNow;
         return Sign(claims, now, now + lifetime);
+    }
+
+    /// <summary>
+    /// Giá trị cookie "ghi nhớ khách": <c>v1.&lt;userId&gt;.&lt;hạn unix&gt;.&lt;HMAC&gt;</c>. HMAC (khóa <c>Jwt:SigningKey</c>, tách miền) gồm cả SĐT
+    /// nhưng cookie KHÔNG chứa SĐT → chỉ nhập đúng số cũ trên trình duyệt này mới lấy lại được khách cũ. Không ký được → null.
+    /// </summary>
+    public string? RememberGuest(string userId, string phone, DateTime expiresUtc)
+    {
+        var exp = new DateTimeOffset(DateTime.SpecifyKind(expiresUtc, DateTimeKind.Utc)).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        var mac = GuestMac(userId, phone, exp);
+        return mac is null ? null : $"v1.{userId}.{exp}.{mac}";
+    }
+
+    /// <summary>Khách cũ từ cookie "ghi nhớ khách" nếu chữ ký đúng với SĐT vừa nhập và chưa hết hạn; ngược lại null (→ khách mới).</summary>
+    public string? RecallGuest(string? cookie, string phone)
+    {
+        var parts = cookie?.Split('.');
+        if (parts is not { Length: 4 } || !string.Equals(parts[0], "v1", StringComparison.Ordinal)
+            || !parts[1].StartsWith(GuestIdentity.UserIdPrefix, StringComparison.Ordinal) || parts[1].Length > 64
+            || !long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var exp)
+            || DateTimeOffset.FromUnixTimeSeconds(Math.Min(exp, 253402300799)).UtcDateTime <= clock.UtcNow)
+        {
+            return null;
+        }
+
+        var expected = GuestMac(parts[1], phone, parts[2]);
+        return expected is not null && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(expected), Encoding.ASCII.GetBytes(parts[3]))
+            ? parts[1]
+            : null;
+    }
+
+    private string? GuestMac(string userId, string phone, string exp)
+    {
+        var options = jwt.Value;
+        if (options.IsRs256 || string.IsNullOrWhiteSpace(options.SigningKey))
+        {
+            return null;
+        }
+
+        var data = Encoding.UTF8.GetBytes($"pt-chat-guest-remember|v1|{userId}|{phone}|{exp}");
+        var mac = HMACSHA256.HashData(Encoding.UTF8.GetBytes(options.SigningKey), data);
+        return Base64UrlEncoder.Encode(mac);
     }
 
     private string Sign(Dictionary<string, object> claims, DateTime now, DateTime expires)

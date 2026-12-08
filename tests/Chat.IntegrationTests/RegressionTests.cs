@@ -1,11 +1,6 @@
 using System.Net;
 using Chat.IntegrationTests.Infrastructure;
 using Hdy.Common.Enums;
-using Hdy.Domain.Context;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Chat.IntegrationTests;
 
@@ -13,8 +8,6 @@ namespace Chat.IntegrationTests;
 [Collection(ApiCollection.Name)]
 public sealed class RegressionTests(ChatApiFactory factory)
 {
-    private const string AdminSharedMigration = "20261120085302_AddConversationsAdminSharedIndex";
-
     /// <summary>Trước đây SQL ghép chuỗi sinh "ANDNOT EXISTS" → GET /api/admin/counts trả 503 database_unavailable.</summary>
     [Fact]
     public async Task Admin_counts_tra_200_va_dem_dung()
@@ -42,40 +35,15 @@ public sealed class RegressionTests(ChatApiFactory factory)
         after["flagged"]!.GetValue<int>().Should().BeGreaterThan(before["flagged"]!.GetValue<int>());
     }
 
+    /// <summary>
+    /// Index lọc hội thoại admin dùng chung (trước là migration AddConversationsAdminSharedIndex). ADR-0028 bỏ EF migrations:
+    /// DB test tạo bằng EnsureCreated từ model → index phải có trong model. (Bỏ test ModelSnapshot vì không còn migration để so.)
+    /// </summary>
     [Fact]
-    public async Task Migration_AddConversationsAdminSharedIndex_da_ap_va_tao_index()
+    public async Task Index_AdminShared_co_trong_DB()
     {
         (await factory.ScalarAsync(
-            "SELECT COUNT(*) FROM chat.__EFMigrationsHistory WHERE MigrationId = @m",
-            ("@m", AdminSharedMigration))).Should().Be(1);
-
-        (await factory.ScalarAsync(
-            "SELECT COUNT(*) FROM sys.indexes WHERE name = N'IX_Conversations_AdminShared' AND object_id = OBJECT_ID(N'chat.Conversations')"))
+            "SELECT COUNT(*) FROM sys.indexes WHERE name = N'IX_Conversations_AdminShared' AND object_id = OBJECT_ID(N'dbo.Conversations')"))
             .Should().Be(1);
-
-        var pending = await factory.WithServiceAsync<ChatDbContext, IReadOnlyList<string>>(async db => (await db.Database.GetPendingMigrationsAsync()).ToList());
-        pending.Should().BeEmpty();
-    }
-
-    /// <summary>Tương đương <c>dotnet ef migrations has-pending-model-changes</c>: model hiện tại khớp snapshot của migration cuối.</summary>
-    [Fact]
-    public async Task Model_khong_con_thay_doi_chua_co_migration()
-    {
-        var differences = await factory.WithServiceAsync<ChatDbContext, IReadOnlyList<string>>(db =>
-        {
-            var snapshot = db.GetService<IMigrationsAssembly>().ModelSnapshot?.Model
-                ?? throw new InvalidOperationException("Không có ModelSnapshot.");
-            if (snapshot is IMutableModel mutable)
-            {
-                snapshot = mutable.FinalizeModel();
-            }
-
-            snapshot = db.GetService<IModelRuntimeInitializer>().Initialize(snapshot);
-            var diffs = db.GetService<IMigrationsModelDiffer>()
-                .GetDifferences(snapshot.GetRelationalModel(), db.GetService<IDesignTimeModel>().Model.GetRelationalModel());
-            return Task.FromResult<IReadOnlyList<string>>(diffs.Select(d => d.ToString() ?? d.GetType().Name).ToList());
-        });
-
-        differences.Should().BeEmpty("mọi thay đổi model phải có migration");
     }
 }

@@ -23,6 +23,9 @@ public interface IParticipantRepository
 
     /// <summary>Duyệt participant theo keyset (Id tăng dần) để gửi thông báo hàng loạt.</summary>
     Task<IReadOnlyList<long>> GetIdsByAppTypesAsync(IReadOnlyCollection<AppType> appTypes, long afterId, int take, CancellationToken ct);
+
+    /// <summary>Nhân viên hỗ trợ: admin (AppType 4) chưa bị cấm, kèm số hội thoại Hỗ trợ đang mở được giao (D-047).</summary>
+    Task<IReadOnlyList<SupportStaffDto>> GetSupportStaffAsync(CancellationToken ct);
 }
 
 public sealed class ParticipantRepositoryImpl(ChatDbContext db, SqlConnectionFactory connections)
@@ -71,6 +74,21 @@ public sealed class ParticipantRepositoryImpl(ChatDbContext db, SqlConnectionFac
             PhoneMasked = r.PhoneMasked,
             StatusId = r.StatusId,
         }).ToList();
+    }
+
+    public async Task<IReadOnlyList<SupportStaffDto>> GetSupportStaffAsync(CancellationToken ct)
+    {
+        // Ít người (đội hỗ trợ) → đếm bằng subquery; IX theo AssignedAdminParticipantId không bắt buộc.
+        const string sql = """
+            SELECT TOP (500) p.Id, p.DisplayName, p.AvatarUrl,
+                   (SELECT COUNT(*) FROM dbo.Conversations c
+                     WHERE c.TypeId = 2 AND c.StatusId = 1 AND c.AssignedAdminParticipantId = p.Id) AS OpenAssigned
+            FROM dbo.ChatParticipants p
+            WHERE p.AppTypeId = 4 AND p.StatusId <> 3
+            ORDER BY p.DisplayName, p.Id;
+            """;
+        var rows = await QueryAsync<SupportStaffRow>(sql, null, ct);
+        return rows.Select(r => new SupportStaffDto(r.Id, r.DisplayName, r.AvatarUrl, r.OpenAssigned)).ToList();
     }
 
     public async Task<IReadOnlyList<long>> GetIdsByAppTypesAsync(IReadOnlyCollection<AppType> appTypes, long afterId, int take, CancellationToken ct)

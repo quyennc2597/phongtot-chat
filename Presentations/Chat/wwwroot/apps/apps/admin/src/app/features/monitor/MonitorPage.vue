@@ -9,6 +9,7 @@ import { ConversationStore, inject, toConversationItemView } from '@phongtot/cha
 import { type ConversationItemView, type ConversationListChip, PtConversationList, PtIcon } from '@phongtot/chat-ui';
 import { AdminStore } from '../../core/admin.store';
 import AdminTopBar from '../../layout/AdminTopBar.vue';
+import { ADMIN_FEATURES } from '../../core/admin-features';
 
 /** Chip cặp vai trò: khoá 'all' hoặc mã cặp gửi lên server (`pair`). */
 const PAIR_CHIPS: readonly ConversationListChip[] = [
@@ -31,7 +32,8 @@ const onlyFlagged = ref(false);
 const keyword = ref('');
 const query = ref('');
 const hasChild = computed(() => route.matched.length > 1);
-const chips = PAIR_CHIPS;
+/** D-045: ẩn môi giới → hai cặp đều có môi giới, bỏ cả hàng chip. */
+const chips = ADMIN_FEATURES.broker ? PAIR_CHIPS : [];
 
 const items = computed<ConversationItemView[]>(() => {
   const now = new Date();

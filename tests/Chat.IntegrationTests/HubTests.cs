@@ -51,7 +51,7 @@ public sealed class HubTests(ChatApiFactory factory)
         // Kết nối phải bị đóng phía server (quá 30 giây → TimeoutException).
         await closed.Task.WaitAsync(TimeSpan.FromSeconds(30));
         hub.State.Should().Be(HubConnectionState.Disconnected);
-        (await factory.ScalarAsync("SELECT COUNT(*) FROM chat.Messages WHERE ClientMsgId = @m", ("@m", clientMsgId))).Should().Be(0, "tin không được lưu");
+        (await factory.ScalarAsync("SELECT COUNT(*) FROM dbo.Messages WHERE ClientMsgId = @m", ("@m", clientMsgId))).Should().Be(0, "tin không được lưu");
     }
 
     [Fact]

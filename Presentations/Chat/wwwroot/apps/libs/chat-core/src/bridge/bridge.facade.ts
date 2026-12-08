@@ -13,11 +13,14 @@ import { CHAT_CONFIG } from '../config/chat-config';
 import { inject } from '../di';
 import { signal } from '../reactivity';
 
-/** Lệnh "mở chat" do native gửi (`chat:open`). */
+/** Lệnh "mở chat" do native gửi (`chat:open`) hoặc đọc từ URL web. */
 export interface ChatOpenRequest {
   conversationId?: string;
   roomId?: string;
+  /** Mã tòa nhà (chỉ từ URL web `?building=`; native chưa gửi). Dùng khi không có `roomId`. */
+  buildingId?: string;
   targetUserId?: string;
+  targetUserName?: string;
 }
 
 /** Tiến trình tải file phía native (theo id = attachmentId dạng chuỗi). */
@@ -142,7 +145,12 @@ export class BridgeFacade {
   private handleNative(msg: NativeToWeb): void {
     switch (msg.type) {
       case 'chat:open':
-        this.chatOpenRequest.set({ conversationId: msg.conversationId, roomId: msg.roomId, targetUserId: msg.targetUserId });
+        this.chatOpenRequest.set({
+          conversationId: msg.conversationId,
+          roomId: msg.roomId,
+          targetUserId: msg.targetUserId,
+          targetUserName: msg.targetUserName,
+        });
         break;
       case 'file:progress':
         this.patchFile(msg.id, { percent: msg.percent });

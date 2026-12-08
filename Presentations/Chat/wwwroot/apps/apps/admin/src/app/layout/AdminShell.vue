@@ -3,11 +3,12 @@
  * Khung admin (AdminChat.png): sidebar navy 220px — logo "Phòng tốt" trắng, "for Work · Quản trị",
  * menu (mục chọn nền trắng chữ navy, badge teal; "Bị gắn cờ" badge đỏ; mục khác chữ `--pt-navy-muted-text`).
  */
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue';
 import { RouterLink, RouterView } from 'vue-router';
 import { ConversationStore, inject, logoutWebSession, webAccountView } from '@phongtot/chat-core';
 import { PtAccountMenu, PtIcon, type PtIconName } from '@phongtot/chat-ui/shell';
 import { AdminStore } from '../core/admin.store';
+import { ADMIN_FEATURES } from '../core/admin-features';
 
 interface NavItem {
   label: string;
@@ -22,7 +23,7 @@ const WORK_WEB = 'https://work.phongtot.com';
 const admin = inject(AdminStore);
 const conversations = inject(ConversationStore);
 
-const nav: readonly NavItem[] = [
+const allNav: readonly NavItem[] = [
   { label: 'Tổng quan', icon: 'grid', route: null, href: `${WORK_WEB}/`, badge: null },
   { label: 'Tin nhắn', icon: 'message', route: '/inbox', href: null, badge: 'inbox' },
   { label: 'Bị gắn cờ', icon: 'flag', route: '/flags', href: null, badge: 'flags' },
@@ -32,6 +33,8 @@ const nav: readonly NavItem[] = [
   { label: 'Người dùng', icon: 'user', route: null, href: `${WORK_WEB}/users`, badge: null },
   { label: 'Quản lý phòng', icon: 'home', route: null, href: `${WORK_WEB}/rooms`, badge: null },
 ];
+/** D-045: tạm ẩn "Quản lý phòng". */
+const nav = allNav.filter((n) => ADMIN_FEATURES.roomAdmin || n.label !== 'Quản lý phòng');
 
 /** Menu tài khoản (tên + Đăng xuất) khi đăng nhập bằng màn đăng nhập web (không có khi nhúng trong Phòng Tốt for Work). */
 const account = webAccountView();
@@ -48,6 +51,46 @@ const menuClose = useTemplateRef<HTMLButtonElement>('menuClose');
 function openMenu(): void {
   menuOpen.value = true;
   setTimeout(() => menuClose.value?.focus(), 0);
+}
+
+/**
+ * Thu gọn / mở rộng menu (≥768px). Chưa chọn → theo màn hình: ≥1280px mở rộng, 768–1279px thu gọn.
+ * Lựa chọn của người dùng nhớ trong localStorage.
+ */
+const NAV_PREF_KEY = 'pt-admin:nav';
+type NavPref = 'collapsed' | 'expanded';
+function readNavPref(): NavPref | null {
+  try {
+    const v = localStorage.getItem(NAV_PREF_KEY);
+    return v === 'collapsed' || v === 'expanded' ? v : null;
+  } catch {
+    return null;
+  }
+}
+const navPref = ref<NavPref | null>(readNavPref());
+const wideQuery = window.matchMedia('(width >= 1280px)');
+const mobileQuery = window.matchMedia('(width < 768px)');
+const wide = ref(wideQuery.matches);
+const mobile = ref(mobileQuery.matches);
+function onMedia(): void {
+  wide.value = wideQuery.matches;
+  mobile.value = mobileQuery.matches;
+}
+wideQuery.addEventListener('change', onMedia);
+mobileQuery.addEventListener('change', onMedia);
+onBeforeUnmount(() => {
+  wideQuery.removeEventListener('change', onMedia);
+  mobileQuery.removeEventListener('change', onMedia);
+});
+/** Sidebar đang thu gọn (chỉ có nghĩa ≥768px; điện thoại dùng menu trượt). */
+const rail = computed(() => !mobile.value && (navPref.value ?? (wide.value ? 'expanded' : 'collapsed')) === 'collapsed');
+function toggleRail(): void {
+  navPref.value = rail.value ? 'expanded' : 'collapsed';
+  try {
+    localStorage.setItem(NAV_PREF_KEY, navPref.value);
+  } catch {
+    // chế độ riêng tư: chỉ nhớ trong phiên
+  }
 }
 
 const inboxBadge = computed(() => admin.counts()?.myInboxUnread ?? conversations.unreadConversations());
@@ -67,7 +110,7 @@ const flagBadge = computed(() => admin.counts()?.flagged ?? 0);
     </header>
     <!-- Nền tối chỉ để bấm chuột ra ngoài; bàn phím / trình đọc màn hình dùng nút × hoặc Esc. -->
     <button v-if="menuOpen" type="button" class="backdrop" tabindex="-1" aria-hidden="true" @click="menuOpen = false"></button>
-    <aside id="admin-nav" class="sidebar" tabindex="-1" :class="{ open: menuOpen }" @keydown.esc="menuOpen = false">
+    <aside id="admin-nav" class="sidebar" tabindex="-1" :class="{ open: menuOpen, rail }" @keydown.esc="menuOpen = false">
       <div class="brand">
         <span class="logo">Phòng tốt</span>
         <span class="sub">for Work · Quản trị</span>
@@ -106,9 +149,21 @@ const flagBadge = computed(() => admin.counts()?.flagged ?? 0);
           </li>
         </ul>
       </nav>
+      <button
+        type="button"
+        class="collapse-btn"
+        :aria-expanded="!rail"
+        aria-controls="admin-nav"
+        :title="rail ? 'Mở rộng menu' : 'Thu gọn menu'"
+        @click="toggleRail()"
+      >
+        <PtIcon :name="rail ? 'chevron-right' : 'chevron-left'" :size="20" />
+        <span class="label">{{ rail ? 'Mở rộng menu' : 'Thu gọn menu' }}</span>
+      </button>
       <PtAccountMenu
         v-if="account"
         class="account"
+        :compact="rail"
         variant="dark"
         placement="up"
         :name="account.name"

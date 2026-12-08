@@ -14,6 +14,17 @@ import {
 } from '@phongtot/chat-core';
 import type { BacklogReport, MessageVolumeReport, ModerationReport, ReportPeriod, ResponderReport, SupportReport } from './report.models';
 
+/** Khớp `SupportStaffDto` (AdminDtos.cs) — nhân viên hỗ trợ để chuyển hội thoại (D-047). */
+export interface SupportStaffDto {
+  participantId: number;
+  displayName: string;
+  avatarUrl?: string | null;
+  /** Số hội thoại Hỗ trợ đang mở giao cho người này. */
+  openAssigned: number;
+  isOnline: boolean;
+  isMe: boolean;
+}
+
 export interface MonitorParams {
   flagged?: boolean | null;
   /** Cặp vai trò, vd "1-2" (Khách↔Môi giới), "2-3" (Môi giới↔Chủ nhà). */
@@ -63,6 +74,16 @@ export class AdminApiService {
 
   lock(conversationId: string): Promise<unknown> {
     return this.http.post<unknown>(`${this.base}/conversations/${encodeURIComponent(conversationId)}/lock`, {});
+  }
+
+  /** Nhân viên hỗ trợ (admin đã từng vào chat), đang trực tuyến lên trước — D-047. */
+  staff(): Promise<SupportStaffDto[]> {
+    return this.http.get<SupportStaffDto[]>(`${this.base}/staff`);
+  }
+
+  /** Nhận xử lý hội thoại hỗ trợ về mình (D-046) — server giao cho người gọi khi không truyền adminParticipantId. */
+  claim(conversationId: string): Promise<unknown> {
+    return this.http.post<unknown>(`${this.base}/conversations/${encodeURIComponent(conversationId)}/assign`, {});
   }
 
   assign(conversationId: string, adminParticipantId: number): Promise<unknown> {

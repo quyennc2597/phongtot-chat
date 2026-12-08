@@ -116,11 +116,19 @@ public sealed partial class MessageService
                     var joined = false;
 
                     // Support: admin trả lời được thêm làm thành viên. Direct của chung đội admin: KHÔNG thêm.
-                    if (actor.IsAdmin && conv.TypeId == ConversationType.Support && !conv.IsMember(me.Id))
+                    // D-048: chưa ai nhận → người trả lời đầu tiên nhận; đã có người xử lý → giữ nguyên (nhận thay bằng nút "Nhận xử lý").
+                    if (actor.IsAdmin && conv.TypeId == ConversationType.Support)
                     {
-                        conv.EnsureMember(me.Id, clock.UtcNow);
-                        conv.AssignTo(me.Id);
-                        joined = true;
+                        if (!conv.IsMember(me.Id))
+                        {
+                            conv.EnsureMember(me.Id, clock.UtcNow);
+                            joined = true;
+                        }
+
+                        if (conv.AssignedAdminParticipantId is null)
+                        {
+                            conv.AssignTo(me.Id);
+                        }
                     }
 
                     // 1. INSERT Messages  2. UPDATE Conversations (LastMessage*)  3. UPDATE Members (UnreadCount += 1)

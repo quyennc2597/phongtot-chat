@@ -28,9 +28,9 @@ public sealed class ConversationPolicyTests(ChatApiFactory factory)
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await response.ProblemCodeAsync()).Should().Be("policy_denied");
         var pairKey = PairKey.Create(customer.ParticipantId, host.ParticipantId, ConversationContext.None).Value;
-        (await factory.ScalarAsync("SELECT COUNT(*) FROM chat.Conversations WHERE PairKey = @k", ("@k", pairKey))).Should().Be(0);
+        (await factory.ScalarAsync("SELECT COUNT(*) FROM dbo.Conversations WHERE PairKey = @k", ("@k", pairKey))).Should().Be(0);
         (await factory.ScalarAsync(
-            "SELECT COUNT(*) FROM chat.ConversationMembers WHERE ParticipantId IN (@a, @b)",
+            "SELECT COUNT(*) FROM dbo.ConversationMembers WHERE ParticipantId IN (@a, @b)",
             ("@a", customer.ParticipantId),
             ("@b", host.ParticipantId))).Should().Be(0, "không có bản ghi hội thoại mới");
     }
@@ -107,9 +107,9 @@ public sealed class ConversationPolicyTests(ChatApiFactory factory)
         var conversationId = result["conversation"]!["id"]!.GetValue<Guid>();
         result["created"]!.GetValue<bool>().Should().BeTrue();
         result["firstMessage"]!["messageId"]!.GetValue<long>().Should().BePositive();
-        (await factory.ScalarAsync("SELECT COUNT(*) FROM chat.Messages WHERE ConversationId = @c", ("@c", conversationId))).Should().Be(1);
+        (await factory.ScalarAsync("SELECT COUNT(*) FROM dbo.Messages WHERE ConversationId = @c", ("@c", conversationId))).Should().Be(1);
         (await factory.ScalarAsync(
-            "SELECT COUNT(*) FROM chat.AdminAuditLogs WHERE AdminParticipantId = @a AND TargetId = @t",
+            "SELECT COUNT(*) FROM dbo.AdminAuditLogs WHERE AdminParticipantId = @a AND TargetId = @t",
             ("@a", admin.ParticipantId),
             ("@t", conversationId.ToString("D")))).Should().BeGreaterThan(0, "mọi thao tác admin ghi AdminAuditLogs");
 
@@ -151,9 +151,9 @@ public sealed class ConversationPolicyTests(ChatApiFactory factory)
         second["conversation"]!["id"]!.GetValue<Guid>().Should().Be(id);
         second["created"]!.GetValue<bool>().Should().BeFalse();
         second["firstMessage"]!["messageId"]!.GetValue<long>().Should().BePositive("admin 2 gửi được vào hội thoại của chung đội");
-        (await factory.ScalarAsync("SELECT COUNT(*) FROM chat.ConversationMembers WHERE ConversationId = @c", ("@c", id)))
+        (await factory.ScalarAsync("SELECT COUNT(*) FROM dbo.ConversationMembers WHERE ConversationId = @c", ("@c", id)))
             .Should().Be(2, "Direct giữ đúng 2 thành viên (quyết định #2)");
-        (await factory.ScalarAsync("SELECT COUNT(*) FROM chat.Conversations WHERE PairKey = @k", ("@k", $"0:{host.ParticipantId}:0:")))
+        (await factory.ScalarAsync("SELECT COUNT(*) FROM dbo.Conversations WHERE PairKey = @k", ("@k", $"0:{host.ParticipantId}:0:")))
             .Should().Be(1);
     }
 
@@ -191,8 +191,8 @@ public sealed class ConversationPolicyTests(ChatApiFactory factory)
             (await act.Should().ThrowAsync<HubException>()).Which.Message.Should().Contain("policy_denied");
         }
 
-        (await factory.ScalarAsync("SELECT COUNT(*) FROM chat.Messages WHERE ConversationId = @c", ("@c", conv))).Should().Be(1);
-        (await factory.ScalarAsync("SELECT COUNT(*) FROM chat.ConversationMembers WHERE ConversationId = @c", ("@c", conv))).Should().Be(2);
+        (await factory.ScalarAsync("SELECT COUNT(*) FROM dbo.Messages WHERE ConversationId = @c", ("@c", conv))).Should().Be(1);
+        (await factory.ScalarAsync("SELECT COUNT(*) FROM dbo.ConversationMembers WHERE ConversationId = @c", ("@c", conv))).Should().Be(2);
     }
 
     /// <summary>Quyết định #27 (S-02): bị cấm → mọi request chat 403 participant_banned (kể cả khi actor đang được cache); bị hạn chế → đọc được, không gửi được.</summary>

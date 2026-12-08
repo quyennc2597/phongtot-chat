@@ -19,6 +19,14 @@ export interface ConversationItemView {
   preview: string;
   unread: number;
   flagged: boolean;
+  /** (Admin) Người đang xử lý; null/không có → không hiện. */
+  assignee?: AssigneeView | null;
+}
+
+/** Nhãn "Đang xử lý" trên dòng hội thoại admin (D-046). */
+export interface AssigneeView {
+  kind: 'unassigned' | 'mine' | 'others';
+  label: string;
 }
 
 export type BubbleState = 'sending' | 'failed' | 'sent';
@@ -51,6 +59,8 @@ export interface RoomCardView {
   thumbUrl: string | null;
   /** Tag nổi bật (cột phải web): "Nội thất hiện đại", "Vị trí trung tâm"... */
   tags: string[];
+  /** Link trang tòa nhà trên phongtot.com khách đã xem khi bấm chat (chỉ có khi lấy trực tiếp từ server). */
+  pageUrl?: string | null;
 }
 
 export type AppointmentStatusKind = 'confirmed' | 'requested' | 'other';
@@ -110,6 +120,8 @@ export interface MessageView {
   messageIds: number[];
   /** Trích dẫn tin được trả lời (null = không trả lời). */
   replyTo: ReplyQuoteView | null;
+  /** Tin hệ thống có link (vd. "Khách đang xem: <trang phongtot.com>"): bấm để mở. */
+  systemLink?: string | null;
 }
 
 /** Trích dẫn tin được trả lời: hiện trên bong bóng và trên ô soạn tin khi đang trả lời. */

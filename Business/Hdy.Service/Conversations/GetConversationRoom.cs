@@ -18,7 +18,9 @@ public sealed record ConversationRoomDto(
     decimal? PriceFrom,
     int? AvailableRooms,
     string? ThumbUrl,
-    IReadOnlyList<string> Tags);
+    IReadOnlyList<string> Tags,
+    // PageUrl: link trang tòa nhà trên phongtot.com mà khách đã xem khi bấm chat (server dựng từ pfr-api). null = không có.
+    string? PageUrl = null);
 
 public sealed partial class ConversationService
 {
@@ -43,6 +45,6 @@ public sealed partial class ConversationService
             return Error.NotFound("Không lấy được thông tin phòng từ Phòng Tốt.");
         }
 
-        return new ConversationRoomDto(room.Id, room.BuildingId, room.BuildingName, room.RoomTitle, room.Address, room.PriceFrom, room.AvailableRooms, room.ThumbUrl, room.Tags);
+        return new ConversationRoomDto(room.Id, room.BuildingId, room.BuildingName, room.RoomTitle, room.Address, room.PriceFrom, room.AvailableRooms, room.ThumbUrl, room.Tags, room.PageUrl);
     }
 }

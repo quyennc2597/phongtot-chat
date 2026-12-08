@@ -55,9 +55,17 @@ public sealed class ConversationOpener(IConversationRepository conversations, IU
         }
 
         var context = await BuildContextAsync(contextType, contextId, ct);
-        var existing = await conversations.FindOpenSupportAsync(requester.Id, context.TypeId, context.Id, ct);
+        // D-043: mỗi người một hội thoại với Phòng Tốt Hỗ trợ — mở từ phòng / tòa nhà khác thì đổi ngữ cảnh, không tạo hội thoại mới.
+        var existing = await conversations.FindOpenSupportAsync(requester.Id, ct);
         if (existing is not null)
         {
+            if (existing.SwitchSupportContext(context))
+            {
+                await unitOfWork.SaveChangesAsync(ct);
+                await notifier.ConversationUpdatedAsync(existing.Id, existing.Members.Select(m => m.ParticipantId).ToList(), ct);
+                await notifier.AdminInboxUpdatedAsync(existing.Id, ct);
+            }
+
             return existing;
         }
 

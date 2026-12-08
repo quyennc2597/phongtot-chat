@@ -41,6 +41,7 @@ export class ConversationRoomStore {
             availability: r.availableRooms ? `Còn ${r.availableRooms} phòng` : '',
             thumbUrl: r.thumbUrl,
             tags: r.tags,
+            pageUrl: r.pageUrl ?? null,
           },
         })),
       )

@@ -16,6 +16,7 @@ import {
   ConversationStore,
   MessageStatus,
   MessageStore,
+  assigneeOf,
   formatClock,
   initialsOf,
   inject,
@@ -24,8 +25,10 @@ import {
   toConversationHeaderView,
 } from '@phongtot/chat-core';
 import { PtChatThread } from '@phongtot/chat-feature';
-import { type ComposerTemplate, PtAvatar, PtContextBanner, PtConversationHeader, PtIcon } from '@phongtot/chat-ui';
+import { type ComposerTemplate, PtAvatar, PtContextBanner, PtConversationHeader, PtIcon, PtRoomCard } from '@phongtot/chat-ui';
 import { AdminStore } from '../../core/admin.store';
+import TransferDialog from './TransferDialog.vue';
+import { ADMIN_FEATURES } from '../../core/admin-features';
 
 interface FlaggedItem {
   messageId: number;
@@ -45,6 +48,8 @@ interface RelatedPerson {
 }
 
 const WORK_WEB = 'https://work.phongtot.com';
+/** D-045: tạm ẩn liên kết "Quản lý phòng". */
+const roomAdmin = ADMIN_FEATURES.roomAdmin;
 
 const props = withDefaults(
   defineProps<{
@@ -78,6 +83,22 @@ const role = computed(() => roleKind(cp.value?.appTypeId));
 const roleText = computed(() => roleLabel(cp.value?.appTypeId, true));
 /** Header dùng chung: giám sát → "A ↔ B" + "Giám sát · chỉ đọc"; hộp thư → tên + nhãn vai trò + trạng thái. */
 const header = computed(() => toConversationHeaderView(conv.value, { admin: true, monitor: props.readOnly }));
+
+/** D-046: "Chưa ai nhận" / "Đang xử lý: …" + nút "Nhận xử lý" (nhận thay đồng nghiệp). */
+const assignee = computed(() => (props.readOnly || !conv.value ? null : assigneeOf(conv.value)));
+const claiming = ref(false);
+async function claim(): Promise<void> {
+  if (claiming.value) return;
+  claiming.value = true;
+  try {
+    await admin.claim(props.id);
+    flash('Bạn đã nhận xử lý hội thoại này.');
+  } catch {
+    flash('Nhận xử lý thất bại.');
+  } finally {
+    claiming.value = false;
+  }
+}
 
 /** Tin đã "Ẩn"/"Bỏ qua" trong phiên → khung chat bỏ khung đỏ ngay. */
 const handledFlags = computed(() => admin.handledFlags());
@@ -148,6 +169,7 @@ watch(
 onBeforeUnmount(() => conversations.select(null));
 
 const sideClose = useTemplateRef<HTMLButtonElement>('sideClose');
+const thread = useTemplateRef<InstanceType<typeof PtChatThread>>('thread');
 
 /** Mở/đóng ngăn thông tin (màn hẹp). Khi mở, đưa focus vào ngăn để Esc / Tab dùng được ngay. */
 function toggleSide(): void {
@@ -171,6 +193,23 @@ function openRoomAdmin(roomId: string): void {
 function openContextRoom(): void {
   const r = room.value;
   if (r) openRoomAdmin(r.roomId);
+}
+
+/** Thẻ phòng ghim (giống phía khách): "Xem" mở trang phongtot.com khách đang xem; không có thì mở trong quản lý phòng. */
+function viewPinnedRoom(roomId: string): void {
+  const page = room.value?.roomId === roomId ? room.value.pageUrl : null;
+  if (page) {
+    window.open(page, '_blank', 'noopener');
+    return;
+  }
+  openRoomAdmin(roomId);
+}
+
+/** Nút "Trả lời" trên thẻ phòng ghim: trích dẫn tin "Khách đang xem" mới nhất vào ô soạn tin. */
+function replyPinnedRoom(): void {
+  if (!thread.value?.replyToPageView()) {
+    flash('Chưa có tin "Khách đang xem" để trả lời.');
+  }
 }
 
 function openDeposit(depositId: string): void {
@@ -209,9 +248,14 @@ async function restrict(): Promise<void> {
   confirmRestrict.value = false;
 }
 
+/** D-047: hộp thoại chọn nhân viên hỗ trợ. */
+const transferOpen = ref(false);
 function transfer(): void {
-  // Cần API danh sách nhân viên hỗ trợ (POST /api/admin/conversations/{id}/assign đã có client).
-  flash('Chuyển cho nhân viên khác: cần danh sách nhân viên từ backend.');
+  transferOpen.value = true;
+}
+function onTransferred(name: string): void {
+  transferOpen.value = false;
+  flash(`Đã chuyển hội thoại cho ${name}.`);
 }
 
 async function messageRelated(p: RelatedPerson): Promise<void> {
@@ -322,8 +366,21 @@ function flash(text: string): void {
         </div>
       </PtConversationHeader>
 
+      <!-- D-046: ai đang xử lý; người khác đang xử lý vẫn trả lời / nhận thay được -->
+      <div v-if="assignee" class="assign-bar" :class="assignee.kind" role="status">
+        <span class="who">{{ assignee.label }}</span>
+        <span v-if="assignee.kind === 'others'" class="hint"
+          >Bạn vẫn vào chat và trả lời được; {{ conv?.assignedAdminName || 'người đó' }} vẫn phụ trách. Bấm "Nhận xử lý" để nhận về
+          mình.</span
+        >
+        <button v-if="assignee.kind !== 'mine'" type="button" class="pt-btn small" :disabled="claiming" @click="claim()">Nhận xử lý</button>
+      </div>
+      <!-- Thẻ phòng ghim dưới header — cùng nguồn và cùng giao diện với khung chat của khách -->
+      <div v-if="room" class="pinned">
+        <PtRoomCard :room="room" :pinned="true" :replyable="!readOnly" @open-room="viewPinnedRoom($event)" @reply="replyPinnedRoom()" />
+      </div>
       <PtContextBanner
-        v-if="conv?.contextTitle"
+        v-else-if="conv?.contextTitle"
         variant="context"
         prefix="Liên quan:"
         :highlight="conv.contextTitle"
@@ -338,6 +395,7 @@ function flash(text: string): void {
 
       <!-- Khung chat dùng chung với web chat / WebView (libs/chat-feature) -->
       <PtChatThread
+        ref="thread"
         class="thread"
         variant="admin"
         appointment-variant="web"
@@ -426,9 +484,22 @@ function flash(text: string): void {
           <span v-if="room.price && room.availability"> · </span>
           {{ room.availability }}
         </p>
-        <button type="button" class="link" @click="openRoomAdmin(room.roomId)">Mở trong quản lý phòng</button>
+        <template v-if="room.pageUrl">
+          <p class="muted">Trang phòng trên phongtot.com:</p>
+          <a class="link page-url" :href="room.pageUrl" target="_blank" rel="noopener noreferrer" :title="room.pageUrl">{{
+            room.pageUrl
+          }}</a>
+        </template>
+        <button v-if="roomAdmin" type="button" class="link" @click="openRoomAdmin(room.roomId)">Mở trong quản lý phòng</button>
       </section>
     </aside>
+    <TransferDialog
+      :open="transferOpen"
+      :conversation-id="id"
+      :current-assignee-id="conv?.assignedAdminParticipantId ?? null"
+      @close="transferOpen = false"
+      @transferred="onTransferred($event)"
+    />
   </component>
 </template>
 

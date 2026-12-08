@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Một dòng hội thoại (Main.png / WebChat.png / AdminChat.png).
- * Dòng 1: tên + nhãn vai trò + giờ; dòng 2: (icon nhà) ngữ cảnh; dòng 3: tin cuối (đậm nếu chưa đọc) + badge.
+ * Dòng 1: tên + nhãn vai trò + giờ; dòng 2: (icon nhà) ngữ cảnh + (admin) nhãn "Đang xử lý"; dòng 3: tin cuối (đậm nếu chưa đọc) + badge.
  */
 import { computed } from 'vue';
 import PtAvatar from '../avatar/PtAvatar.vue';
@@ -21,7 +21,8 @@ const avatarSize = computed(() => (props.variant === 'mobile' ? 52 : props.varia
 const ariaLabel = computed(() => {
   const c = props.item;
   const unread = c.unread > 0 ? `, ${c.unread} tin chưa đọc` : '';
-  return `${c.name}${c.roleLabel ? ` (${c.roleLabel})` : ''}, ${c.time}: ${c.preview}${unread}`;
+  const assignee = c.assignee ? `, ${c.assignee.label}` : '';
+  return `${c.name}${c.roleLabel ? ` (${c.roleLabel})` : ''}${assignee}, ${c.time}: ${c.preview}${unread}`;
 });
 </script>
 
@@ -50,9 +51,10 @@ const ariaLabel = computed(() => {
           <span v-if="item.flagged" class="flag" title="Bị gắn cờ"><PtIcon name="flag" :size="12" /></span>
           <span class="time">{{ item.time }}</span>
         </span>
-        <span v-if="item.context" class="line2">
-          <PtIcon v-if="variant === 'mobile'" name="home" :size="13" />
-          <span class="ellipsis">{{ item.context }}</span>
+        <span v-if="item.context || item.assignee" class="line2">
+          <PtIcon v-if="variant === 'mobile' && item.context" name="home" :size="13" />
+          <span class="ellipsis ctx">{{ item.context }}</span>
+          <span v-if="item.assignee" class="assignee" :class="item.assignee.kind">{{ item.assignee.label }}</span>
         </span>
         <span class="line3">
           <span class="preview ellipsis">{{ item.preview }}</span>
@@ -156,6 +158,35 @@ pt-conversation-item {
 .web .line3,
 .admin .line3 {
   font-size: var(--pt-fs-sub);
+}
+
+.ctx {
+  flex: 1;
+}
+
+/* Nhãn "Đang xử lý" (admin, D-046) — không thêm dòng để chiều cao dòng không đổi. */
+.assignee {
+  flex: none;
+  max-width: 55%;
+  padding: 1px 6px;
+  overflow: hidden;
+  border-radius: var(--pt-radius-pill);
+  font-size: var(--pt-fs-time);
+  font-weight: var(--pt-fw-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--pt-muted-2);
+  background: var(--pt-input);
+}
+
+.assignee.unassigned {
+  color: var(--pt-pending-fg);
+  background: var(--pt-pending-bg);
+}
+
+.assignee.mine {
+  color: var(--pt-teal-dark);
+  background: var(--pt-teal-25);
 }
 
 .unread .preview {

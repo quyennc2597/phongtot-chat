@@ -65,6 +65,7 @@ public static class ChatServiceCollectionExtensions
         services.AddScoped<IDeviceService, DeviceService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IAdminService, AdminService>();
+        services.AddScoped<ISupportStaffService, SupportStaffService>();
         services.AddScoped<ITemplateService, TemplateService>();
         services.AddScoped<IMyTemplateService, MyTemplateService>();
         services.AddScoped<IBroadcastService, BroadcastService>();

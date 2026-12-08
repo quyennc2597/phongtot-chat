@@ -18,7 +18,7 @@ import {
   newClientMsgId,
   signal,
 } from '@phongtot/chat-core';
-import { AdminApiService, type MonitorParams } from './admin-api.service';
+import { AdminApiService, type MonitorParams, type SupportStaffDto } from './admin-api.service';
 
 export interface RoomOption {
   roomId: string;
@@ -48,7 +48,9 @@ export class AdminStore {
   );
 
   templatesFor(appType: AppType | null | undefined): MessageTemplateDto[] {
-    return this.activeTemplates().filter((t) => t.targetAppTypeId === null || t.targetAppTypeId === undefined || t.targetAppTypeId === appType);
+    return this.activeTemplates().filter(
+      (t) => t.targetAppTypeId === null || t.targetAppTypeId === undefined || t.targetAppTypeId === appType,
+    );
   }
 
   async loadCounts(): Promise<void> {
@@ -132,6 +134,34 @@ export class AdminStore {
   async dismissFlag(messageId: number): Promise<void> {
     await this.api.dismissFlag(messageId);
     this.handledFlags.update((ids) => [...ids, messageId]);
+  }
+
+  /** Danh sách nhân viên hỗ trợ cho hộp thoại "Chuyển cho nhân viên khác" (D-047). */
+  staff(): Promise<SupportStaffDto[]> {
+    return this.api.staff();
+  }
+
+  /** Chuyển hội thoại cho nhân viên khác; Hub `conversationUpdated` cập nhật cho mọi admin. */
+  async transfer(conversationId: string, to: SupportStaffDto): Promise<void> {
+    await this.api.assign(conversationId, to.participantId);
+    const conv = this.conversations.byId(conversationId);
+    if (conv) {
+      this.conversations.upsert({
+        ...conv,
+        assignedAdminParticipantId: to.participantId,
+        assignment: to.isMe ? 'mine' : 'others',
+        assignedAdminName: to.isMe ? null : to.displayName,
+      });
+    }
+  }
+
+  /** Nhận xử lý (kể cả nhận thay đồng nghiệp). Hub `conversationUpdated` sẽ cập nhật lại tên chính xác cho mọi admin. */
+  async claim(conversationId: string): Promise<void> {
+    await this.api.claim(conversationId);
+    const conv = this.conversations.byId(conversationId);
+    if (conv) {
+      this.conversations.upsert({ ...conv, assignment: 'mine', assignedAdminName: null });
+    }
   }
 
   async resolve(conversationId: string): Promise<void> {

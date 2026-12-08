@@ -106,6 +106,9 @@ public sealed record RoomInfo(
     public string? BrokerUserName { get; init; }
 
     public string? HostUserName { get; init; }
+
+    /// <summary>Link trang tòa nhà trên phongtot.com (server dựng từ pfr-api, không lấy từ client). null = không có.</summary>
+    public string? PageUrl { get; init; }
 }
 
 public interface IAppointmentGateway

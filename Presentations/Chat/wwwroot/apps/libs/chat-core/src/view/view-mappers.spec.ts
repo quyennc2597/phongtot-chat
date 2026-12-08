@@ -210,7 +210,11 @@ describe('trả lời tin', () => {
 
   it('ảnh có trích dẫn KHÔNG gộp vào lưới ảnh trước; messageIds gom id các ảnh trong lưới', () => {
     const rows = buildMessageRows(
-      [img(4), img(5), img(6, { replyTo: { id: 1, senderDisplayName: 'Tuấn', typeId: MessageType.Text, preview: 'x', unavailable: false } })],
+      [
+        img(4),
+        img(5),
+        img(6, { replyTo: { id: 1, senderDisplayName: 'Tuấn', typeId: MessageType.Text, preview: 'x', unavailable: false } }),
+      ],
       { conversation: conv, signedUrls: {}, now: NOW },
     );
     const grids = rows.filter((r) => r.message?.kind === 'images').map((r) => r.message);

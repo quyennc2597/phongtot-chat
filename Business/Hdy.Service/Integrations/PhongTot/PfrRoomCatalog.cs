@@ -84,6 +84,7 @@ public sealed class PfrRoomCatalog(PfrApiClient client, IMemoryCache cache, IOpt
             // #18: pfr-api chỉ trả UserName → ParticipantResolver tra UserId qua GetProfile?userName=.
             BrokerUserName = PfrJson.GetString(building!.Value, "Manager"),
             HostUserName = PfrJson.GetString(building!.Value, "UserName"),
+            PageUrl = PhongTotPageUrl.From(options.Value.WebBaseUrl, PfrJson.GetString(building!.Value, "Url") ?? PfrJson.GetString(apartment, "Url")),
         };
     }
 
@@ -180,6 +181,7 @@ public sealed class PfrRoomCatalog(PfrApiClient client, IMemoryCache cache, IOpt
         {
             BrokerUserName = PfrJson.GetString(data, "Manager"),
             HostUserName = PfrJson.GetString(data, "UserName"),
+            PageUrl = PhongTotPageUrl.From(options.Value.WebBaseUrl, PfrJson.GetString(data, "Url")),
         };
     }
 }

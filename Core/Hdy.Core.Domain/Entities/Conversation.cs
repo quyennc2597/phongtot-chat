@@ -169,6 +169,9 @@ public sealed class Conversation : AuditableEntity
         }
     }
 
+    /// <summary>Thành viên đã thấy tới <paramref name="messageId"/> (vd. tin hệ thống do chính thao tác của họ tạo) → không tính chưa đọc.</summary>
+    public void MarkSeenBy(long participantId, long messageId) => FindMember(participantId)?.MarkSent(messageId);
+
     public const string HiddenMessagePreview = "Tin nhắn đã bị ẩn";
 
     /// <summary>Admin ẩn tin: nếu là tin cuối thì xem trước đổi thành "Tin nhắn đã bị ẩn" (không lộ nội dung vi phạm).</summary>
@@ -199,6 +202,22 @@ public sealed class Conversation : AuditableEntity
         {
             ContextTitle = title.Length <= 200 ? title : title[..200];
         }
+    }
+
+    /// <summary>
+    /// Hội thoại hỗ trợ: khách mở chat từ phòng / tòa nhà khác → đổi ngữ cảnh sang nơi khách đang xem (vẫn một hội thoại).
+    /// Không có ngữ cảnh mới (mở từ nút chung) → giữ nguyên. Trả true nếu có đổi.
+    /// </summary>
+    public bool SwitchSupportContext(ConversationContext context)
+    {
+        if (TypeId != ConversationType.Support || context.TypeId == ContextType.None
+            || (context.TypeId == ContextTypeId && string.Equals(context.Id, ContextId, StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        ApplyContext(context);
+        return true;
     }
 
     private void ApplyContext(ConversationContext context)

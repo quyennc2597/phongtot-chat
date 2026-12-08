@@ -97,6 +97,8 @@ export class MessageStore {
   readonly typing = signal<Readonly<Record<string, TypingState>>>({});
   /** conversationId → participantId → lastReadMessageId. */
   readonly readStates = signal<Readonly<Record<string, Readonly<Record<number, number>>>>>({});
+  /** Participant của người đang dùng (lấy từ chi tiết hội thoại) — null khi chưa biết. */
+  readonly viewerId = signal<number | null>(null);
   /** key tệp → URL đã ký (hạn 15 phút). */
   readonly signedUrls = signal<Readonly<Record<string, string>>>({});
 

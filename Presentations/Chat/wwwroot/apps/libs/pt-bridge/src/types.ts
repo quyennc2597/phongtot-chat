@@ -30,6 +30,8 @@ export interface ChatOpenMessage {
   conversationId?: string;
   roomId?: string;
   targetUserId?: string;
+  /** UserName môi giới (khách nhắn môi giới — ADR-0029). Ưu tiên hơn môi giới của phòng; sai / không có → Phòng Tốt Hỗ trợ. */
+  targetUserName?: string;
 }
 
 export interface MediaPickedMessage {
