@@ -3,6 +3,7 @@ using Hdy.Service.Abstractions;
 using Hdy.Service.Admin;
 using Hdy.Service.Common;
 using Hdy.Service.Participants;
+using Microsoft.Extensions.Logging;
 
 namespace Hdy.Service.Conversations;
 
@@ -36,7 +37,8 @@ public sealed partial class ConversationService(
     IPresenceTracker presence,
     MonitorReadAuditor monitor,
     IValidator<StartConversationCommand> startValidator,
-    IValidator<GetMyConversationsQuery> listValidator) : IConversationService
+    IValidator<GetMyConversationsQuery> listValidator,
+    ILogger<ConversationService> logger) : IConversationService
 {
     public Task<IReadOnlyList<Guid>> GetMyConversationIdsAsync(Actor actor, CancellationToken ct) =>
         conversations.GetIdsByParticipantAsync(actor.ParticipantId, ct);

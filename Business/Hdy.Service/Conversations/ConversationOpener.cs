@@ -10,9 +10,10 @@ namespace Hdy.Service.Conversations;
 /// </summary>
 public sealed class ConversationOpener(IConversationRepository conversations, IUnitOfWork unitOfWork, IRoomCatalog rooms, IRealtimeNotifier notifier, IClock clock)
 {
-    public async Task<Result<Conversation>> OpenDirectAsync(ChatParticipant sender, ChatParticipant target, ContextType contextType, string? contextId, CancellationToken ct)
+    /// <param name="inAppFallback">D-051: trong app không có người nhận mặc định phù hợp → được nhắn <see cref="RoleProfile.InAppFallback"/> của phòng.</param>
+    public async Task<Result<Conversation>> OpenDirectAsync(ChatParticipant sender, ChatParticipant target, ContextType contextType, string? contextId, bool inAppFallback, CancellationToken ct)
     {
-        var policyError = ChatPolicy.CheckStartDirect(sender, target);
+        var policyError = ChatPolicy.CheckStartDirect(sender, target, inAppFallback);
         if (policyError is not null)
         {
             return policyError;
@@ -20,13 +21,22 @@ public sealed class ConversationOpener(IConversationRepository conversations, IU
 
         var context = await BuildContextAsync(contextType, contextId, ct);
         // Admin mở: khóa chung của đội hỗ trợ (0:{target}:…) để mọi admin dùng lại cùng một hội thoại.
+        // Hai người dùng (D-050): một hội thoại cho mỗi cặp — mở từ phòng / tòa nhà khác chỉ đổi ngữ cảnh.
         var pairKey = sender.IsAdmin
             ? PairKey.CreateForSupportTeam(target.Id, context)
-            : PairKey.Create(sender.Id, target.Id, context);
+            : PairKey.CreateForPair(sender.Id, target.Id);
 
-        var existing = await conversations.FindByPairKeyAsync(pairKey.Value, ct);
+        var existing = sender.IsAdmin
+            ? await conversations.FindByPairKeyAsync(pairKey.Value, ct)
+            : await conversations.FindDirectByPairAsync(sender.Id, target.Id, ct);
         if (existing is not null)
         {
+            if (!sender.IsAdmin && existing.SwitchContext(context))
+            {
+                await unitOfWork.SaveChangesAsync(ct);
+                await notifier.ConversationUpdatedAsync(existing.Id, existing.Members.Select(m => m.ParticipantId).ToList(), ct);
+            }
+
             return existing;
         }
 
@@ -39,7 +49,9 @@ public sealed class ConversationOpener(IConversationRepository conversations, IU
         catch (UniqueConstraintViolationException)
         {
             unitOfWork.ClearTracking();
-            var raced = await conversations.FindByPairKeyAsync(pairKey.Value, ct);
+            var raced = sender.IsAdmin
+                ? await conversations.FindByPairKeyAsync(pairKey.Value, ct)
+                : await conversations.FindDirectByPairAsync(sender.Id, target.Id, ct);
             return raced is null ? Error.Conflict("conflict", "Vui lòng thử lại.") : raced;
         }
 
@@ -59,7 +71,7 @@ public sealed class ConversationOpener(IConversationRepository conversations, IU
         var existing = await conversations.FindOpenSupportAsync(requester.Id, ct);
         if (existing is not null)
         {
-            if (existing.SwitchSupportContext(context))
+            if (existing.SwitchContext(context))
             {
                 await unitOfWork.SaveChangesAsync(ct);
                 await notifier.ConversationUpdatedAsync(existing.Id, existing.Members.Select(m => m.ParticipantId).ToList(), ct);

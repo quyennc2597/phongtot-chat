@@ -60,7 +60,7 @@ public static class ChatIdentityReader
             userName,
             First(user, "name", "given_name") ?? userName,
             First(user, "avatar", "picture"),
-            First(user, "phone_number", "mobile"),
+            First(user, "phone_number", "mobile", ClaimTypes.MobilePhone),
             app.Value,
             roles,
             exp);

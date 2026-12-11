@@ -15,6 +15,7 @@ import {
   ConversationStatus,
   ConversationStore,
   MessageStore,
+  MessageType,
   ReportReason,
   TemplateStore,
   collectMedia,
@@ -22,8 +23,9 @@ import {
   toConversationHeaderView,
 } from '@phongtot/chat-core';
 import { PtChatThread, vFocusTrap } from '@phongtot/chat-feature';
-import { PtContextBanner, PtConversationHeader, PtIcon, PtRoomCard } from '@phongtot/chat-ui';
+import { PtContextBanner, PtConversationHeader, PtIcon, PtRoomCard, renterCall } from '@phongtot/chat-ui';
 import { isInWebView } from '@phongtot/pt-bridge';
+import { backToInbox } from '../../core/back-to-inbox';
 import { LAUNCH_OPTIONS_TOKEN } from '../../core/launch-token';
 import { LayoutService } from '../../core/layout.service';
 import RoomPanel from './RoomPanel.vue';
@@ -91,7 +93,7 @@ const media = computed(() => collectMedia(messages.messagesOf(props.id), message
 const composerVariant = computed(() => (desktop.value ? 'web' : 'mobile'));
 const placeholder = computed(() => {
   if (desktop.value) return 'Nhập tin nhắn, Enter để gửi';
-  return hostPair.value ? `Nhắn cho ${counterpart.value?.displayName ?? ''}...` : 'Nhập tin nhắn...';
+  return hostPair.value ? `Nhắn cho ${counterpart.value?.displayName ?? ''}...` : 'Gửi tin nhắn';
 });
 /** Câu hỏi gợi ý admin đặt cho vai trò này (trang "Mẫu tin" admin → tab "Câu hỏi gợi ý"). */
 const quickReplies = computed(() => templateStore.quickQuestions());
@@ -118,19 +120,34 @@ onBeforeUnmount(() => conversations.select(null));
 
 // ---------------------------------------------------------------- điều hướng
 
+/** Nút ‹ của hội thoại → luôn về Danh sách tin nhắn (kể cả trong app). Rời màn chat là nút ‹ ở Danh sách (`nav:back`). */
 function back(): void {
-  if (launch.embedded && bridge.back()) {
-    return;
-  }
-  void router.push('/');
+  backToInbox(router);
 }
 
-function call(): void {
-  const phone = counterpart.value?.phoneMasked;
+/**
+ * Nút Gọi (D-052): số điện thoại của khách / môi giới / chủ nhà đang ẨN (sau này mở theo gói trả phí) → không mở trình gọi,
+ * mà ghi tin "Cuộc gọi nhỡ từ <tên người bấm gọi>" vào hội thoại (server đặt nội dung, gửi realtime + push cho người kia).
+ * Khi server trả số đầy đủ (`phone`, sau khi mở gói) thì gọi thật như trước: app `nav:call`, web `tel:`.
+ */
+let calling = false;
+async function call(): Promise<void> {
+  const phone = counterpart.value?.phone;
   if (phone) {
     bridge.call(phone);
-  } else {
-    flash('Chưa có số điện thoại của người này.');
+    return;
+  }
+  if (calling || !canSend.value) {
+    if (!canSend.value) flash('Không thể gọi trong cuộc trò chuyện này.');
+    return;
+  }
+  calling = true;
+  try {
+    await messages.sendPayload(props.id, MessageType.Call, { status: 'missed' });
+  } catch {
+    flash('Không ghi được cuộc gọi, thử lại sau.');
+  } finally {
+    calling = false;
   }
 }
 
@@ -231,7 +248,7 @@ function flash(text: string): void {
   <component :is="'pt-conversation-page'">
     <section class="chat" aria-labelledby="conv-title">
       <PtConversationHeader title-id="conv-title" :view="header" :variant="desktop ? 'web' : 'mobile'" :show-back="!desktop" @back="back()">
-        <div class="actions">
+        <div class="actions" :class="{ 'on-head': !desktop }">
           <template v-if="desktop">
             <button type="button" class="pt-btn" @click="call()">
               <PtIcon name="phone" :size="18" />
@@ -241,8 +258,8 @@ function flash(text: string): void {
               Đặt lịch xem
             </button>
           </template>
-          <button v-else type="button" class="icon-btn teal" aria-label="Gọi điện" @click="call()">
-            <PtIcon name="phone" :size="22" />
+          <button v-else type="button" class="icon-btn" aria-label="Gọi điện" @click="call()">
+            <img :src="renterCall" alt="" width="24" height="24" />
           </button>
           <button
             v-if="!wide && (desktop || hostPair)"
@@ -285,17 +302,6 @@ function flash(text: string): void {
 
       <PtContextBanner v-if="hostPair" variant="safety" text="Đặt cọc và thanh toán qua Phòng Tốt để được bảo vệ quyền lợi." />
 
-      <!-- MobileChat.png: thẻ phòng ghim ĐỨNG YÊN dưới header, ngoài vùng cuộn tin -->
-      <div v-if="pinnedRoom" class="pinned">
-        <PtRoomCard
-          :room="pinnedRoom"
-          :pinned="true"
-          :replyable="launch.appKey !== 'customer'"
-          @open-room="openRoom($event, pinnedRoom.buildingId)"
-          @reply="replyPinnedRoom()"
-        />
-      </div>
-
       <!-- Khung chat dùng chung (libs/chat-feature): danh sách tin + ô soạn tin + trả lời + xem ảnh lớn -->
       <PtChatThread
         ref="thread"
@@ -314,12 +320,26 @@ function flash(text: string): void {
         :can-manage-templates="canManageTemplates"
         :show-plus="!hostPair"
         :show-room-button="hostPair"
+        :room-card-layout="desktop ? 'compact' : 'detail'"
         @open-room="openRoom($event.roomId, $event.buildingId)"
         @open-deposit="openDeposit($event)"
         @appointment-action="onAppointment()"
         @notice="flash($event)"
         @manage-templates="openTemplates()"
       >
+        <!-- Figma "Chat tư vấn - Chi tiết": thẻ phòng nằm đầu luồng tin (cuộn cùng tin nhắn) -->
+        <template v-if="pinnedRoom" #listHeader>
+          <div class="pinned">
+            <PtRoomCard
+              :room="pinnedRoom"
+              :pinned="true"
+              layout="detail"
+              :replyable="launch.appKey !== 'customer'"
+              @open-room="openRoom($event, pinnedRoom.buildingId)"
+              @reply="replyPinnedRoom()"
+            />
+          </div>
+        </template>
         <p v-if="notice" class="notice" role="status">{{ notice }}</p>
       </PtChatThread>
 
@@ -340,8 +360,20 @@ function flash(text: string): void {
     </aside>
     <template v-else-if="drawerOpen">
       <button type="button" class="backdrop" tabindex="-1" aria-label="Đóng thông tin phòng" @click="drawerOpen = false"></button>
-      <aside v-focus-trap class="drawer" role="dialog" aria-modal="true" aria-label="Thông tin phòng" @keydown.esc="drawerOpen = false">
-        <button type="button" class="icon-btn close" aria-label="Đóng" @click="drawerOpen = false">
+      <aside
+        v-focus-trap
+        class="drawer"
+        :class="{ 'drawer--mobile': !desktop }"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Thông tin phòng"
+        @keydown.esc="drawerOpen = false"
+      >
+        <!-- Mobile: màn đầy đủ + nút ‹ quay lại (không dùng ×) -->
+        <button v-if="!desktop" type="button" class="icon-btn back" aria-label="Quay lại" @click="drawerOpen = false">
+          <PtIcon name="chevron-left" />
+        </button>
+        <button v-else type="button" class="icon-btn close" aria-label="Đóng" @click="drawerOpen = false">
           <PtIcon name="close" />
         </button>
         <RoomPanel

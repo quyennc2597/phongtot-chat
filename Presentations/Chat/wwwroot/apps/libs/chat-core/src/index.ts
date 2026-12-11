@@ -17,6 +17,7 @@ export * from './state/conversation.store';
 export * from './state/message.store';
 export * from './state/conversation-room.store';
 export * from './state/template.store';
+export * from './state/upload-limits.store';
 export * from './offline/offline-queue';
 export * from './upload/upload.service';
 export * from './upload/image-processing';

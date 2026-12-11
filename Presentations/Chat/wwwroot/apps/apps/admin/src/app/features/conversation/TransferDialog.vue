@@ -105,7 +105,7 @@ async function pick(s: SupportStaffDto): Promise<void> {
   padding: 0 var(--pt-space-3);
   border: 1px solid var(--pt-border);
   border-radius: var(--pt-radius-button);
-  font-size: var(--pt-fs-sub);
+  font-size: var(--pt-fs-input);
   background: var(--pt-input);
 }
 

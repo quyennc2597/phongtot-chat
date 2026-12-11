@@ -58,7 +58,7 @@ describe('buildInjectedJavaScriptBeforeContentLoaded', () => {
     const doc = { documentElement: { classList: { add: (c: string) => (win['cls'] = c) } } };
     // eslint-disable-next-line no-new-func
     new Function('window', 'document', js)(win, doc);
-    expect(win['__PT_EMBED__']).toEqual({ platform: 'android', appVersion: '5.2.0', bridgeVersion: 3 });
+    expect(win['__PT_EMBED__']).toEqual({ platform: 'android', appVersion: '5.2.0', bridgeVersion: 5 });
     expect(win['__ptBridgeQueue']).toEqual([]);
     expect(typeof win['__ptBridgeReceive']).toBe('function');
     expect(win['cls']).toBe('pt-embed');

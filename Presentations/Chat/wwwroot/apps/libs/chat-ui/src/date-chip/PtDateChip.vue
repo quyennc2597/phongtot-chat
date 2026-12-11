@@ -10,11 +10,24 @@ withDefaults(
   }>(),
   { system: false, href: null },
 );
+
+/** Bấm link (chỉ khi có `href`). Cha có thể `preventDefault()` để tự xử lý (vd. trong app → mở màn tòa nhà native). */
+const emit = defineEmits<{ open: [event: MouseEvent] }>();
 </script>
 
 <template>
   <component :is="'pt-date-chip'">
-    <a v-if="href" class="link" :href="href" target="_blank" rel="noopener noreferrer" :title="href" role="note">{{ label }}</a>
+    <a
+      v-if="href"
+      class="link"
+      :href="href"
+      target="_blank"
+      rel="noopener noreferrer"
+      :title="href"
+      role="note"
+      @click="emit('open', $event)"
+      >{{ label }}</a
+    >
     <span v-else :role="system ? 'note' : 'separator'">{{ label }}</span>
   </component>
 </template>
@@ -35,6 +48,16 @@ a {
   color: var(--pt-muted-2);
   text-align: center;
   background: var(--pt-chip-date);
+}
+
+/* ---- mobile (Figma "Hôm nay"): nền trắng, bo 8 ---- */
+.pt-mobile span,
+.pt-mobile a {
+  padding: 2px var(--pt-space-3);
+  border-radius: var(--pt-space-2);
+  line-height: 1.5;
+  color: var(--pt-m-text-extra-1);
+  background: var(--pt-surface);
 }
 
 a.link {

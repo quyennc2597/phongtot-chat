@@ -1,13 +1,16 @@
-/** Ảnh đã xử lý trên client: đã resize, đã xoá EXIF/GPS (vẽ lại qua canvas → JPEG mới không có metadata). */
+/**
+ * Ảnh đã xử lý trên client: đã nén/resize, đã xoá EXIF/GPS (vẽ lại qua canvas → JPEG mới không có metadata).
+ * Chỉ MỘT file — dùng cho cả ô tin nhắn (CSS thu nhỏ) lẫn xem lớn.
+ */
 export interface ProcessedImage {
   blob: Blob;
-  thumbnail: Blob;
   width: number;
   height: number;
 }
 
 export const IMAGE_MAX_EDGE = 1600;
 export const IMAGE_QUALITY = 0.8;
+/** Ảnh bìa video (ảnh không còn thumbnail riêng). */
 export const THUMB_MAX_EDGE = 320;
 export const THUMB_QUALITY = 0.7;
 
@@ -41,19 +44,15 @@ function draw(source: CanvasImageSource, width: number, height: number): HTMLCan
 }
 
 /**
- * Resize về cạnh dài 1600px (chất lượng 0.8) + thumbnail 320px.
+ * Nén về cạnh dài 1600px, JPEG chất lượng 0.8 — một file duy nhất (không sinh thumbnail).
  * `imageOrientation: 'from-image'` áp hướng EXIF trước khi vẽ; ảnh xuất ra KHÔNG còn EXIF/GPS.
  */
 export async function processImage(file: Blob): Promise<ProcessedImage> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   try {
     const main = fitWithin(bitmap.width, bitmap.height, IMAGE_MAX_EDGE);
-    const thumb = fitWithin(bitmap.width, bitmap.height, THUMB_MAX_EDGE);
-    const [blob, thumbnail] = await Promise.all([
-      canvasToBlob(draw(bitmap, main.width, main.height), IMAGE_QUALITY),
-      canvasToBlob(draw(bitmap, thumb.width, thumb.height), THUMB_QUALITY),
-    ]);
-    return { blob, thumbnail, width: main.width, height: main.height };
+    const blob = await canvasToBlob(draw(bitmap, main.width, main.height), IMAGE_QUALITY);
+    return { blob, width: main.width, height: main.height };
   } finally {
     bitmap.close();
   }

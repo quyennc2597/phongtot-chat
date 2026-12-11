@@ -3,7 +3,11 @@ using System.Globalization;
 namespace Hdy.Domain.ValueObjects;
 
 /// <summary>
-/// Khóa lưu file: chat/{yyyy}/{MM}/{dd}/{conversationId:N}/{guid:N}_{epochMs}.{ext} (UTC).
+/// Khóa lưu file, phân theo người gửi:
+/// chat/users/{owner}/{yyyy}/{MM}/{dd}/{conversationId:N}/{guid:N}_{epochMs}.{ext} (UTC).
+/// {owner} = số điện thoại ĐÃ MÃ HOÁ ("p…", thư mục thật trên đĩa là số điện thoại) hoặc "id{participantId}"
+/// — xem Hdy.Repository.Storage.StoragePathCipher.
+/// Key cũ (trước khi phân theo người dùng) vẫn đọc được: chat/{yyyy}/{MM}/{dd}/{conversationId:N}/{file}.
 /// Không chứa tên gốc của người dùng → không bị path traversal.
 /// </summary>
 public readonly record struct StorageKey
@@ -12,8 +16,15 @@ public readonly record struct StorageKey
 
     public string Value { get; }
 
-    public static StorageKey Build(Guid conversationId, DateTime utcNow, Guid fileId, string extension)
+    public const string UsersSegment = "users";
+
+    public static StorageKey Build(string owner, Guid conversationId, DateTime utcNow, Guid fileId, string extension)
     {
+        if (string.IsNullOrEmpty(owner) || owner.Length > 40 || !owner.All(char.IsAsciiLetterOrDigit))
+        {
+            throw new Exceptions.DomainException(Exceptions.DomainErrors.InvalidContent, "Người tải lên không hợp lệ.");
+        }
+
         var ext = extension.TrimStart('.').ToLowerInvariant();
         if (ext.Length is 0 or > 5 || !ext.All(char.IsAsciiLetterOrDigit))
         {
@@ -23,7 +34,7 @@ public readonly record struct StorageKey
         var epochMs = new DateTimeOffset(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
         var value = string.Create(
             CultureInfo.InvariantCulture,
-            $"chat/{utcNow:yyyy}/{utcNow:MM}/{utcNow:dd}/{conversationId:N}/{fileId:N}_{epochMs}.{ext}");
+            $"chat/{UsersSegment}/{owner}/{utcNow:yyyy}/{utcNow:MM}/{utcNow:dd}/{conversationId:N}/{fileId:N}_{epochMs}.{ext}");
         return new StorageKey(value);
     }
 

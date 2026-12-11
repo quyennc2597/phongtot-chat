@@ -84,6 +84,14 @@ public sealed class Message : AuditableEntity
         };
     }
 
+    /// <summary>Nội dung tin cuộc gọi (D-052): "Cuộc gọi nhỡ từ &lt;tên người bấm gọi&gt;".</summary>
+    public static string MissedCallText(string? callerName)
+    {
+        var name = callerName?.Trim();
+        var text = string.IsNullOrEmpty(name) ? "Cuộc gọi nhỡ" : $"Cuộc gọi nhỡ từ {name}";
+        return text.Length <= MaxContentLength ? text : text[..MaxContentLength];
+    }
+
     /// <summary>Chuỗi xem trước theo loại tin (dùng cho danh sách hội thoại và trích dẫn khi trả lời).</summary>
     public static string PreviewOf(MessageType type, string? content)
     {
@@ -97,6 +105,7 @@ public sealed class Message : AuditableEntity
             MessageType.RoomCard => "[Thẻ phòng]",
             MessageType.Appointment => "[Lịch hẹn]",
             MessageType.Deposit => "[Phiếu đặt cọc]",
+            MessageType.Call => string.IsNullOrEmpty(content) ? "[Cuộc gọi nhỡ]" : $"[{content}]",
             _ => string.Empty,
         };
         return preview.Length <= 200 ? preview : preview[..200];

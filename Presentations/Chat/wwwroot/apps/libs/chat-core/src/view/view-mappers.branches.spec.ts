@@ -118,6 +118,16 @@ describe('toMessageView — thẻ lịch hẹn và đặt cọc', () => {
     });
   });
 
+  it('cuộc gọi (D-052) → ô "Cuộc gọi nhỡ từ <tên>" theo nội dung server đặt', () => {
+    const v = toMessageView(msg(4, { type: MessageType.Call, payload: null, content: 'Cuộc gọi nhỡ từ Tuấn' }), true, opts);
+    expect(v.kind).toBe('call');
+    expect(v.text).toBe('Cuộc gọi nhỡ từ Tuấn');
+  });
+
+  it('cuộc gọi chưa có nội dung (tin cũ / đang gửi) → "Cuộc gọi nhỡ"', () => {
+    expect(toMessageView(msg(5, { type: MessageType.Call, payload: null, content: null }), true, opts).text).toBe('Cuộc gọi nhỡ');
+  });
+
   it.each([MessageType.Location, MessageType.RoomCard, MessageType.Appointment, MessageType.Deposit])(
     'payload hỏng (loại %s) → hiển thị như tin chữ',
     (type) => {

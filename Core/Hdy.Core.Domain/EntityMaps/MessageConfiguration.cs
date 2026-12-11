@@ -12,7 +12,7 @@ internal sealed class MessageConfiguration : IEntityTypeConfiguration<Message>
         builder.ToTable("Messages", t =>
         {
             t.HasCheckConstraint("CK_Messages_Payload_IsJson", "[Payload] IS NULL OR ISJSON([Payload]) = 1");
-            t.HasCheckConstraint("CK_Messages_Type", "[TypeId] BETWEEN 1 AND 9");
+            t.HasCheckConstraint("CK_Messages_Type", "[TypeId] BETWEEN 1 AND 10");
         });
 
         // PK NONCLUSTERED trên Id (tìm tin theo Id: báo cáo, ẩn tin, Full-Text KEY INDEX).

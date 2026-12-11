@@ -6,7 +6,11 @@ const validNative: NativeToWeb[] = [
   { type: 'auth:token', token: 'a.b.c', appType: 'broker' },
   { type: 'chat:open' },
   { type: 'chat:open', roomId: 'R1', targetUserId: 'U9' },
+  { type: 'chat:open', roomId: 'R1', targetPhone: '0912345678' },
+  { type: 'chat:open', targetPhone: '+84 912.345.678' },
   { type: 'media:picked', attachmentId: 12, key: 'chat/2026/11/19/x/y.jpg', kind: 'image', thumbKey: 't.jpg' },
+  { type: 'media:cancel' },
+  { type: 'media:cancel', kind: 'image', reason: 'upload_failed', message: 'Tải ảnh lên thất bại' },
   { type: 'location:result', lat: 21.03, lng: 105.78, accuracy: 15 },
   { type: 'file:progress', id: 'f1', percent: 40 },
   { type: 'file:done', id: 'f1', localPath: '/data/x.pdf', savedTo: 'files' },
@@ -22,6 +26,7 @@ const validWeb: WebToNative[] = [
   { type: 'location:request' },
   { type: 'unread:count', count: 3 },
   { type: 'nav:room', roomId: 'R1', buildingId: 'B1' },
+  { type: 'nav:building', buildingId: '3512' },
   { type: 'nav:deposit', depositId: 'D1' },
   { type: 'nav:call', phone: '0901234567' },
   { type: 'nav:back' },
@@ -64,6 +69,12 @@ describe('isNativeToWeb', () => {
     { type: 'file:done', id: 'f', localPath: '/x', savedTo: 'cloud' },
     { type: 'file:error', id: 'f', reason: 'boom' },
     { type: 'chat:open', roomId: 5 },
+    { type: 'chat:open', targetPhone: 912345678 },
+    { type: 'chat:open', targetPhone: '<script>' },
+    { type: 'chat:open', targetPhone: '0912345678901234567890' },
+    { type: 'media:cancel', reason: 'boom' },
+    { type: 'media:cancel', kind: 'document' },
+    { type: 'media:cancel', message: 'x'.repeat(201) },
     { type: 'nav:room', roomId: 'R1' }, // là WebToNative, không phải NativeToWeb
   ])('từ chối %j', (v) => {
     expect(isNativeToWeb(v)).toBe(false);
@@ -91,6 +102,9 @@ describe('isWebToNative', () => {
     { type: 'file:download', id: 'f', url: 'u', fileName: 'a', mime: 'x', kind: 'audio' },
     { type: 'file:open', id: 'f', localPath: '', mime: 'x' },
     { type: 'nav:call', phone: '' },
+    { type: 'nav:building' },
+    { type: 'nav:building', buildingId: '' },
+    { type: 'nav:building', buildingId: 3512 },
     { type: 'auth:token', token: 't', appType: 'customer' },
   ])('từ chối %j', (v) => {
     expect(isWebToNative(v)).toBe(false);

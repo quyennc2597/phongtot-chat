@@ -36,6 +36,8 @@ export class ConversationRoomStore {
             roomId: r.roomId,
             buildingId: r.buildingId,
             title: r.roomTitle ? `${r.buildingName} · ${r.roomTitle}` : r.buildingName,
+            buildingName: r.buildingName,
+            roomTitle: r.roomTitle ?? null,
             address: r.address ?? '',
             price: formatPriceFrom(r.priceFrom),
             availability: r.availableRooms ? `Còn ${r.availableRooms} phòng` : '',

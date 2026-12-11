@@ -36,6 +36,7 @@ public sealed partial class FileService(
     IModerationRepository moderation,
     IUnitOfWork unitOfWork,
     IFileStorage storage,
+    StoragePathCipher storagePaths,
     IFileUrlSigner signer,
     IClock clock,
     MonitorReadAuditor monitor,

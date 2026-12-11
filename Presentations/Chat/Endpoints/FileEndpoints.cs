@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Chat.Auth;
 using Chat.Options;
+using Hdy.Repository.Storage;
 using Hdy.Service.Abstractions;
 using Hdy.Service.Common;
 using Hdy.Service.Files;
@@ -32,6 +33,16 @@ public static class FileEndpoints
             .Produces<ResponseDto<UploadFileResult>>()
             .ProducesErrors()
             .Produces<ResponseDto<object>>(StatusCodes.Status413PayloadTooLarge);
+
+        // Giới hạn upload từ appsettings "Files" — client dùng để chặn số ảnh mỗi lần chọn.
+        api.MapGet("/limits", (IOptions<FileOptions> options) =>
+            {
+                var o = options.Value;
+                return ApiResults.Ok(new FileLimitsDto(Math.Max(1, o.MaxImagesPerPick), o.MaxImageBytes, o.MaxVideoBytes, o.MaxFileBytes));
+            })
+            .WithName("GetFileLimits")
+            .RequireRateLimiting(RateLimitPolicies.Api)
+            .Produces<ResponseDto<FileLimitsDto>>();
 
         api.MapPost("/sign", async (SignFilesRequest body, ICurrentUser user, IFileService files, CancellationToken ct) =>
                 (await files.SignFileUrlsAsync(await user.GetActorAsync(ct), new SignFileUrlsCommand(body.Keys ?? []), ct)).ToHttp())
@@ -171,7 +182,9 @@ public static class FileEndpoints
         if (storage.Value.UseXAccelRedirect)
         {
             // nginx tự phát file (Range, sendfile) từ location internal trỏ tới RootPath.
-            http.Response.Headers["X-Accel-Redirect"] = storage.Value.XAccelPrefix.TrimEnd('/') + "/" + file.Key;
+            // Key client chứa số điện thoại đã mã hoá → đổi sang đường dẫn thật trên đĩa (header nội bộ, nginx không trả về client).
+            var disk = http.RequestServices.GetRequiredService<LocalDiskStorage>();
+            http.Response.Headers["X-Accel-Redirect"] = storage.Value.XAccelPrefix.TrimEnd('/') + "/" + disk.ToPhysicalKey(file.Key);
             http.Response.ContentType = file.ContentType;
             if (file.DownloadFileName is not null)
             {

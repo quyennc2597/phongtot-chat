@@ -30,7 +30,7 @@ public sealed class AdminStartConversationValidator : AbstractValidator<AdminSta
         RuleFor(x => x.ContextId).MaximumLength(64);
         RuleFor(x => x.ContextId).NotEmpty().When(x => x.ContextTypeId != ContextType.None);
         RuleFor(x => x.TargetUserId).MaximumLength(64);
-        RuleFor(x => x.TargetAppTypeId).Must(t => t is null or AppType.Customer or AppType.Broker or AppType.Host)
+        RuleFor(x => x.TargetAppTypeId).Must(t => t is null || RoleProfiles.IsEndUser(t))
             .WithMessage("Chỉ nhắn được Khách thuê, Môi giới hoặc Chủ nhà.");
         RuleFor(x => x)
             .Must(x => x.TargetParticipantId is > 0 || (!string.IsNullOrWhiteSpace(x.TargetUserId) && x.TargetAppTypeId is not null))
@@ -71,7 +71,7 @@ public sealed partial class AdminService
         }
 
         var startedAt = clock.UtcNow;
-        var opened = await opener.OpenDirectAsync(admin, target.Value, command.ContextTypeId, command.ContextId, ct);
+        var opened = await opener.OpenDirectAsync(admin, target.Value, command.ContextTypeId, command.ContextId, inAppFallback: false, ct);
         if (!opened.IsSuccess)
         {
             return opened.Error!;
@@ -103,7 +103,7 @@ public sealed partial class AdminService
             firstError = sent.IsSuccess ? null : sent.Error!.Code;
         }
 
-        var dto = await conversations.GetItemAsync(conversation.Id, actor.ParticipantId, viewerIsAdmin: true, ct);
+        var dto = await conversations.GetItemAsync(conversation.Id, actor.ParticipantId, viewerIsAdmin: true, fullPhone: true, ct);
         return dto is null ? Error.NotFound() : new AdminStartConversationResult(dto, created, first, firstError);
     }
 }

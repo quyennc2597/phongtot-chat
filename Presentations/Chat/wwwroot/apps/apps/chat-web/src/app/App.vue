@@ -19,6 +19,7 @@ import {
   webAccountView,
 } from '@phongtot/chat-core';
 import { PtAccountMenu, PtIcon, type PtIconName } from '@phongtot/chat-ui/shell';
+import { isInWebView } from '@phongtot/pt-bridge';
 import { LAUNCH_OPTIONS_TOKEN } from './core/launch-token';
 import { LayoutService } from './core/layout.service';
 
@@ -116,7 +117,8 @@ async function openSupportForNewCustomer(): Promise<void> {
     if (chatOpenRequested || conversations.visible().length > 0 || router.currentRoute.value.name === 'conversation') {
       return;
     }
-    await openSupport();
+    // App có thể gửi chat:open (kèm môi giới) TRONG LÚC đang mở Hỗ trợ → khi đó không chuyển màn sang Hỗ trợ nữa.
+    await openSupport(() => !chatOpenRequested);
   } catch (err: unknown) {
     console.warn('[chat] tải danh sách hội thoại lỗi', err);
   }
@@ -148,9 +150,9 @@ function rememberPageView(conversationId: string, url: string): boolean {
 /** Đã ghi "Khách đang xem" cho lần mở chat này chưa (mỗi lần trang phongtot.com mở khung chat chỉ ghi một lần). */
 let pageViewNoted = false;
 
-/** Khách mở chat từ trang phongtot.com (`?page=`) → server thêm tin hệ thống "Khách đang xem: <link>" cho môi giới / admin. */
+/** Khách / môi giới / chủ nhà mở chat từ trang phongtot.com (`?page=`) → server thêm tin "Khách / Môi giới / Chủ nhà đang xem: <link>" cho bên kia. */
 function notePageViewOnce(conversationId: string): void {
-  if (pageViewNoted || !launch.pageUrl || launch.appKey !== 'customer') {
+  if (pageViewNoted || !launch.pageUrl) {
     return;
   }
   pageViewNoted = true;
@@ -161,9 +163,12 @@ function notePageViewOnce(conversationId: string): void {
   void conversations.notePageView(conversationId, launch.pageUrl);
 }
 
-async function openSupport(): Promise<void> {
+async function openSupport(stillWanted: () => boolean = () => true): Promise<void> {
   try {
     const conv = await conversations.open({ targetAppTypeId: AppType.Admin, contextTypeId: ContextType.None });
+    if (!stillWanted()) {
+      return;
+    }
     notePageViewOnce(conv.id);
     await router.push({ name: 'conversation', params: { id: conv.id } });
   } catch (err: unknown) {
@@ -172,11 +177,12 @@ async function openSupport(): Promise<void> {
 }
 
 /**
- * Mở chat theo lệnh từ URL / native. Người nhận: UserName hoặc UserId (client gửi), không có thì người phụ trách phòng / tòa nhà.
- * Ngữ cảnh: phòng (ưu tiên) hoặc tòa nhà khách đang xem. Khách mà không có môi giới hợp lệ → server tự chuyển Phòng Tốt Hỗ trợ (ADR-0029).
+ * Mở chat theo lệnh từ URL / native. Người nhận: UserName, UserId hoặc số điện thoại (client gửi), không có thì người phụ trách phòng / tòa nhà.
+ * Ngữ cảnh: phòng (ưu tiên) hoặc tòa nhà khách đang xem. Khách mà không có môi giới hợp lệ → trong app: chủ nhà của phòng (D-051),
+ * trên web / phòng không có chủ nhà: server tự chuyển Phòng Tốt Hỗ trợ (ADR-0029).
  */
 async function handleChatOpen(req: ChatOpenRequest): Promise<void> {
-  const { conversationId, targetUserId, targetUserName } = req;
+  const { conversationId, targetUserId, targetUserName, targetPhone } = req;
   const roomId = req.roomId || undefined;
   const buildingId = roomId ? undefined : req.buildingId || undefined;
   const contextId = roomId ?? buildingId;
@@ -185,7 +191,7 @@ async function handleChatOpen(req: ChatOpenRequest): Promise<void> {
     await router.push({ name: 'conversation', params: { id: conversationId } });
     return;
   }
-  const hasTarget = Boolean(targetUserId || targetUserName);
+  const hasTarget = Boolean(targetUserId || targetUserName || targetPhone);
   if (!contextId && !hasTarget) {
     // Khách không kèm môi giới / phòng → Phòng Tốt Hỗ trợ.
     if (launch.appKey === 'customer') {
@@ -201,9 +207,11 @@ async function handleChatOpen(req: ChatOpenRequest): Promise<void> {
     const conv = await conversations.open({
       targetUserId: targetUserId ?? null,
       targetUserName: targetUserName ?? null,
+      targetPhone: targetPhone ?? null,
       targetAppTypeId: hasTarget ? targetAppType : null,
       contextTypeId: roomId ? ContextType.Room : buildingId ? ContextType.Building : ContextType.None,
       contextId: contextId ?? null,
+      inApp: isInWebView(),
     });
     notePageViewOnce(conv.id);
     await router.push({ name: 'conversation', params: { id: conv.id } });

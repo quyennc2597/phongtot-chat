@@ -8,12 +8,17 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { type MessageTemplateDto, TemplateStore, inject } from '@phongtot/chat-core';
-import { PtIcon, PtModal } from '@phongtot/chat-ui';
+import { PtIcon, PtModal, renterArrowLeft } from '@phongtot/chat-ui';
+import { backToInbox } from '../../core/back-to-inbox';
+import { LayoutService } from '../../core/layout.service';
 
 const MAX_TEMPLATES = 50;
 
 const store = inject(TemplateStore);
 const router = useRouter();
+const layout = inject(LayoutService);
+// Mobile (trong app): header gradient + chừa tai thỏ giống màn Tin nhắn / hội thoại.
+const desktop = computed(() => layout.desktop());
 
 const max = MAX_TEMPLATES;
 const greeting = ref('');
@@ -39,7 +44,7 @@ watch(
 );
 
 function back(): void {
-  void router.push('/');
+  backToInbox(router);
 }
 
 function openCreate(): void {
@@ -96,8 +101,15 @@ function flash(text: string): void {
 
 <template>
   <component :is="'pt-my-templates-page'">
+    <header v-if="!desktop" class="m-head">
+      <button type="button" class="m-back" aria-label="Quay lại tin nhắn" @click="back()">
+        <img :src="renterArrowLeft" alt="" width="24" height="24" />
+      </button>
+      <h1>Mẫu tin của tôi</h1>
+      <span aria-hidden="true"></span>
+    </header>
     <div class="page">
-      <header class="head">
+      <header v-if="desktop" class="head">
         <button type="button" class="icon-btn" aria-label="Quay lại tin nhắn" @click="back()">
           <PtIcon name="chevron-left" />
         </button>

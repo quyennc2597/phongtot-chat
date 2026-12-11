@@ -86,7 +86,10 @@ public sealed partial class FileService
     }
 }
 
-/// <summary>Lấy ConversationId từ key "chat/yyyy/MM/dd/{conversationId:N}/...".</summary>
+/// <summary>
+/// Lấy ConversationId từ key: "chat/users/{owner}/yyyy/MM/dd/{conversationId:N}/{file}"
+/// hoặc key cũ "chat/yyyy/MM/dd/{conversationId:N}/{file}".
+/// </summary>
 public static class FileKeyParser
 {
     public static bool TryGetConversationId(string key, out Guid conversationId)
@@ -98,7 +101,13 @@ public static class FileKeyParser
         }
 
         var parts = key.Split('/');
-        return parts.Length == 6 && Guid.TryParseExact(parts[4], "N", out conversationId);
+        return parts.Length switch
+        {
+            8 when string.Equals(parts[1], StorageKey.UsersSegment, StringComparison.Ordinal) && parts[2].Length > 0
+                => Guid.TryParseExact(parts[6], "N", out conversationId),
+            6 => Guid.TryParseExact(parts[4], "N", out conversationId),
+            _ => false,
+        };
     }
 }
 

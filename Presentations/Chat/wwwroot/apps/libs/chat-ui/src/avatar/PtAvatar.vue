@@ -15,8 +15,10 @@ const props = withDefaults(
     role?: RoleKind | null;
     /** Bảng màu admin (khách xanh dương, môi giới vàng). */
     admin?: boolean;
+    /** Màu chấm online: xanh lá (mặc định) hoặc teal (mobile Figma "Phòngtốt for Renter"). */
+    onlineTone?: 'green' | 'teal';
   }>(),
-  { initials: '', url: null, size: 44, online: false, role: null, admin: false },
+  { initials: '', url: null, size: 44, online: false, role: null, admin: false, onlineTone: 'green' },
 );
 
 /** Ảnh lỗi (404, CDN chặn…) → hiện chữ viết tắt thay vì ô trống; đổi URL thì thử lại. */
@@ -29,7 +31,10 @@ watch(
 );
 
 const fontSize = computed(() => Math.round(props.size * 0.34));
-const dotSize = computed(() => (props.size >= 48 ? 12 : 10));
+const dotSize = computed(() => {
+  if (props.onlineTone === 'teal') return props.size >= 40 ? 10 : 8; // Figma: avatar 42 → chấm 10, avatar 36 → chấm 8
+  return props.size >= 48 ? 12 : 10;
+});
 const toneClass = computed(() => {
   const role = props.role;
   if (role === 'support') return 'av tone-support';
@@ -47,7 +52,7 @@ const toneClass = computed(() => {
       <span v-else aria-hidden="true">{{ initials }}</span>
     </span>
     <template v-if="online">
-      <span class="dot" :style="{ width: `${dotSize}px`, height: `${dotSize}px` }"></span>
+      <span class="dot" :class="{ teal: onlineTone === 'teal' }" :style="{ width: `${dotSize}px`, height: `${dotSize}px` }"></span>
       <span class="pt-visually-hidden">Đang hoạt động</span>
     </template>
   </component>
@@ -110,5 +115,11 @@ pt-avatar {
   border: 2px solid var(--pt-surface);
   border-radius: 3px;
   background: var(--pt-online);
+}
+
+.dot.teal {
+  border-width: 1px;
+  border-radius: 50%;
+  background: var(--pt-m-teal);
 }
 </style>

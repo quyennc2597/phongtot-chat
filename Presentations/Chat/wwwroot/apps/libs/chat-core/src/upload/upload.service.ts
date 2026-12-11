@@ -20,7 +20,7 @@ export const FILE_MAX_BYTES = 20 * 1024 * 1024;
 
 /**
  * Upload tệp đính kèm:
- * - Ảnh: resize 1600px q0.8 + thumbnail 320px, xoá EXIF/GPS (canvas) → `POST /api/files` (multipart, có tiến trình).
+ * - Ảnh: nén 1600px q0.8 thành MỘT file (không thumbnail), xoá EXIF/GPS (canvas) → `POST /api/files` (multipart, có tiến trình).
  * - Tệp nhỏ (pdf): gửi nguyên → `POST /api/files`.
  * - Video: `tus-js-client` → `/api/files/tus` (tải tiếp khi mất mạng). Xong → lấy fileId ở cuối `upload.url`
  *   rồi hỏi `GET /api/files/tus-result/{fileId}` (thử lại khi 404 vì server còn đang xử lý).
@@ -35,12 +35,11 @@ export class UploadService {
   async uploadImage(conversationId: string, file: File, onProgress: ProgressFn): Promise<UploadedAttachment> {
     const img = await processImage(file);
     // THỨ TỰ BẮT BUỘC (FileEndpoints.cs đọc stream tuần tự, gặp `file` là xử lý ngay):
-    // conversationId, width, height, durationSec, thumbnail, file (CUỐI).
+    // conversationId, width, height, durationSec, thumbnail (chỉ video), file (CUỐI).
     const form = new FormData();
     form.append('conversationId', conversationId);
     form.append('width', String(img.width));
     form.append('height', String(img.height));
-    form.append('thumbnail', img.thumbnail, 'thumb.jpg');
     form.append('file', img.blob, this.jpegName(file.name));
     return this.postForm(form, onProgress);
   }

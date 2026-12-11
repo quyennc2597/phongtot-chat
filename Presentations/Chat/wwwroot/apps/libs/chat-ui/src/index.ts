@@ -30,3 +30,4 @@ export { default as PtFlaggedMessage } from './flagged-message/PtFlaggedMessage.
 export { default as PtContextBanner } from './context-banner/PtContextBanner.vue';
 export { default as PtMediaViewer } from './media-viewer/PtMediaViewer.vue';
 export { default as PtModal } from './modal/PtModal.vue';
+export * from './assets/renter';

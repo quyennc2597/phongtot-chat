@@ -10,6 +10,12 @@ public sealed record Actor(long ParticipantId, string UserId, AppType AppTypeId,
 {
     public bool IsAdmin => AppTypeId == AppType.Admin;
 
+    /// <summary>Cấu hình vai trò người dùng (<see cref="RoleProfiles"/>); <c>null</c> với admin — admin theo quy tắc riêng.</summary>
+    public RoleProfile? Profile => RoleProfiles.Find(AppTypeId);
+
+    /// <summary>Được xem số điện thoại ĐẦY ĐỦ của người cùng hội thoại (để bấm gọi / <c>nav:call</c>). Admin luôn thấy.</summary>
+    public bool SeesFullPhone => IsAdmin || Profile?.SeesFullPhone == true;
+
     public bool IsBanned => StatusId == ParticipantStatus.Banned;
 }
 

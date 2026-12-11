@@ -1,7 +1,9 @@
 using FluentValidation;
 using Hdy.Common.Auditing;
+using Hdy.Service.Abstractions;
 using Hdy.Service.Common;
 using Hdy.Service.Participants;
+using Microsoft.Extensions.Logging;
 
 namespace Hdy.Service.Conversations;
 
@@ -9,8 +11,10 @@ namespace Hdy.Service.Conversations;
 /// Mở hoặc tạo hội thoại 1-1. Người nhận chỉ định bằng <c>TargetParticipantId</c>, hoặc <c>TargetUserName</c> / <c>TargetUserId</c> + <c>TargetAppTypeId</c>.
 /// <c>TargetAppTypeId = Admin</c> → hội thoại hỗ trợ. Có ngữ cảnh Phòng / Tòa nhà mà không có người nhận → tự tìm môi giới (khách) / chủ nhà (môi giới)
 /// của phòng / tòa nhà từ pfr-api.
-/// Khách nhắn môi giới: môi giới do client gửi (UserName / UserId, ưu tiên) hoặc môi giới phụ trách phòng. Không có môi giới, môi giới không tồn tại /
+/// Khách nhắn môi giới: môi giới do client gửi (UserName / UserId / số điện thoại, ưu tiên) hoặc môi giới phụ trách phòng. Không có môi giới, môi giới không tồn tại /
 /// không phải môi giới / bị cấm, hoặc phòng không tồn tại → mặc định mở hội thoại với Phòng Tốt Hỗ trợ (admin), giữ ngữ cảnh phòng (ADR-0029).
+/// <c>InApp</c> (web đặt khi chạy trong WebView app mobile — D-051): trước khi chuyển Hỗ trợ, thử người phụ trách
+/// <see cref="RoleProfile.InAppFallback"/> của phòng / tòa nhà (khách → chủ nhà). Khác biệt theo vai trò: <see cref="RoleProfiles"/>.
 /// </summary>
 public sealed record StartConversationCommand(
     long? TargetParticipantId,
@@ -18,7 +22,9 @@ public sealed record StartConversationCommand(
     AppType? TargetAppTypeId,
     ContextType ContextTypeId,
     string? ContextId,
-    string? TargetUserName = null);
+    string? TargetUserName = null,
+    string? TargetPhone = null,
+    bool InApp = false);
 
 public sealed class StartConversationValidator : AbstractValidator<StartConversationCommand>
 {
@@ -29,9 +35,15 @@ public sealed class StartConversationValidator : AbstractValidator<StartConversa
         RuleFor(x => x.ContextId).NotEmpty().When(x => x.ContextTypeId != ContextType.None);
         RuleFor(x => x.TargetUserId).MaximumLength(64);
         RuleFor(x => x.TargetUserName).MaximumLength(AuditDefaults.UserMaxLength);
+        RuleFor(x => x.TargetPhone)
+            .Must(p => ChatParticipant.CanonicalPhone(p) is not null)
+            .When(x => !string.IsNullOrWhiteSpace(x.TargetPhone))
+            .WithMessage("Số điện thoại người nhận không hợp lệ.");
+        RuleFor(x => x.TargetPhone).MaximumLength(20);
         RuleFor(x => x)
             .Must(x => x.TargetParticipantId is > 0
                 || ((!string.IsNullOrWhiteSpace(x.TargetUserId) || !string.IsNullOrWhiteSpace(x.TargetUserName)) && x.TargetAppTypeId is not null)
+                || !string.IsNullOrWhiteSpace(x.TargetPhone)
                 || x.TargetAppTypeId == AppType.Admin
                 || (x.ContextTypeId is (ContextType.Room or ContextType.Building) && !string.IsNullOrWhiteSpace(x.ContextId)))
             .WithMessage("Cần chỉ định người nhận.");
@@ -42,6 +54,15 @@ public sealed partial class ConversationService
 {
     public async Task<Result<ConversationListItemDto>> StartAsync(Actor actor, StartConversationCommand command, CancellationToken ct)
     {
+        var profile = actor.Profile;
+
+        // Vai trò có người nhận mặc định (RoleProfile.DefaultTarget) → client không cần gửi targetAppTypeId.
+        if (command.TargetAppTypeId is null && command.TargetParticipantId is null && profile?.DefaultTarget is { } implied
+            && (!string.IsNullOrWhiteSpace(command.TargetUserId) || !string.IsNullOrWhiteSpace(command.TargetUserName) || !string.IsNullOrWhiteSpace(command.TargetPhone)))
+        {
+            command = command with { TargetAppTypeId = implied };
+        }
+
         var validation = await startValidator.ValidateAsync(command, ct);
         if (!validation.IsValid)
         {
@@ -61,14 +82,14 @@ public sealed partial class ConversationService
         }
         else
         {
-            // Khách tìm môi giới (client gửi môi giới, hoặc suy ra từ phòng) mà không có / không hợp lệ → Phòng Tốt Hỗ trợ (admin) tiếp nhận,
-            // khách không bị bỏ lại (ADR-0024, ADR-0029).
-            var customerToBroker = actor.AppTypeId == AppType.Customer
+            // Vai trò có FallbackToSupport (khách): người nhận mặc định không có / không hợp lệ → dự phòng (chủ nhà trong app, rồi
+            // Phòng Tốt Hỗ trợ) — không bị bỏ lại (ADR-0024, ADR-0029, D-051).
+            var canFallback = profile is { FallbackToSupport: true }
                 && command.TargetParticipantId is null
-                && command.TargetAppTypeId is null or AppType.Broker;
+                && (command.TargetAppTypeId is null || command.TargetAppTypeId == profile.DefaultTarget);
 
             var targetRef = await BuildTargetAsync(actor, command, ct);
-            Result<ChatParticipant> target = Error.NotFound("Phòng chưa có môi giới.");
+            Result<ChatParticipant> target = Error.NotFound("Phòng chưa có người phụ trách.");
             if (!targetRef.IsSuccess)
             {
                 target = targetRef.Error!;
@@ -80,15 +101,18 @@ public sealed partial class ConversationService
 
             if (target.IsSuccess)
             {
-                opened = await opener.OpenDirectAsync(sender, target.Value!, command.ContextTypeId, command.ContextId, ct);
-                if (!opened.IsSuccess && customerToBroker && string.Equals(opened.Error!.Code, "target_unavailable", StringComparison.Ordinal))
+                opened = await opener.OpenDirectAsync(sender, target.Value!, command.ContextTypeId, command.ContextId, inAppFallback: false, ct);
+                if (!opened.IsSuccess && canFallback && string.Equals(opened.Error!.Code, "target_unavailable", StringComparison.Ordinal))
                 {
-                    opened = await opener.OpenSupportAsync(sender, command.ContextTypeId, command.ContextId, ct);
+                    LogCustomerFallback(logger, TargetKind(command), opened.Error!.Code, opened.Error.Message);
+                    opened = await OpenFallbackAsync(sender, profile!, command, ct);
                 }
             }
-            else if (customerToBroker)
+            else if (canFallback)
             {
-                opened = await opener.OpenSupportAsync(sender, command.ContextTypeId, command.ContextId, ct);
+                // Không lộ UserName / SĐT vào log: chỉ ghi loại định danh + mã lỗi để tra vì sao khách bị chuyển sang Hỗ trợ.
+                LogCustomerFallback(logger, TargetKind(command), target.Error!.Code, target.Error.Message);
+                opened = await OpenFallbackAsync(sender, profile!, command, ct);
             }
             else
             {
@@ -101,11 +125,80 @@ public sealed partial class ConversationService
             return opened.Error!;
         }
 
-        var dto = await conversations.GetItemAsync(opened.Value!.Id, actor.ParticipantId, actor.IsAdmin, ct);
+        var dto = await conversations.GetItemAsync(opened.Value!.Id, actor.ParticipantId, actor.IsAdmin, actor.SeesFullPhone, ct);
         return dto is null ? Error.NotFound() : dto;
     }
 
-    /// <summary>Người nhận; <c>null</c> = khách nhắn phòng chưa có môi giới (→ hỗ trợ).</summary>
+    /// <summary>
+    /// Không nhắn được người nhận mặc định. Thứ tự dự phòng (server tự tra từ phòng, KHÔNG tin người nhận client gửi):
+    /// 1. người phụ trách <see cref="RoleProfile.RoomContact"/> thật của phòng / tòa nhà (môi giới) — client gửi môi giới sai /
+    ///    giả KHÔNG vòng qua được môi giới của phòng;
+    /// 2. chỉ khi phòng thật sự không có môi giới nhắn được và đang trong app (D-051) → <see cref="RoleProfile.InAppFallback"/> (chủ nhà);
+    /// 3. còn lại → Phòng Tốt Hỗ trợ (ADR-0029).
+    /// </summary>
+    private async Task<Result<Conversation>> OpenFallbackAsync(ChatParticipant sender, RoleProfile profile, StartConversationCommand command, CancellationToken ct)
+    {
+        var hasContext = command.ContextTypeId is ContextType.Room or ContextType.Building && !string.IsNullOrWhiteSpace(command.ContextId);
+        var room = hasContext ? await GetContextRoomAsync(command, ct) : null;
+
+        if (profile.RoomContact is { } roomRole && ContactOf(room, roomRole) is { } roomContactRef)
+        {
+            var roomContact = await resolver.ResolveAsync(roomContactRef, ct);
+            if (roomContact.IsSuccess)
+            {
+                var viaRoom = await opener.OpenDirectAsync(sender, roomContact.Value!, command.ContextTypeId, command.ContextId, inAppFallback: false, ct);
+                if (viaRoom.IsSuccess)
+                {
+                    return viaRoom;
+                }
+            }
+        }
+
+        if (command.InApp && profile.InAppFallback is { } role && ContactOf(room, role) is { } contactRef)
+        {
+            var contact = await resolver.ResolveAsync(contactRef, ct);
+            if (contact.IsSuccess)
+            {
+                var opened = await opener.OpenDirectAsync(sender, contact.Value!, command.ContextTypeId, command.ContextId, inAppFallback: true, ct);
+                if (opened.IsSuccess)
+                {
+                    LogInAppFallback(logger, contact.Value!.AppTypeId);
+                    return opened;
+                }
+            }
+        }
+
+        return await opener.OpenSupportAsync(sender, command.ContextTypeId, command.ContextId, ct);
+    }
+
+    private async Task<RoomInfo?> GetContextRoomAsync(StartConversationCommand command, CancellationToken ct) =>
+        command.ContextTypeId == ContextType.Building
+            ? await rooms.GetBuildingAsync(command.ContextId!, ct)
+            : await rooms.GetRoomAsync(command.ContextId!, ct);
+
+    /// <summary>Người phụ trách vai trò <paramref name="role"/> của phòng / tòa nhà (pfr-api), null nếu phòng không có.</summary>
+    private static ParticipantRef? ContactOf(RoomInfo? room, AppType role) => (room, role) switch
+    {
+        ({ } r, AppType.Broker) when r.BrokerUserId is not null || r.BrokerUserName is not null => new ParticipantRef(null, r.BrokerUserId, AppType.Broker, r.BrokerUserName),
+        ({ } r, AppType.Host) when r.HostUserId is not null || r.HostUserName is not null => new ParticipantRef(null, r.HostUserId, AppType.Host, r.HostUserName),
+        _ => null,
+    };
+
+    [LoggerMessage(EventId = 3102, Level = LogLevel.Information, Message = "Trong app không có người nhận mặc định phù hợp → nhắn người phụ trách vai trò {Role} của phòng / tòa nhà")]
+    private static partial void LogInAppFallback(ILogger logger, AppType role);
+
+    private static string TargetKind(StartConversationCommand c) => c switch
+    {
+        _ when !string.IsNullOrWhiteSpace(c.TargetUserId) => "userId",
+        _ when !string.IsNullOrWhiteSpace(c.TargetUserName) => "userName",
+        _ when !string.IsNullOrWhiteSpace(c.TargetPhone) => "phone",
+        _ => "context",
+    };
+
+    [LoggerMessage(EventId = 3101, Level = LogLevel.Warning, Message = "Khách nhắn môi giới (theo {TargetKind}) không mở được ({Code}: {Reason}) → chuyển chủ nhà (trong app) hoặc Phòng Tốt Hỗ trợ")]
+    private static partial void LogCustomerFallback(ILogger logger, string targetKind, string code, string reason);
+
+    /// <summary>Người nhận; <c>null</c> = phòng chưa có người phụ trách, vai trò có dự phòng (→ chủ nhà trong app / hỗ trợ).</summary>
     private async Task<Result<ParticipantRef?>> BuildTargetAsync(Actor actor, StartConversationCommand command, CancellationToken ct)
     {
         if (command.TargetParticipantId is > 0 || !string.IsNullOrWhiteSpace(command.TargetUserId) || !string.IsNullOrWhiteSpace(command.TargetUserName))
@@ -114,22 +207,35 @@ public sealed partial class ConversationService
             return new ParticipantRef(command.TargetParticipantId, command.TargetUserId, command.TargetAppTypeId, command.TargetUserName?.Trim());
         }
 
-        // "Nhắn môi giới" từ màn chi tiết phòng / trang tòa nhà: người nhận suy ra từ phòng / tòa nhà (pfr-api).
-        var isBuilding = command.ContextTypeId == ContextType.Building;
-        var room = isBuilding
-            ? await rooms.GetBuildingAsync(command.ContextId!, ct)
-            : await rooms.GetRoomAsync(command.ContextId!, ct);
-        if (room is null)
+        if (!string.IsNullOrWhiteSpace(command.TargetPhone))
         {
-            return Error.NotFound(isBuilding ? "Không tìm thấy tòa nhà." : "Không tìm thấy phòng.");
+            // Số điện thoại môi giới do app gửi (nút "Nhắn môi giới"): server tra pfr-api ra đúng MỘT tài khoản có vai trò đó.
+            // Không thấy / trùng nhiều tài khoản → lỗi → khách được chuyển sang Phòng Tốt Hỗ trợ (StartAsync).
+            var appType = command.TargetAppTypeId ?? actor.Profile?.DefaultTarget;
+            if (appType is null or AppType.Admin)
+            {
+                return Error.Validation("invalid_target", "Cần targetAppTypeId khi chỉ định người nhận bằng số điện thoại.");
+            }
+
+            return new ParticipantRef(null, null, appType, Phone: command.TargetPhone.Trim());
         }
 
-        return actor.AppTypeId switch
+        // "Nhắn môi giới" từ màn chi tiết phòng / trang tòa nhà: người nhận = người phụ trách RoleProfile.RoomContact của phòng (pfr-api).
+        var room = await GetContextRoomAsync(command, ct);
+        if (room is null)
         {
-            AppType.Customer when room.BrokerUserId is not null || room.BrokerUserName is not null => new ParticipantRef(null, room.BrokerUserId, AppType.Broker, room.BrokerUserName),
-            AppType.Customer => Result<ParticipantRef?>.Ok(null),
-            AppType.Broker when room.HostUserId is not null || room.HostUserName is not null => new ParticipantRef(null, room.HostUserId, AppType.Host, room.HostUserName),
-            _ => Error.Validation("no_room_contact", "Phòng chưa có người phụ trách để nhắn tin."),
-        };
+            return Error.NotFound(command.ContextTypeId == ContextType.Building ? "Không tìm thấy tòa nhà." : "Không tìm thấy phòng.");
+        }
+
+        var profile = actor.Profile;
+        if (profile?.RoomContact is { } role && ContactOf(room, role) is { } contact)
+        {
+            return contact;
+        }
+
+        // Phòng chưa có người phụ trách: vai trò có dự phòng (khách) → null (StartAsync chuyển dự phòng); còn lại báo lỗi.
+        return profile is { FallbackToSupport: true }
+            ? Result<ParticipantRef?>.Ok(null)
+            : Error.Validation("no_room_contact", "Phòng chưa có người phụ trách để nhắn tin.");
     }
 }

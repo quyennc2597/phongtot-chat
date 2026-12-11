@@ -40,18 +40,18 @@ public static class PageViewUrl
 
 public sealed partial class MessageService
 {
-    private const string PageViewPrefix = "Khách đang xem: ";
 
     /// <summary>
-    /// Khách mở chat từ một trang phongtot.com → thêm tin hệ thống "Khách đang xem: …" (kèm payload <c>{"pageUrl"}</c>) cho môi giới / admin thấy.
+    /// Khách / môi giới / chủ nhà mở chat từ một trang phongtot.com → thêm tin hệ thống "Khách đang xem: …" / "Môi giới đang xem: …" / "Chủ nhà đang xem: …" (kèm payload <c>{"pageUrl"}</c>) cho môi giới / admin thấy.
     /// Chỉ khách là thành viên hội thoại. Tin cuối đã là cùng link → bỏ qua (mở lại chat nhiều lần không lặp). Không gửi push.
     /// Trả true nếu đã thêm tin.
     /// </summary>
     public async Task<Result<bool>> NotePageViewAsync(Actor actor, NotePageViewCommand command, IEnumerable<string> allowedHosts, CancellationToken ct)
     {
-        if (actor.AppTypeId != AppType.Customer)
+        // Vai trò nào gửi được và tiền tố tin: RoleProfile.PageViewPrefix.
+        if (actor.Profile?.PageViewPrefix is not { } prefix)
         {
-            return Error.Forbidden("policy_denied", "Chỉ khách thuê gửi được trang đang xem.");
+            return Error.Forbidden("policy_denied", "Vai trò này không gửi trang đang xem.");
         }
 
         var url = PageViewUrl.Normalize(command.Url, allowedHosts);
@@ -86,7 +86,7 @@ public sealed partial class MessageService
                     return null;
                 }
 
-                var note = Message.CreateSystem(conv.Id, PageViewPrefix + label, clock.UtcNow, payload);
+                var note = Message.CreateSystem(conv.Id, prefix + label, clock.UtcNow, payload);
                 conv.AddMessage(note, null);
                 messages.Add(note);
                 await unitOfWork.SaveChangesAsync(token);
@@ -109,6 +109,7 @@ public sealed partial class MessageService
     {
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
     };
+
 
     /// <summary>Payload tin "Khách đang xem": link trang + ảnh chụp thông tin phòng / tòa nhà lúc khách bấm chat (để hiện thẻ nhỏ).</summary>
     private sealed record PageViewPayload(string PageUrl, PageViewRoom? Room);

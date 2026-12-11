@@ -98,10 +98,46 @@ public static class ConversationEndpoints
             .Produces<ResponseDto<bool>>()
             .ProducesErrors();
 
+        // Luồng cũ (giữ nguyên): tổng chưa đọc của vai trò đang đăng nhập — web chat + app đang dùng.
         api.MapGet("/unread-count", async (ICurrentUser user, IMessageService messages, CancellationToken ct) =>
                 (await messages.GetUnreadCountAsync(await user.GetActorAsync(ct), new GetUnreadCountQuery(), ct)).ToHttp())
             .WithName("GetUnreadCount")
             .Produces<ResponseDto<UnreadCountDto>>();
+
+        // API thêm: tổng số tin nhắn chưa đọc của tài khoản. Chỉ đọc: không tạo tài khoản chat.
+        // role=customer|broker|host|admin (hoặc PFR|PFP|PFH|PFW), không truyền → X-App-Type / ?app= / suy từ role trong token.
+        // Tài khoản phải có quyền vai trò đó (403 app_not_allowed); chưa từng dùng chat ở vai trò đó → 0. Đếm tối đa 100 ("99+").
+        api.MapGet("/messages/unread-total", async (string? role, HttpContext http, IMessageService messages, IOptions<AuthOptions> auth, CancellationToken ct) =>
+            {
+                var adminRoles = auth.Value.EffectiveAdminRoles();
+                var identity = ChatIdentityReader.Read(http.User, string.IsNullOrWhiteSpace(role) ? http : null, adminRoles);
+                if (!identity.IsSuccess)
+                {
+                    return identity.Error!.ToProblem();
+                }
+
+                var app = identity.Value!.AppTypeId;
+                if (!string.IsNullOrWhiteSpace(role))
+                {
+                    if (PhongTotApps.Parse(role) is not { } requested)
+                    {
+                        return Error.Validation("invalid_role", "role phải là customer|broker|host|admin (hoặc PFR|PFP|PFH|PFW).").ToProblem();
+                    }
+
+                    if (!AuthEndpoints.AllowedChatApps(http.User, identity.Value.Roles, adminRoles).Contains(requested))
+                    {
+                        return Error.Forbidden("app_not_allowed", "Tài khoản không có quyền vai trò này.").ToProblem();
+                    }
+
+                    app = requested;
+                }
+
+                var query = new UnreadCountForQuery(identity.Value.UserId, identity.Value.UserName, app);
+                return (await messages.GetUnreadCountForAsync(query, ct)).ToHttp();
+            })
+            .WithName("GetUnreadTotal")
+            .Produces<ResponseDto<UnreadTotalDto>>()
+            .ProducesErrors();
 
         api.MapGet("/sync", async (long? sinceMessageId, ICurrentUser user, IMessageService messages, CancellationToken ct) =>
                 (await messages.SyncAsync(await user.GetActorAsync(ct), new SyncMessagesQuery(sinceMessageId ?? 0), ct)).ToHttp())

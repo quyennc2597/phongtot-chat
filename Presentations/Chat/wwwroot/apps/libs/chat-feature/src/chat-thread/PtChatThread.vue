@@ -22,6 +22,7 @@ import {
   MessageStore,
   MessageType,
   TemplateStore,
+  UploadLimitsStore,
   buildMessageRows,
   inject,
   parsePayload,
@@ -63,6 +64,8 @@ const props = withDefaults(
     withAvatars?: boolean;
     appointmentVariant?: AppointmentCardVariant;
     canRespond?: boolean;
+    /** Bố cục thẻ phòng trong tin: `detail` = Figma mobile (mã phòng, trạng thái, giá); `compact` = web / admin. */
+    roomCardLayout?: 'compact' | 'detail';
     // ---- ô soạn tin
     variant?: ComposerVariant;
     /** false → ẩn ô soạn tin và nút "Trả lời" (giám sát chỉ đọc, hội thoại khoá…). */
@@ -88,6 +91,7 @@ const props = withDefaults(
     withAvatars: false,
     appointmentVariant: 'mobile',
     canRespond: false,
+    roomCardLayout: 'compact',
     variant: 'web',
     canSend: true,
     placeholder: 'Nhập tin nhắn...',
@@ -112,13 +116,17 @@ const emit = defineEmits<{
   manageTemplates: [];
 }>();
 
-defineSlots<{ default?: () => unknown }>();
+/** `listHeader`: nội dung đầu luồng tin, cuộn cùng tin nhắn (vd. thẻ phòng của hội thoại trên mobile). */
+defineSlots<{ default?: () => unknown; listHeader?: () => unknown }>();
 
 const hub = inject(ChatHubService);
 const messages = inject(MessageStore);
 const conversations = inject(ConversationStore);
 const rooms = inject(ConversationRoomStore);
 const templateStore = inject(TemplateStore);
+const uploadLimits = inject(UploadLimitsStore);
+// Số ảnh tối đa mỗi lần gửi: appsettings Files:MaxImagesPerPick (tải một lần, lỗi → mặc định 9).
+void uploadLimits.load();
 const session = inject(ChatSession);
 const bridge = inject(BridgeFacade);
 
@@ -242,7 +250,11 @@ function sendText(text: string): void {
 
 /** Public: gửi ảnh từ nguồn khác (vd. kéo thả). Trả lời đang chọn gắn vào ảnh đầu. */
 function sendImages(files: File[]): void {
-  void messages.sendImages(props.conversationId, files, takeReply());
+  const max = uploadLimits.maxImagesPerPick();
+  if (files.length > max) {
+    emit('notice', `Mỗi lần chỉ gửi được tối đa ${max} ảnh — đã gửi ${max} ảnh đầu.`);
+  }
+  void messages.sendImages(props.conversationId, files.slice(0, max), takeReply());
 }
 
 function sendFiles(files: File[]): void {
@@ -260,22 +272,52 @@ function sendFiles(files: File[]): void {
   }
 }
 
+/** Câu báo mặc định khi native kết thúc lượt chọn ảnh bằng `media:cancel` (huỷ chọn thì im lặng). */
+const MEDIA_CANCEL_NOTICE: Readonly<Record<'upload_failed' | 'permission_denied' | 'unknown', string>> = {
+  upload_failed: 'Tải ảnh lên thất bại. Vui lòng thử lại.',
+  permission_denied: 'Ứng dụng chưa được cấp quyền truy cập ảnh / camera.',
+  unknown: 'Không chọn được ảnh. Vui lòng thử lại.',
+};
+
 /** Nút ảnh / "+": trong WebView native chọn + upload rồi trả attachment; trên web trả File. */
 async function requestImage(): Promise<void> {
   const id = props.conversationId;
   try {
-    const result = await bridge.chooseImage(id, 9);
+    const result = await bridge.chooseImage(id, uploadLimits.maxImagesPerPick());
     if (result.source === 'web') {
       sendImages(result.files);
       return;
     }
+    // Native báo `media:cancel`: vẫn gửi các ảnh đã upload xong trước khi lỗi.
     for (const item of result.items) {
       const type = item.kind === 'video' ? MessageType.Video : MessageType.Image;
       await messages.sendPayload(id, type, { attachmentId: item.attachmentId, key: item.key, thumbKey: item.thumbKey ?? null });
     }
+    const cancel = result.cancel;
+    if (cancel && cancel.reason !== 'cancelled') {
+      emit('notice', cancel.message ?? MEDIA_CANCEL_NOTICE[cancel.reason]);
+    }
   } catch (err: unknown) {
     console.warn('[chat] chọn ảnh lỗi', err);
   }
+}
+
+/**
+ * Link trang tòa nhà khách đã xem ("Khách đang xem"): trong app (WebView) gửi `nav:building` để mở màn tòa nhà native
+ * thay vì mở trang web; thiếu mã tòa nhà → màn phòng native. Web thường → mở trang phongtot.com ở tab mới.
+ */
+function openPage(e: { url: string; roomId: string | null; buildingId: string | null }): void {
+  if (bridge.inWebView()) {
+    if (e.buildingId) {
+      bridge.openBuilding(e.buildingId);
+      return;
+    }
+    if (e.roomId) {
+      emit('openRoom', { roomId: e.roomId, buildingId: null });
+      return;
+    }
+  }
+  window.open(e.url, '_blank', 'noopener');
 }
 
 function sendRoomCard(): void {
@@ -409,7 +451,7 @@ defineExpose({ openMediaByKey, sendImages, room, replyToPageView });
 </script>
 
 <template>
-  <component :is="'pt-chat-thread'" class="pt-chat-thread">
+  <component :is="'pt-chat-thread'" class="pt-chat-thread" :class="{ 'pt-mobile': variant === 'mobile' }">
     <PtMessageList
       class="messages"
       :rows="rows"
@@ -422,6 +464,7 @@ defineExpose({ openMediaByKey, sendImages, room, replyToPageView });
       :moderation="moderation"
       :busy-message-id="busyMessageId"
       :replyable="canSend"
+      :room-card-layout="roomCardLayout"
       @load-older="loadOlder()"
       @retry="retry($event)"
       @reply="startReply($event)"
@@ -429,11 +472,14 @@ defineExpose({ openMediaByKey, sendImages, room, replyToPageView });
       @download="download($event)"
       @open-location="openLocation($event)"
       @open-room="emit('openRoom', $event)"
+      @open-page="openPage($event)"
       @open-deposit="emit('openDeposit', $event)"
       @appointment-action="onAppointment($event)"
       @hide-flagged="emit('hideFlagged', $event)"
       @dismiss-flagged="emit('dismissFlagged', $event)"
-    />
+    >
+      <template v-if="$slots.listHeader" #ptListHeader><slot name="listHeader" /></template>
+    </PtMessageList>
     <slot />
     <PtComposer
       v-if="canSend"
@@ -456,7 +502,7 @@ defineExpose({ openMediaByKey, sendImages, room, replyToPageView });
       @room-card="sendRoomCard()"
       @manage-templates="emit('manageTemplates')"
     />
-    <PtMediaViewer v-if="viewer" :url="viewer.url" :video="viewer.video" @closed="viewer = null" />
+    <PtMediaViewer v-if="viewer" :url="viewer.url" :video="viewer.video" :back="variant === 'mobile'" @closed="viewer = null" />
   </component>
 </template>
 

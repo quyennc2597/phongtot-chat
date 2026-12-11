@@ -393,7 +393,7 @@ public static class DevSeeder
             Conversation c, ChatParticipant sender, MessageType type, string contentType, string ext, string fileName, int width, int height, int? durationSec, DateTime at, CancellationToken ct)
         {
             // File vật lý KHÔNG tồn tại (seed chỉ tạo bản ghi) → tải về sẽ 404; UI hiện placeholder.
-            var key = StorageKey.Build(c.Id, at, Guid.NewGuid(), ext);
+            var key = StorageKey.Build(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"id{sender.Id}"), c.Id, at, Guid.NewGuid(), ext);
             var sha = SHA256.HashData(Encoding.UTF8.GetBytes(key.Value));
             var attachment = Attachment.CreatePending(c.Id, sender.Id, key, contentType, fileName, 250_000, sha, at);
             attachment.SetMediaInfo(width, height, durationSec, null);

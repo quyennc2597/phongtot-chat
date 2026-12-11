@@ -6,27 +6,25 @@ namespace Hdy.Service.Policies;
 /// Ma trận quyền nhắn tin (PROMPT mục 4). MỌI thao tác gửi / đọc / xem đều phải đi qua đây — kiểm tra ở SERVER.
 /// <code>
 /// Người gửi →  | Customer | Broker | Host | Admin(Hỗ trợ)
-/// Customer     |    ✗     |   ✓    |  ✗   |  ✓
+/// Customer     |    ✗     |   ✓    |  ✗*  |  ✓
 /// Broker       |    ✓     |   ✗    |  ✓   |  ✓
 /// Host         |    ✗     |   ✓    |  ✗   |  ✓
 /// Admin        |    ✓     |   ✓    |  ✓   |  ✗
 /// </code>
+/// * D-051: khách mở chat trong app (WebView), phòng / tòa nhà không có môi giới phù hợp → được nhắn chủ nhà (<see cref="CheckStartDirect"/> với inAppFallback).
+/// Phần người dùng khai báo ở <see cref="RoleProfiles"/> (CanMessage / CanOpenSupport / InAppFallback) — sửa ở đó; quyền admin khai báo ở đây.
 /// </summary>
 public static class ChatPolicy
 {
     /// <summary>Có được mở hội thoại 1-1 (Direct) với người thuộc app <paramref name="target"/> không.</summary>
-    public static bool CanStartDirect(AppType sender, AppType target) => (sender, target) switch
-    {
-        (AppType.Customer, AppType.Broker) => true,
-        (AppType.Broker, AppType.Customer) => true,
-        (AppType.Broker, AppType.Host) => true,
-        (AppType.Host, AppType.Broker) => true,
-        (AppType.Admin, AppType.Customer or AppType.Broker or AppType.Host) => true,
-        _ => false,
-    };
+    /// <remarks>Người dùng: theo <see cref="RoleProfiles"/>. Admin (khu riêng): nhắn được mọi người dùng.</remarks>
+    public static bool CanStartDirect(AppType sender, AppType target) =>
+        sender == AppType.Admin
+            ? RoleProfiles.IsEndUser(target)
+            : RoleProfiles.Find(sender)?.CanMessage.Contains(target) == true;
 
     /// <summary>Customer/Broker/Host được nhắn vào hộp thư hỗ trợ.</summary>
-    public static bool CanStartSupport(AppType sender) => sender is AppType.Customer or AppType.Broker or AppType.Host;
+    public static bool CanStartSupport(AppType sender) => RoleProfiles.Find(sender)?.CanOpenSupport == true;
 
     /// <summary>Xem tin: thành viên, hoặc admin (giám sát chỉ đọc mọi hội thoại).</summary>
     public static bool CanRead(Actor actor, Conversation conversation) =>
@@ -97,14 +95,16 @@ public static class ChatPolicy
     public static bool CanMonitor(Actor actor) => actor.IsAdmin;
 
     /// <summary>Kiểm tra đầy đủ trước khi mở hội thoại 1-1, kể cả trạng thái và chặn.</summary>
-    public static Error? CheckStartDirect(ChatParticipant sender, ChatParticipant target)
+    /// <param name="inAppFallback">D-051: trong app, không có người nhận mặc định phù hợp → cho nhắn <see cref="RoleProfile.InAppFallback"/> (khách → chủ nhà).</param>
+    public static Error? CheckStartDirect(ChatParticipant sender, ChatParticipant target, bool inAppFallback = false)
     {
         if (sender.Id == target.Id)
         {
             return Error.Validation("self_conversation", "Không thể nhắn cho chính mình.");
         }
 
-        if (!CanStartDirect(sender.AppTypeId, target.AppTypeId))
+        var allowedFallback = inAppFallback && RoleProfiles.Find(sender.AppTypeId)?.InAppFallback == target.AppTypeId;
+        if (!allowedFallback && !CanStartDirect(sender.AppTypeId, target.AppTypeId))
         {
             return Error.Forbidden(
                 "policy_denied",

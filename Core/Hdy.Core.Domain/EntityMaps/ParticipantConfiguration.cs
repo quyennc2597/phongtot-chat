@@ -19,6 +19,7 @@ internal sealed class ParticipantConfiguration : IEntityTypeConfiguration<ChatPa
         builder.Property(p => p.DisplayName).HasMaxLength(150).IsRequired();
         builder.Property(p => p.AvatarUrl).HasMaxLength(500);
         builder.Property(p => p.PhoneMasked).HasMaxLength(20);
+        builder.Property(p => p.Phone).HasMaxLength(20);
         builder.Property(p => p.StatusId).HasColumnType("tinyint").HasDefaultValue(ParticipantStatus.Active).HasSentinel((ParticipantStatus)0);
         builder.Property(p => p.LastSeenAt);
         builder.Property(p => p.CreatedDate).IsRequired();

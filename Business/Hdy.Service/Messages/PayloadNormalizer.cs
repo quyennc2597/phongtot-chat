@@ -44,6 +44,8 @@ public sealed class PayloadNormalizer(IAttachmentRepository attachments, IRoomCa
             MessageType.RoomCard => await NormalizeRoomAsync(json, ct),
             MessageType.Appointment => await NormalizeAppointmentAsync(json, ct),
             MessageType.Deposit => await NormalizeDepositAsync(json, ct),
+            // Cuộc gọi: nội dung do server đặt, bỏ qua mọi trường client gửi (không nhận số điện thoại / thời lượng giả).
+            MessageType.Call => new NormalizedPayload(CallPayload, null),
             _ => Error.Validation("invalid_type", "Loại tin không hỗ trợ."),
         };
     }
@@ -81,6 +83,8 @@ public sealed class PayloadNormalizer(IAttachmentRepository attachments, IRoomCa
         };
         return new NormalizedPayload(normalized.ToJsonString(), attachment);
     }
+
+    private const string CallPayload = "{\"status\":\"missed\"}";
 
     private static Result<NormalizedPayload> NormalizeLocation(JsonObject json)
     {

@@ -91,6 +91,8 @@ internal sealed class ConversationRow
 
     public string? Cp1Phone { get; set; }
 
+    public string? Cp1PhoneFull { get; set; }
+
     public long? Cp2Id { get; set; }
 
     public string? Cp2UserId { get; set; }
@@ -102,6 +104,8 @@ internal sealed class ConversationRow
     public AppType? Cp2AppType { get; set; }
 
     public string? Cp2Phone { get; set; }
+
+    public string? Cp2PhoneFull { get; set; }
 }
 
 internal sealed class SupportStaffRow
@@ -130,6 +134,8 @@ internal sealed class ParticipantRow
     public string? AvatarUrl { get; set; }
 
     public string? PhoneMasked { get; set; }
+
+    public string? Phone { get; set; }
 
     public ParticipantStatus StatusId { get; set; }
 }

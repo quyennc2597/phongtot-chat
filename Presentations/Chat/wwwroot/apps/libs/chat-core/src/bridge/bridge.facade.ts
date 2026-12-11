@@ -21,6 +21,8 @@ export interface ChatOpenRequest {
   buildingId?: string;
   targetUserId?: string;
   targetUserName?: string;
+  /** Số điện thoại môi giới (chỉ từ native `chat:open`, KHÔNG đọc từ URL). */
+  targetPhone?: string;
 }
 
 /** Tiến trình tải file phía native (theo id = attachmentId dạng chuỗi). */
@@ -101,8 +103,20 @@ export class BridgeFacade {
     return pt.getLocation();
   }
 
+  /**
+   * Mở phòng. Trong app (WebView), thẻ là TÒA NHÀ (hội thoại ngữ cảnh tòa nhà: `roomId === buildingId`) → `nav:building`;
+   * còn lại `nav:room`. Web thường → trang phòng phongtot.com (pt-bridge).
+   */
   openRoom(roomId: string, buildingId?: string | null): void {
+    if (buildingId && roomId === buildingId && this.inWebView() && pt.openBuilding(buildingId)) {
+      return;
+    }
     pt.openRoom(roomId, buildingId ?? undefined);
+  }
+
+  /** Mở màn Chi tiết tòa nhà native (`nav:building`). Ngoài WebView trả false — container tự mở trang web. */
+  openBuilding(buildingId: string): boolean {
+    return pt.openBuilding(buildingId);
   }
 
   openDeposit(depositId: string): void {
@@ -150,6 +164,7 @@ export class BridgeFacade {
           roomId: msg.roomId,
           targetUserId: msg.targetUserId,
           targetUserName: msg.targetUserName,
+          targetPhone: msg.targetPhone,
         });
         break;
       case 'file:progress':

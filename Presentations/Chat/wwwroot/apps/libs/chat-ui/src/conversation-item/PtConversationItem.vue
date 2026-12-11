@@ -17,7 +17,10 @@ const props = withDefaults(defineProps<{ item: ConversationItemView; selected?: 
 
 const emit = defineEmits<{ selectItem: [id: string] }>();
 
-const avatarSize = computed(() => (props.variant === 'mobile' ? 52 : props.variant === 'web' ? 44 : 40));
+const mobile = computed(() => props.variant === 'mobile');
+const avatarSize = computed(() => (mobile.value ? 42 : props.variant === 'web' ? 44 : 40));
+/** Mobile (Figma "Chatbox"): một dòng tên "Tên - Tòa nhà", không nhãn vai trò / dòng ngữ cảnh riêng. */
+const title = computed(() => (mobile.value && props.item.context ? `${props.item.name} - ${props.item.context}` : props.item.name));
 const ariaLabel = computed(() => {
   const c = props.item;
   const unread = c.unread > 0 ? `, ${c.unread} tin chưa đọc` : '';
@@ -43,15 +46,16 @@ const ariaLabel = computed(() => {
         :online="item.online && variant !== 'admin'"
         :role="item.role"
         :admin="variant === 'admin'"
+        :online-tone="mobile ? 'teal' : 'green'"
       />
       <span class="body">
         <span class="line1">
-          <span class="name">{{ item.name }}</span>
-          <PtRoleTag v-if="item.roleLabel" :role="item.role" :label="item.roleLabel" :admin="variant === 'admin'" />
+          <span class="name">{{ title }}</span>
+          <PtRoleTag v-if="item.roleLabel && !mobile" :role="item.role" :label="item.roleLabel" :admin="variant === 'admin'" />
           <span v-if="item.flagged" class="flag" title="Bị gắn cờ"><PtIcon name="flag" :size="12" /></span>
           <span class="time">{{ item.time }}</span>
         </span>
-        <span v-if="item.context || item.assignee" class="line2">
+        <span v-if="!mobile && (item.context || item.assignee)" class="line2">
           <PtIcon v-if="variant === 'mobile' && item.context" name="home" :size="13" />
           <span class="ellipsis ctx">{{ item.context }}</span>
           <span v-if="item.assignee" class="assignee" :class="item.assignee.kind">{{ item.assignee.label }}</span>
@@ -162,6 +166,72 @@ pt-conversation-item {
 
 .ctx {
   flex: 1;
+}
+
+/* ---- mobile (Figma "Phòngtốt for Renter" → Chat - Flows → "Chatbox") ---- */
+.row.mobile {
+  position: relative;
+  gap: var(--pt-space-2);
+  padding: var(--pt-space-3) var(--pt-space-4);
+  border-bottom: 0;
+  color: var(--pt-m-text);
+  background: transparent;
+}
+
+/* Kẻ ngăn bắt đầu sau avatar (x = 16 + 51), như Figma. */
+.row.mobile::after {
+  position: absolute;
+  right: var(--pt-space-4);
+  bottom: 0;
+  left: 67px;
+  height: 1px;
+  content: '';
+  background: var(--pt-m-divider);
+}
+
+pt-conversation-item:last-child .row.mobile::after {
+  display: none;
+}
+
+.row.mobile:hover,
+.row.mobile.selected {
+  background: var(--pt-teal-25-alt);
+}
+
+.row.mobile .body {
+  gap: 0;
+}
+
+.row.mobile .name {
+  font-size: 16px;
+  font-weight: var(--pt-fw-medium);
+  line-height: 1.5;
+}
+
+.row.mobile .time {
+  font-size: var(--pt-fs-caption);
+  line-height: 1.5;
+  color: var(--pt-m-text);
+}
+
+.row.mobile .line3 {
+  font-size: var(--pt-fs-caption);
+  line-height: 1.5;
+  color: var(--pt-m-text-extra);
+}
+
+.row.mobile.unread .preview {
+  font-weight: var(--pt-fw-regular);
+  color: var(--pt-m-text-extra);
+}
+
+.row.mobile .badge {
+  min-width: 12px;
+  height: 12px;
+  padding: 0 3px;
+  font-size: 8px;
+  line-height: 12px;
+  background: var(--pt-m-alert);
 }
 
 /* Nhãn "Đang xử lý" (admin, D-046) — không thêm dòng để chiều cao dòng không đổi. */

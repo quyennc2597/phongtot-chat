@@ -23,6 +23,12 @@ public sealed class StorageOptions
     /// <summary>Tiền tố URL công khai, vd. "https://chat.phongtot.com". Rỗng → URL tương đối "/files/...".</summary>
     public string PublicBaseUrl { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Khoá mã hoá số điện thoại trong key file (thư mục trên đĩa = số điện thoại, đường dẫn xem = số đã mã hoá).
+    /// SECRET, ≥ 16 ký tự. Rỗng → thư mục theo mã người dùng (id…). KHÔNG đổi sau khi đã có file (mất ánh xạ thư mục).
+    /// </summary>
+    public string PathKey { get; set; } = string.Empty;
+
     /// <summary>Cảnh báo health check khi dung lượng trống dưới tỉ lệ này.</summary>
     public double MinFreeSpaceRatio { get; set; } = 0.2;
 }

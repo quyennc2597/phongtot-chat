@@ -144,6 +144,9 @@ public sealed class FileOptions
 
     public long MaxThumbnailBytes { get; set; } = 1L * 1024 * 1024;
 
+    /// <summary>Số ảnh tối đa chọn/gửi trong một lần (web + app native). Client đọc qua <c>GET /api/files/limits</c>.</summary>
+    public int MaxImagesPerPick { get; set; } = 9;
+
     public int SignedUrlMinutes { get; set; } = 15;
 
     public int OrphanHours { get; set; } = 24;
@@ -155,3 +158,6 @@ public sealed class FileOptions
         _ => MaxFileBytes,
     };
 }
+
+/// <summary>Giới hạn upload trả cho client (<c>GET /api/files/limits</c>).</summary>
+public sealed record FileLimitsDto(int MaxImagesPerPick, long MaxImageBytes, long MaxVideoBytes, long MaxFileBytes);

@@ -29,6 +29,9 @@ Console.OutputEncoding = System.Text.Encoding.UTF8;
 
 var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;
+
+// Hotline "Phòng Tốt Hỗ trợ": số người dùng thấy / gọi khi chat với admin.
+Hdy.Dto.Models.SupportIdentity.Configure(configuration["Support:Phone"]);
 RequiredConfiguration.EnsureValid(configuration, builder.Environment);
 
 // ---- Log: Serilog, file theo ngày (giữ 30 ngày), Seq tuỳ chọn. KHÔNG log nội dung tin / token / query /hubs/chat. ----

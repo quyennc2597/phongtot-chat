@@ -20,6 +20,9 @@ public sealed record ParticipantDto
 
     public string? PhoneMasked { get; init; }
 
+    /// <summary>Số điện thoại đầy đủ (API chỉ dành cho admin).</summary>
+    public string? Phone { get; init; }
+
     public string? Description { get; init; }
 
     public ParticipantStatus StatusId { get; init; } = ParticipantStatus.Active;

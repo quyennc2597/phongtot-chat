@@ -49,7 +49,8 @@ public sealed partial class ConversationService
                 cursorAt,
                 cursorId,
                 query.Limit + 1,
-                actor.IsAdmin ? query.Assignment : AdminAssignment.All),
+                actor.IsAdmin ? query.Assignment : AdminAssignment.All,
+                actor.SeesFullPhone),
             ct);
 
         var page = items.Take(query.Limit).Select(i => i with { Counterpart = WithPresence(i.Counterpart) }).ToList();

@@ -49,6 +49,8 @@ export function previewOf(msg: Pick<MessageDto, 'typeId' | 'content'>): string {
       return '[Lịch xem phòng]';
     case MessageType.Deposit:
       return '[Phiếu đặt cọc]';
+    case MessageType.Call:
+      return msg.content?.trim() ? `[${msg.content.trim()}]` : '[Cuộc gọi nhỡ]';
     default:
       return '';
   }
@@ -90,7 +92,9 @@ export class ConversationStore {
       if (role !== null && c.counterpart.appTypeId !== role) return false;
       if (assigned !== 'all' && c.assignment !== assigned) return false;
       if (kw) {
-        const hay = normalizeSearch(`${c.counterpart.displayName} ${c.contextTitle ?? ''} ${c.counterpart.phoneMasked ?? ''}`);
+        const hay = normalizeSearch(
+          `${c.counterpart.displayName} ${c.contextTitle ?? ''} ${c.counterpart.phoneMasked ?? ''} ${c.counterpart.phone ?? ''}`,
+        );
         if (!hay.includes(kw)) return false;
       }
       return true;

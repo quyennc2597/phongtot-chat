@@ -28,6 +28,9 @@ public sealed class ChatParticipant : AuditableEntity
 
     public string? PhoneMasked { get; private set; }
 
+    /// <summary>Số điện thoại đầy đủ (chỉ chữ số, tối đa 15). Chỉ admin xem; dùng làm thư mục lưu file (đường dẫn xem đã mã hóa).</summary>
+    public string? Phone { get; private set; }
+
     public ParticipantStatus StatusId { get; private set; } = ParticipantStatus.Active;
 
     public DateTime? LastSeenAt { get; private set; }
@@ -87,9 +90,38 @@ public sealed class ChatParticipant : AuditableEntity
             var masked = MaskPhone(phone);
             changed |= !string.Equals(masked, PhoneMasked, StringComparison.Ordinal);
             PhoneMasked = masked;
+
+            var digits = NormalizePhone(phone);
+            if (digits is not null)
+            {
+                changed |= !string.Equals(digits, Phone, StringComparison.Ordinal);
+                Phone = digits;
+            }
         }
 
         return changed;
+    }
+
+    /// <summary>
+    /// UserId tạm khi pfr-api chỉ cho biết UserName (vd. <c>/User/GetProfile</c> không trả Id): <c>un:&lt;username&gt;</c>.
+    /// Lần đầu tài khoản đó đăng nhập chat (JWT có <c>nameid</c>), <see cref="LinkUserId"/> gắn Id thật vào đúng bản ghi này.
+    /// </summary>
+    public const string PendingUserIdPrefix = "un:";
+
+    public static string PendingUserId(string userName) => PendingUserIdPrefix + userName.Trim().ToLowerInvariant();
+
+    public bool HasPendingUserId => UserId.StartsWith(PendingUserIdPrefix, StringComparison.Ordinal);
+
+    /// <summary>Gắn Id thật (claim <c>nameid</c>) cho participant đang dùng UserId tạm. Đã có Id thật → không đổi.</summary>
+    public bool LinkUserId(string userId)
+    {
+        if (!HasPendingUserId || string.IsNullOrWhiteSpace(userId) || userId.Length > 64)
+        {
+            return false;
+        }
+
+        UserId = userId.Trim();
+        return true;
     }
 
     public void Touch(DateTime utcNow) => LastSeenAt = utcNow;
@@ -119,6 +151,28 @@ public sealed class ChatParticipant : AuditableEntity
         }
 
         return string.Concat(digits.AsSpan(0, 3), "•••• ", digits.AsSpan(digits.Length - 3));
+    }
+
+    /// <summary>Chuẩn hoá số điện thoại: chỉ giữ chữ số; ngoài 7–15 chữ số → null.</summary>
+    public static string? NormalizePhone(string? phone)
+    {
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            return null;
+        }
+
+        var digits = new string(phone.Where(char.IsAsciiDigit).ToArray());
+        return digits.Length is >= 7 and <= 15 ? digits : null;
+    }
+
+    /// <summary>
+    /// Khoá so sánh số điện thoại: <see cref="NormalizePhone"/> rồi quy đầu số quốc gia Việt Nam về số 0
+    /// (<c>+84 912 345 678</c> ≡ <c>0912345678</c>). Không hợp lệ → null.
+    /// </summary>
+    public static string? CanonicalPhone(string? phone)
+    {
+        var digits = NormalizePhone(phone);
+        return digits is { Length: 11 } && digits.StartsWith("84", StringComparison.Ordinal) ? "0" + digits[2..] : digits;
     }
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];

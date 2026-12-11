@@ -269,7 +269,7 @@ public static class AuthEndpoints
     }
 
     /// <summary>
-    /// D-049: chat chạy ở tên miền KHÁC site web (chat.homedy.com nhúng trong phongtot.com) → cookie phiên KHÁCH
+    /// D-049: chat chạy ở tên miền KHÁC site web (chat.phongtot.com nhúng trong phongtot.com; trước là chat.homedy.com) → cookie phiên KHÁCH
     /// (<c>X-PT-Chat-Scope: customer</c>, khung nhúng) dùng <c>SameSite=None; Secure; Partitioned</c> (CHIPS): trình duyệt
     /// giữ cookie riêng cho khung chat nằm trong phongtot.com, site khác không dùng được. Chỉ khi HTTPS (None bắt buộc Secure).
     /// Cookie nhân viên (admin / môi giới mở thẳng trang chat) giữ <c>SameSite=Strict</c>.
@@ -295,11 +295,5 @@ public static class AuthEndpoints
     }
 
 
-    private static string AppKey(AppType app) => app switch
-    {
-        AppType.Broker => "broker",
-        AppType.Host => "host",
-        AppType.Admin => "admin",
-        _ => "customer",
-    };
+    private static string AppKey(AppType app) => app == AppType.Admin ? "admin" : RoleProfiles.Find(app)?.Key ?? "customer";
 }

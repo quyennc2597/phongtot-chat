@@ -21,6 +21,8 @@ public interface IMessageService
 
     Task<Result<UnreadCountDto>> GetUnreadCountAsync(Actor actor, GetUnreadCountQuery query, CancellationToken ct);
 
+    Task<Result<UnreadTotalDto>> GetUnreadCountForAsync(UnreadCountForQuery query, CancellationToken ct);
+
     /// <summary>Trả true nếu đã phát "typing"; false nếu bị throttle hoặc không có quyền.</summary>
     Task<Result<bool>> NotifyTypingAsync(Actor actor, NotifyTypingCommand command, CancellationToken ct);
 

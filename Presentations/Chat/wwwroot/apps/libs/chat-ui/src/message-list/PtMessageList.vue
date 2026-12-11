@@ -31,6 +31,8 @@ const props = withDefaults(
     busyMessageId?: number | null;
     /** Hiện nút "Trả lời" trên tin (tắt khi chỉ xem). */
     replyable?: boolean;
+    /** Bố cục thẻ phòng: `detail` (Figma mobile) / `compact`. */
+    roomCardLayout?: 'compact' | 'detail';
   }>(),
   {
     gridColumns: 2,
@@ -42,6 +44,7 @@ const props = withDefaults(
     moderation: false,
     busyMessageId: null,
     replyable: false,
+    roomCardLayout: 'compact',
   },
 );
 
@@ -54,6 +57,11 @@ const emit = defineEmits<{
   download: [attachmentId: number];
   openLocation: [messageKey: string];
   openRoom: [event: { roomId: string; buildingId: string | null }];
+  /**
+   * Bấm link trang tòa nhà / phòng khách đã xem (tin "Khách đang xem" + thẻ của nó). Cha PHẢI xử lý
+   * (PtChatThread: web → tab mới; trong app → `nav:building`).
+   */
+  openPage: [event: { url: string; roomId: string | null; buildingId: string | null }];
   openDeposit: [depositId: string];
   appointmentAction: [event: AppointmentActionEvent];
   hideFlagged: [messageId: number];
@@ -147,10 +155,20 @@ function jumpTo(messageId: number): void {
 /** Thẻ phòng dưới tin "Khách đang xem": "Xem" mở đúng trang khách đã xem; không có link → để container mở phòng. */
 function openPageView(room: RoomCardView, roomId: string): void {
   if (room.pageUrl) {
-    window.open(room.pageUrl, '_blank', 'noopener');
+    emit('openPage', { url: room.pageUrl, roomId, buildingId: room.buildingId });
     return;
   }
   emit('openRoom', { roomId, buildingId: room.buildingId });
+}
+
+/** Link trên nhãn "Khách đang xem: …" → cùng đường với thẻ phòng bên dưới (app: màn tòa nhà native). */
+function openSystemLink(event: MouseEvent, message: MessageView): void {
+  const url = message.systemLink;
+  if (!url) {
+    return;
+  }
+  event.preventDefault();
+  emit('openPage', { url, roomId: message.room?.roomId ?? null, buildingId: message.room?.buildingId ?? null });
 }
 
 function onScroll(): void {
@@ -183,14 +201,16 @@ function onScroll(): void {
             :label="row.message.text ?? ''"
             :system="true"
             :href="row.message.systemLink ?? null"
+            @open="openSystemLink($event, row.message)"
           />
           <div v-if="row.message.kind === 'system' && row.message.room" class="card-row page-view">
-            <PtRoomCard :room="row.message.room" @open-room="openPageView(row.message.room, $event)" />
+            <PtRoomCard :room="row.message.room" :layout="roomCardLayout" @open-room="openPageView(row.message.room, $event)" />
           </div>
           <template v-else-if="row.message.kind === 'room'">
             <div v-if="row.message.room" class="card-row" :class="{ mine: row.message.mine }" :data-mids="row.message.messageIds.join(' ')">
               <PtRoomCard
                 :room="row.message.room"
+                :layout="roomCardLayout"
                 @open-room="emit('openRoom', { roomId: $event, buildingId: row.message?.room?.buildingId ?? null })"
               />
               <p class="meta">{{ row.message.time }}</p>

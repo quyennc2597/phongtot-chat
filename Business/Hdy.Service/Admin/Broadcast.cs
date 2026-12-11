@@ -21,7 +21,7 @@ public sealed class CreateBroadcastValidator : AbstractValidator<CreateBroadcast
         RuleFor(x => x.Title).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Body).NotEmpty().MaximumLength(1000);
         RuleFor(x => x.Targets).NotEmpty().WithMessage("Chọn ít nhất một nhóm nhận.");
-        RuleForEach(x => x.Targets).Must(t => t is AppType.Customer or AppType.Broker or AppType.Host)
+        RuleForEach(x => x.Targets).Must(t => RoleProfiles.IsEndUser(t))
             .WithMessage("Nhóm nhận không hợp lệ.");
     }
 }

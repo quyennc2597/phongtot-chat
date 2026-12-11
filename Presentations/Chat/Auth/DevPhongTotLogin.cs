@@ -32,7 +32,7 @@ public sealed class DevPhongTotLogin(IOptions<JwtOptions> jwt, IOptions<DevAuthO
             return Task.FromResult<Result<string>>(Error.Validation("invalid_credentials", "Không tìm thấy tài khoản trên hệ thống"));
         }
 
-        var created = DevTokenFactory.Create(jwt.Value, devAuth.Value, clock, user.UserId, user.UserName, user.DisplayName, DevTokenFactory.RolesFor(user.Apps), 12);
+        var created = DevTokenFactory.Create(jwt.Value, devAuth.Value, clock, user.UserId, user.UserName, user.DisplayName, DevTokenFactory.RolesFor(user.Apps), 12, user.Phone);
         return Task.FromResult<Result<string>>(created is { } t
             ? t.Token
             : Error.Unavailable("login_unavailable", "Dev login chỉ hỗ trợ HS256 với Jwt:SigningKey."));

@@ -60,7 +60,10 @@ export interface SendMessageResult {
 }
 
 export interface UnreadCountDto {
+  /** Tối đa 100 (server không đếm quá) — 100 nghĩa là "99+". */
   count: number;
+  /** Chuỗi badge: "0" … "99" hoặc "99+". */
+  label?: string;
 }
 
 /** Trạng thái phía client của một tin (optimistic UI). */

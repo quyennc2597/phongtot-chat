@@ -17,8 +17,11 @@ public sealed class LocalDiskStorage : IFileStorage
     private readonly string _root;
     private readonly string _rootWithSeparator;
 
-    public LocalDiskStorage(IOptions<StorageOptions> options)
+    private readonly StoragePathCipher _paths;
+
+    public LocalDiskStorage(IOptions<StorageOptions> options, StoragePathCipher paths)
     {
+        _paths = paths;
         _root = Path.GetFullPath(options.Value.RootPath);
         _rootWithSeparator = _root.EndsWith(Path.DirectorySeparatorChar) ? _root : _root + Path.DirectorySeparatorChar;
         Directory.CreateDirectory(_root);
@@ -96,6 +99,9 @@ public sealed class LocalDiskStorage : IFileStorage
 
     public string? TryGetPhysicalPath(string key) => Resolve(key);
 
+    /// <summary>Đường dẫn tương đối trên đĩa (đã giải mã số điện thoại) — dùng cho X-Accel-Redirect.</summary>
+    public string ToPhysicalKey(string key) => Resolve(key)[_rootWithSeparator.Length..].Replace(Path.DirectorySeparatorChar, '/');
+
     private string Resolve(string key)
     {
         if (!StorageKey.TryParse(key, out _))
@@ -103,7 +109,8 @@ public sealed class LocalDiskStorage : IFileStorage
             throw new ArgumentException("Storage key không hợp lệ.", nameof(key));
         }
 
-        var full = Path.GetFullPath(Path.Combine(_root, key.Replace('/', Path.DirectorySeparatorChar)));
+        var physical = _paths.ToPhysicalKey(key);
+        var full = Path.GetFullPath(Path.Combine(_root, physical.Replace('/', Path.DirectorySeparatorChar)));
         if (!full.StartsWith(_rootWithSeparator, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
         {
             throw new ArgumentException("Storage key nằm ngoài thư mục gốc.", nameof(key));

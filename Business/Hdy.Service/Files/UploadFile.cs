@@ -5,7 +5,8 @@ namespace Hdy.Service.Files;
 
 /// <summary>
 /// Upload ảnh / file nhỏ / video (tus gọi lại method này khi xong). Stream thẳng xuống đĩa, không buffer RAM.
-/// Server KHÔNG xử lý ảnh/video: thumbnail do client tạo và gửi kèm.
+/// Server KHÔNG xử lý ảnh/video. Ảnh: chỉ lưu MỘT file (client đã nén) — dùng cho cả ô tin nhắn lẫn xem lớn.
+/// Video: client gửi kèm ảnh bìa (thumbnail). File lưu theo người tải lên (xem <see cref="StorageKey"/>).
 /// </summary>
 public sealed record UploadFileCommand(
     Guid ConversationId,
@@ -29,7 +30,11 @@ public sealed partial class FileService
             return allowed.Error!;
         }
 
-        var main = await StoreAsync(command.ConversationId, command.Content, kindFilter: null, ct);
+        // Thư mục theo người gửi: số điện thoại (key client chỉ chứa bản mã hoá); chưa có số → id{participantId}.
+        var uploader = await participants.FindByIdAsync(actor.ParticipantId, ct);
+        var owner = storagePaths.OwnerSegment(actor.ParticipantId, uploader?.Phone);
+
+        var main = await StoreAsync(owner, command.ConversationId, command.Content, kindFilter: null, ct);
         if (!main.IsSuccess)
         {
             return main.Error!;
@@ -37,9 +42,10 @@ public sealed partial class FileService
 
         var (key, detected, stored) = main.Value!;
         StorageKey? thumbKey = null;
-        if (command.Thumbnail is not null && detected.Kind != FileKind.Document)
+        // Chỉ video mới có ảnh bìa riêng; ảnh gửi kèm thumbnail (client cũ) bị bỏ qua → không sinh file thứ 2.
+        if (command.Thumbnail is not null && detected.Kind == FileKind.Video)
         {
-            var thumb = await StoreAsync(command.ConversationId, command.Thumbnail, FileKind.Image, ct, _options.MaxThumbnailBytes);
+            var thumb = await StoreAsync(owner, command.ConversationId, command.Thumbnail, FileKind.Image, ct, _options.MaxThumbnailBytes);
             if (!thumb.IsSuccess)
             {
                 await storage.DeleteAsync(key.Value, ct);
@@ -65,7 +71,7 @@ public sealed partial class FileService
     }
 
     private async Task<Result<(StorageKey Key, DetectedFile Detected, StoredFile Stored)>> StoreAsync(
-        Guid conversationId, Stream content, FileKind? kindFilter, CancellationToken ct, long? maxOverride = null)
+        string owner, Guid conversationId, Stream content, FileKind? kindFilter, CancellationToken ct, long? maxOverride = null)
     {
         var header = new byte[FileSignature.HeaderLength];
         var read = 0;
@@ -87,7 +93,7 @@ public sealed partial class FileService
         }
 
         var max = maxOverride ?? _options.MaxFor(detected.Kind);
-        var key = StorageKey.Build(conversationId, clock.UtcNow, Guid.NewGuid(), detected.Extension);
+        var key = StorageKey.Build(owner, conversationId, clock.UtcNow, Guid.NewGuid(), detected.Extension);
         try
         {
             await using var stream = new PrefixedReadStream(header, read, content);

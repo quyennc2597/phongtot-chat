@@ -23,7 +23,7 @@ public sealed partial class ConversationService
             return Error.NotFound("Không tìm thấy cuộc trò chuyện.");
         }
 
-        var dto = await conversations.GetItemAsync(query.ConversationId, actor.ParticipantId, actor.IsAdmin, ct);
+        var dto = await conversations.GetItemAsync(query.ConversationId, actor.ParticipantId, actor.IsAdmin, actor.SeesFullPhone, ct);
         if (dto is null)
         {
             return Error.NotFound();

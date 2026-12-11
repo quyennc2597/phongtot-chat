@@ -9,6 +9,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import PtConversationItem from '../conversation-item/PtConversationItem.vue';
+import searchIcon from '../assets/renter/search.svg';
 import PtIcon from '../icon/PtIcon.vue';
 import type { ConversationItemView } from '../models/view-models';
 import type { ConversationListChip, ConversationListVariant } from './types';
@@ -61,7 +62,8 @@ const emit = defineEmits<{
   retry: [];
 }>();
 
-defineSlots<{ listExtra?: () => unknown; listEmpty?: () => unknown }>();
+/** `head`: tiêu đề trang đặt CÙNG khối với ô tìm kiếm (mobile: chung nền gradient — Figma "Tin nhắn"). */
+defineSlots<{ head?: () => unknown; listExtra?: () => unknown; listEmpty?: () => unknown }>();
 
 const searchId = `pt-conv-search-${nextId++}`;
 const itemSize = computed(() => ({ mobile: 85, web: 76, admin: 80 })[props.variant]);
@@ -97,10 +99,14 @@ onBeforeUnmount(() => {
 
 <template>
   <component :is="'pt-conversation-list'" :class="variant">
-    <div class="search">
-      <PtIcon name="search" :size="18" />
-      <label :for="searchId" class="pt-visually-hidden">{{ searchLabel }}</label>
-      <input :id="searchId" type="search" autocomplete="off" :placeholder="searchPlaceholder" :value="keyword" @input="onInput" />
+    <div class="top">
+      <slot name="head" />
+      <div class="search">
+        <img v-if="variant === 'mobile'" :src="searchIcon" alt="" width="24" height="24" />
+        <PtIcon v-else name="search" :size="18" />
+        <label :for="searchId" class="pt-visually-hidden">{{ searchLabel }}</label>
+        <input :id="searchId" type="search" autocomplete="off" :placeholder="searchPlaceholder" :value="keyword" @input="onInput" />
+      </div>
     </div>
 
     <div v-if="chips.length > 0" class="chips" role="radiogroup" :aria-label="chipsLabel">
@@ -150,6 +156,10 @@ pt-conversation-list {
   min-height: 0;
 }
 
+.top {
+  display: contents;
+}
+
 .search {
   display: flex;
   gap: var(--pt-space-2);
@@ -168,7 +178,7 @@ pt-conversation-list {
   height: 100%;
   border: 0;
   outline: 0;
-  font-size: var(--pt-fs-body);
+  font-size: var(--pt-fs-input);
   color: var(--pt-ink);
   background: transparent;
 }
@@ -227,6 +237,47 @@ pt-conversation-list {
 
 .state button {
   margin-top: var(--pt-space-3);
+}
+
+/* ---- mobile (Figma "Phòngtốt for Renter" → Chat - Flows → "Tin nhắn") ---- */
+pt-conversation-list.mobile {
+  background: var(--pt-m-bg);
+}
+
+pt-conversation-list.mobile .top {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--pt-space-1);
+  padding: 0 0 var(--pt-space-3);
+  background: var(--pt-m-head);
+}
+
+pt-conversation-list.mobile .search {
+  height: 40px;
+  margin: 0 var(--pt-space-4);
+  padding: var(--pt-space-2) var(--pt-space-4);
+  border-radius: var(--pt-space-2);
+  background: var(--pt-surface);
+}
+
+pt-conversation-list.mobile .search input {
+  font-size: var(--pt-fs-input);
+  line-height: 16px;
+  color: var(--pt-m-text);
+}
+
+pt-conversation-list.mobile .search input::placeholder {
+  color: var(--pt-m-text-extra);
+}
+
+pt-conversation-list.mobile .viewport {
+  padding: var(--pt-space-3) 0;
+  border-top: 0;
+}
+
+pt-conversation-list.mobile .state {
+  color: var(--pt-m-text-extra);
 }
 
 /* ---- web desktop (WebChat.png) ---- */

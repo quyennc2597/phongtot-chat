@@ -1,12 +1,16 @@
 <script setup lang="ts">
 /**
  * Ô soạn tin.
- * - mobile (MobileChat.png): hàng câu hỏi nhanh (chip 32px), nút "+", nút ảnh, ô nhập viên thuốc 44px, nút gửi tròn teal.
+ * - mobile (Figma "Phòngtốt for Renter" → "Khung chat"): hàng câu hỏi nhanh, nút (+), ô nhập nền xám bo 8 có mặt cười,
+ *   nút gửi (máy bay giấy teal) chỉ hiện khi đã gõ. Nút (+) đã chọn ảnh nên không có nút ảnh riêng.
  * - web (WebChat.png): icon đính kèm, icon ảnh, ô "Nhập tin nhắn, Enter để gửi", nút "Gửi".
  * - admin (AdminChat.png): hàng "Mẫu tin:" (chip viền teal), đính kèm, thẻ phòng, ô nhập, nút "Gửi".
  * Không gọi service: chọn ảnh trong WebView → phát `requestImage` (container gọi bridge); web → input file.
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import addCircle from '../assets/renter/add-circle.svg';
+import faceSmile from '../assets/renter/face-smile.svg';
+import sendIcon from '../assets/renter/send.svg';
 import PtIcon from '../icon/PtIcon.vue';
 import type { ReplyQuoteView } from '../models/view-models';
 import { type ComposerTemplate, type ComposerVariant, MAX_PASTED_IMAGES, pastedImages } from './types';
@@ -270,7 +274,7 @@ function autoGrow(): void {
         :disabled="disabled"
         @click="emit('plus')"
       >
-        <PtIcon name="plus" />
+        <img :src="addCircle" alt="" width="24" height="24" />
       </button>
       <button
         v-if="variant !== 'mobile'"
@@ -282,35 +286,56 @@ function autoGrow(): void {
       >
         <PtIcon name="paperclip" :size="20" />
       </button>
-      <button v-if="variant !== 'admin'" type="button" class="icon" aria-label="Gửi ảnh" :disabled="disabled" @click="pickImage">
+      <button
+        v-if="variant !== 'admin' && !(variant === 'mobile' && showPlus)"
+        type="button"
+        class="icon"
+        aria-label="Gửi ảnh"
+        :disabled="disabled"
+        @click="pickImage"
+      >
         <PtIcon name="image" :size="22" />
       </button>
       <button v-if="showRoomButton" type="button" class="icon" aria-label="Gửi thẻ phòng" :disabled="disabled" @click="emit('roomCard')">
         <PtIcon name="home" :size="20" />
       </button>
       <label class="pt-visually-hidden" :for="inputId">Nội dung tin nhắn</label>
-      <textarea
-        :id="inputId"
-        ref="box"
-        rows="1"
-        :placeholder="placeholder"
-        :value="text"
-        :disabled="disabled"
-        maxlength="4000"
-        @input="onInput"
-        @keydown.enter.exact="onEnter"
-        @keydown.esc="onEscape"
-        @paste="onPaste"
-      ></textarea>
+      <div class="field">
+        <textarea
+          :id="inputId"
+          ref="box"
+          rows="1"
+          :placeholder="placeholder"
+          :value="text"
+          :disabled="disabled"
+          maxlength="4000"
+          @input="onInput"
+          @keydown.enter.exact="onEnter"
+          @keydown.esc="onEscape"
+          @paste="onPaste"
+        ></textarea>
+        <!-- Mobile: mặt cười trong ô nhập (Figma) — bấm để mở bàn phím, chọn emoji từ bàn phím máy -->
+        <button
+          v-if="variant === 'mobile'"
+          type="button"
+          class="smile"
+          aria-label="Biểu tượng cảm xúc"
+          :disabled="disabled"
+          @click="box?.focus()"
+        >
+          <img :src="faceSmile" alt="" width="22" height="22" />
+        </button>
+      </div>
       <button
         v-if="variant === 'mobile'"
+        v-show="canSend"
         type="button"
-        class="send-round"
+        class="send-icon"
         aria-label="Gửi"
-        :disabled="disabled || !canSend"
+        :disabled="disabled"
         @click="submit"
       >
-        <PtIcon name="send" :size="20" />
+        <img :src="sendIcon" alt="" width="24" height="24" />
       </button>
       <button v-else type="button" class="send" :disabled="disabled || !canSend" @click="submit">Gửi</button>
     </div>
@@ -512,6 +537,10 @@ pt-composer {
   background: none;
 }
 
+.field {
+  display: contents;
+}
+
 textarea {
   flex: 1;
   min-width: 0;
@@ -520,7 +549,7 @@ textarea {
   padding: 11px var(--pt-space-4);
   border: 0;
   border-radius: var(--pt-radius-pill);
-  font-size: var(--pt-fs-body);
+  font-size: var(--pt-fs-input);
   line-height: 1.5;
   resize: none;
   color: var(--pt-ink);
@@ -536,17 +565,69 @@ textarea::placeholder {
   color: var(--pt-muted);
 }
 
-.send-round {
+/* ---- mobile (Figma "Khung chat": nền trắng, bóng phía trên, (+) · ô nhập #F8F7F6 bo 8 · gửi) ---- */
+pt-composer:has(> .bar.mobile) {
+  padding: var(--pt-space-3) var(--pt-space-4) calc(env(safe-area-inset-bottom, 0px) + var(--pt-space-3));
+  border-top: 0;
+  box-shadow: var(--pt-m-shadow-composer);
+}
+
+.bar.mobile {
+  gap: 0;
+}
+
+.bar.mobile .icon {
+  width: 40px;
+  height: 40px;
+}
+
+.bar.mobile .field {
+  display: flex;
+  flex: 1;
+  gap: var(--pt-space-2);
+  align-items: center;
+  min-width: 0;
+  padding: var(--pt-space-2) var(--pt-space-3);
+  border-radius: var(--pt-space-2);
+  background: var(--pt-m-bg);
+}
+
+.bar.mobile textarea {
+  min-height: 16px;
+  padding: 0;
+  border-radius: 0;
+  line-height: 16px;
+  color: var(--pt-m-text);
+  caret-color: var(--pt-m-primary);
+  background: transparent;
+}
+
+.bar.mobile textarea::placeholder {
+  color: var(--pt-m-text-extra);
+}
+
+.smile {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--pt-touch);
-  height: var(--pt-touch);
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: 0;
-  border-radius: 50%;
-  color: var(--pt-on-accent);
-  background: var(--pt-teal);
+  background: none;
+}
+
+.send-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .send {

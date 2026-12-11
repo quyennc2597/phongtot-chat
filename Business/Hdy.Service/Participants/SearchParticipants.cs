@@ -15,7 +15,7 @@ public sealed class SearchParticipantsValidator : AbstractValidator<SearchPartic
 {
     public SearchParticipantsValidator()
     {
-        RuleFor(x => x.AppTypeId).Must(t => t is null or AppType.Customer or AppType.Broker or AppType.Host)
+        RuleFor(x => x.AppTypeId).Must(t => t is null || RoleProfiles.IsEndUser(t))
             .WithMessage("Chỉ tìm Khách thuê, Môi giới hoặc Chủ nhà.");
         RuleFor(x => x.Q).MaximumLength(100);
         RuleFor(x => x.Limit).InclusiveBetween(1, 50);
@@ -24,7 +24,7 @@ public sealed class SearchParticipantsValidator : AbstractValidator<SearchPartic
 
 public sealed partial class ParticipantService
 {
-    private static readonly AppType[] _searchableApps = [AppType.Customer, AppType.Broker, AppType.Host];
+    private static readonly IReadOnlyList<AppType> _searchableApps = RoleProfiles.EndUserApps;
 
     public async Task<Result<IReadOnlyList<ParticipantDto>>> SearchAsync(Actor actor, SearchParticipantsQuery query, CancellationToken ct)
     {
@@ -60,6 +60,7 @@ public sealed partial class ParticipantService
                         DisplayName = profile.DisplayName,
                         AvatarUrl = profile.AvatarUrl,
                         PhoneMasked = string.IsNullOrWhiteSpace(profile.Phone) ? null : ChatParticipant.MaskPhone(profile.Phone),
+                        Phone = ChatParticipant.NormalizePhone(profile.Phone),
                         Description = profile.Description,
                     };
                     if (seen.Add(Key(dto)))

@@ -83,6 +83,9 @@
   --pt-fs-body: 14px;
   --pt-fs-sub: 13px;
   --pt-fs-caption: 12px;
+
+  /* Ô nhập (input / textarea / select): 14px trên desktop, 16px trên mobile / màn cảm ứng — iOS tự phóng to trang khi focus ô có chữ < 16px. */
+  --pt-fs-input: 14px;
   --pt-fs-time: 11px;
   --pt-fs-tag: 11px;
   --pt-lh-body: 1.45;
@@ -126,4 +129,28 @@
   --pt-web-side-col: 320px;
   --pt-web-max: 1360px;
   --pt-admin-sidebar: 220px;
+
+  // ---------------------------------------------------------------- Mobile (Figma "Phòngtốt for Renter", Chat - Flows)
+  // Màn Danh sách tin nhắn + Hội thoại trên điện thoại (WebView / web mobile).
+  --pt-m-head: linear-gradient(66.31deg, #1db3b8 0.35%, #5297a7 77.21%, #c8cfcd 99.65%);
+  --pt-m-head-conv: linear-gradient(58.57deg, #1db3b8 0.35%, #5297a7 77.21%, #c8cfcd 99.65%);
+  --pt-m-bg: #f8f7f6; // nền màn, ô nhập
+  --pt-m-bg-2: #f8f5f1; // ô mã phòng trên thẻ phòng
+  --pt-m-text: #202020;
+  --pt-m-text-base: #3f3f3f;
+  --pt-m-text-extra: #96969e; // chữ phụ, giờ, placeholder
+  --pt-m-text-extra-1: #6b6b70; // nhãn ngày
+  --pt-m-primary: #00597f; // tên tòa nhà, mã phòng
+  --pt-m-teal: #2ac6c5; // "đang gõ", chấm online, tick đã xem
+  --pt-m-bubble-mine: #eaf9f9;
+  --pt-m-alert: #f02d00; // badge chưa đọc
+  --pt-m-pink: #ef6a85; // "Đang trống"
+  --pt-m-divider: #e8e8ea; // kẻ giữa các dòng hội thoại
+  --pt-m-shadow-composer: 0 -6px 6px rgb(0 0 0 / 5%);
+}
+
+@media (width < 1024px), (pointer: coarse) {
+  :root {
+    --pt-fs-input: 16px;
+  }
 }

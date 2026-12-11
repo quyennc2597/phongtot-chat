@@ -20,6 +20,7 @@ public sealed class SendMessageValidator : AbstractValidator<SendMessageCommand>
         RuleFor(x => x.TypeId).IsInEnum().NotEqual(MessageType.System);
         RuleFor(x => x.Content).MaximumLength(Message.MaxContentLength);
         RuleFor(x => x.Content).NotEmpty().When(x => x.TypeId == MessageType.Text).WithMessage("Nội dung tin trống.");
+        RuleFor(x => x.Content).Empty().When(x => x.TypeId == MessageType.Call).WithMessage("Tin cuộc gọi không có nội dung.");
         RuleFor(x => x.Payload).MaximumLength(PayloadNormalizer.MaxPayloadLength);
         RuleFor(x => x.Payload).NotEmpty().When(x => x.TypeId != MessageType.Text).WithMessage("Thiếu Payload.");
         RuleFor(x => x.ReplyToMessageId).GreaterThan(0).When(x => x.ReplyToMessageId is not null);
@@ -91,6 +92,8 @@ public sealed partial class MessageService
         }
 
         var payload = normalized.Value!.Payload;
+        // D-052: tin cuộc gọi — server tự đặt nội dung "Cuộc gọi nhỡ từ <tên người bấm gọi>" (client không gửi chữ).
+        var content = command.TypeId == MessageType.Call ? Message.MissedCallText(actor.DisplayName) : command.Content;
         var attachmentId = normalized.Value.Attachment?.Id;
         SendOutcome outcome;
         try
@@ -132,7 +135,7 @@ public sealed partial class MessageService
                     }
 
                     // 1. INSERT Messages  2. UPDATE Conversations (LastMessage*)  3. UPDATE Members (UnreadCount += 1)
-                    var created = Message.Create(conv.Id, me.Id, command.ClientMsgId, command.TypeId, command.Content, payload, clock.UtcNow, command.ReplyToMessageId);
+                    var created = Message.Create(conv.Id, me.Id, command.ClientMsgId, command.TypeId, content, payload, clock.UtcNow, command.ReplyToMessageId);
                     var flag = moderator.Evaluate(created.Content);
                     if (flag is not null)
                     {

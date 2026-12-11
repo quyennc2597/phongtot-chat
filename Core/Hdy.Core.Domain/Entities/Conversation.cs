@@ -51,7 +51,7 @@ public sealed class Conversation : AuditableEntity
 
         var pairKey = creator.IsAdmin
             ? ValueObjects.PairKey.CreateForSupportTeam(target.Id, context)
-            : ValueObjects.PairKey.Create(creator.Id, target.Id, context);
+            : ValueObjects.PairKey.CreateForPair(creator.Id, target.Id);
         var conversation = new Conversation
         {
             Id = SequentialGuid.Create(utcNow),
@@ -205,12 +205,14 @@ public sealed class Conversation : AuditableEntity
     }
 
     /// <summary>
-    /// Hội thoại hỗ trợ: khách mở chat từ phòng / tòa nhà khác → đổi ngữ cảnh sang nơi khách đang xem (vẫn một hội thoại).
+    /// Hội thoại hỗ trợ (D-043) và hội thoại 1-1 giữa hai người dùng (D-050): mở chat từ phòng / tòa nhà khác → đổi ngữ cảnh
+    /// sang nơi đang xem (vẫn một hội thoại). Hội thoại 1-1 do admin mở giữ ngữ cảnh riêng.
     /// Không có ngữ cảnh mới (mở từ nút chung) → giữ nguyên. Trả true nếu có đổi.
     /// </summary>
-    public bool SwitchSupportContext(ConversationContext context)
+    public bool SwitchContext(ConversationContext context)
     {
-        if (TypeId != ConversationType.Support || context.TypeId == ContextType.None
+        if ((TypeId != ConversationType.Support && (TypeId != ConversationType.Direct || IsAdminShared))
+            || context.TypeId == ContextType.None
             || (context.TypeId == ContextTypeId && string.Equals(context.Id, ContextId, StringComparison.Ordinal)))
         {
             return false;

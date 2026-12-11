@@ -21,8 +21,10 @@ export * from './types';
  *  1: hợp đồng PROMPT mục 12.
  *  2: thêm `media:pick.conversationId?` (19/11/2026).
  *  3: thêm appType `admin` (app Phòng Tốt for Work, WebView mở /admin/) (08/12/2026).
+ *  4: thêm `media:cancel` (native → web: huỷ chọn / upload lỗi) và `nav:building` (web → native: mở màn tòa nhà) (08/12/2026).
+ *  5: thêm `chat:open.targetPhone?` (app gửi số điện thoại môi giới; server tra ra đúng một môi giới) (09/12/2026).
  */
-export const BRIDGE_VERSION = 3;
+export const BRIDGE_VERSION = 5;
 
 /**
  * Parse `event.nativeEvent.data` của `onMessage`. Trả `null` nếu không đúng hợp đồng

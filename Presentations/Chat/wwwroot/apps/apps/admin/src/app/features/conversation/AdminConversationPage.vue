@@ -8,6 +8,7 @@
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
+  AppType,
   BridgeFacade,
   ChatSession,
   ContextType,
@@ -126,10 +127,14 @@ const placeholder = computed(() => `Nhắn cho ${cp.value?.displayName ?? ''} v�
 const room = computed(() => rooms.roomOf(props.id, conv.value));
 
 /** "Nhắn riêng cho người liên quan": người ở các hội thoại khác cùng ngữ cảnh phòng. */
+/**
+ * Người để admin "Nhắn riêng". Giám sát (A ↔ B): luôn có CẢ HAI người trong cuộc trò chuyện, rồi tới người khác cùng phòng.
+ * Hộp thư: người cùng phòng (trừ người đang nhắn).
+ */
 const related = computed<RelatedPerson[]>(() => {
   const c = conv.value;
-  if (!c?.contextId) return [];
-  const seen = new Set<number>([c.counterpart.participantId]);
+  if (!c) return [];
+  const seen = new Set<number>(props.readOnly ? [] : [c.counterpart.participantId]);
   const out: RelatedPerson[] = [];
   const push = (
     x: { participantId: number; displayName: string; appTypeId: ConversationListItemDto['counterpart']['appTypeId'] },
@@ -146,12 +151,19 @@ const related = computed<RelatedPerson[]>(() => {
       conversationId: convId,
     });
   };
-  if (c.secondParty) push(c.secondParty, null);
-  for (const other of conversations.conversations()) {
-    if (other.id !== c.id && other.contextId === c.contextId) push(other.counterpart, other.id);
+  if (props.readOnly && c.counterpart.appTypeId !== AppType.Admin) push(c.counterpart, null);
+  if (c.secondParty && c.secondParty.appTypeId !== AppType.Admin) push(c.secondParty, null);
+  if (c.contextId) {
+    for (const other of conversations.conversations()) {
+      if (other.id !== c.id && other.contextId === c.contextId) push(other.counterpart, other.id);
+    }
   }
   return out.slice(0, 5);
 });
+
+/** Giám sát: hai người trong cuộc trò chuyện — nút "Nhắn riêng" ngay trên thanh tiêu đề. */
+const parties = computed(() => (props.readOnly ? related.value.filter((p) => p.conversationId === null).slice(0, 2) : []));
+const messaging = ref<number | null>(null);
 
 watch(
   () => [props.id, props.readOnly] as const,
@@ -222,7 +234,7 @@ function viewProfile(): void {
 }
 
 function call(): void {
-  const phone = cp.value?.phoneMasked;
+  const phone = cp.value?.phone;
   if (phone) bridge.call(phone);
   else flash('Không có số điện thoại.');
 }
@@ -258,14 +270,20 @@ function onTransferred(name: string): void {
   flash(`Đã chuyển hội thoại cho ${name}.`);
 }
 
+/**
+ * Nhắn riêng một người: mở (hoặc dùng lại) hội thoại 1-1 của đội hỗ trợ với người đó qua API admin (ghi AdminAuditLogs),
+ * giữ phòng của cuộc trò chuyện đang xem, rồi chuyển sang hộp thư để soạn tin. Không gửi tin nào vào cuộc trò chuyện đang giám sát.
+ */
 async function messageRelated(p: RelatedPerson): Promise<void> {
   if (p.conversationId) {
     await router.push({ name: 'inbox-conversation', params: { id: p.conversationId } });
     return;
   }
+  if (messaging.value !== null) return;
   const c = conv.value;
+  messaging.value = p.participantId;
   try {
-    const created = await conversations.open({
+    const created = await admin.startConversation({
       targetParticipantId: p.participantId,
       contextTypeId: c?.contextTypeId ?? ContextType.None,
       contextId: c?.contextId ?? null,
@@ -273,6 +291,8 @@ async function messageRelated(p: RelatedPerson): Promise<void> {
     await router.push({ name: 'inbox-conversation', params: { id: created.id } });
   } catch {
     flash('Không mở được hội thoại.');
+  } finally {
+    messaging.value = null;
   }
 }
 
@@ -338,6 +358,19 @@ function flash(text: string): void {
         @back="backToList()"
       >
         <div class="actions">
+          <button
+            v-for="p in parties"
+            :key="p.participantId"
+            type="button"
+            class="pt-btn pt-btn--teal-outline"
+            :aria-label="'Nhắn riêng ' + p.name + ' (' + p.description + ')'"
+            :title="'Nhắn riêng ' + p.name"
+            :disabled="messaging !== null"
+            @click="messageRelated(p)"
+          >
+            <PtIcon name="message" :size="18" />
+            <span class="txt">Nhắn {{ p.description }}</span>
+          </button>
           <button v-if="readOnly" type="button" class="pt-btn" aria-label="Xuất lịch sử" title="Xuất lịch sử" @click="exportHistory()">
             <PtIcon name="download" :size="18" />
             <span class="txt">Xuất lịch sử</span>
@@ -442,7 +475,7 @@ function flash(text: string): void {
         <h2>{{ name }}</h2>
         <p>
           {{ roleText }}
-          <span v-if="cp?.phoneMasked"> · {{ cp.phoneMasked }}</span>
+          <span v-if="cp?.phone || cp?.phoneMasked"> · {{ cp?.phone ?? cp?.phoneMasked }}</span>
         </p>
         <button type="button" class="link" @click="viewProfile()">Xem hồ sơ</button>
       </section>
@@ -456,7 +489,13 @@ function flash(text: string): void {
               <strong>{{ p.name }}</strong>
               <small>{{ p.description }}</small>
             </span>
-            <button type="button" class="pt-btn pt-btn--teal-outline small" :aria-label="'Nhắn ' + p.name" @click="messageRelated(p)">
+            <button
+              type="button"
+              class="pt-btn pt-btn--teal-outline small"
+              :aria-label="'Nhắn ' + p.name"
+              :disabled="messaging !== null"
+              @click="messageRelated(p)"
+            >
               Nhắn
             </button>
           </li>

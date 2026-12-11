@@ -5,6 +5,7 @@ using Dapper;
 using Hdy.Common.Enums;
 using Hdy.Domain.Context;
 using Hdy.Domain.Entities;
+using Hdy.Domain.ValueObjects;
 using Hdy.Dto.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,6 +19,12 @@ public interface IConversationRepository
 
     Task<Conversation?> FindByPairKeyAsync(string pairKey, CancellationToken ct);
 
+    /// <summary>
+    /// Hội thoại 1-1 của cặp người dùng (D-050): khóa mới "{min}:{max}", hoặc hội thoại cũ có ngữ cảnh "{min}:{max}:…"
+    /// (lấy hội thoại có tin gần nhất). Tìm bằng index UX_Conversations_PairKey (so bằng + LIKE tiền tố).
+    /// </summary>
+    Task<Conversation?> FindDirectByPairAsync(long participantA, long participantB, CancellationToken ct);
+
     /// <summary>Hội thoại hỗ trợ (chưa khoá) gần nhất của người dùng — mỗi người một hội thoại với Phòng Tốt Hỗ trợ, mọi phòng / tòa nhà (D-043).</summary>
     Task<Conversation?> FindOpenSupportAsync(long requesterParticipantId, CancellationToken ct);
 
@@ -26,7 +33,8 @@ public interface IConversationRepository
     /// <summary>Danh sách hội thoại theo góc nhìn người xem (người dùng hoặc "Hộp thư của tôi" của admin), keyset (LastMessageAt, Id).</summary>
     Task<IReadOnlyList<ConversationListItemDto>> GetListAsync(ConversationListQuery query, CancellationToken ct);
 
-    Task<ConversationListItemDto?> GetItemAsync(Guid conversationId, long viewerParticipantId, bool viewerIsAdmin, CancellationToken ct);
+    /// <param name="fullPhone">Trả số điện thoại của người cùng hội thoại (admin luôn; người dùng khi mở gói). false → không trả số nào, kể cả số che.</param>
+    Task<ConversationListItemDto?> GetItemAsync(Guid conversationId, long viewerParticipantId, bool viewerIsAdmin, bool fullPhone, CancellationToken ct);
 
     Task<IReadOnlyList<MemberReadStateDto>> GetReadStatesAsync(Guid conversationId, CancellationToken ct);
 
@@ -57,14 +65,16 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
                    MAX(CASE WHEN x.rn = 1 THEN x.AvatarUrl END)   AS Cp1Avatar,
                    MAX(CASE WHEN x.rn = 1 THEN x.AppTypeId END)     AS Cp1AppType,
                    MAX(CASE WHEN x.rn = 1 THEN x.PhoneMasked END) AS Cp1Phone,
+                   MAX(CASE WHEN x.rn = 1 THEN x.Phone END)       AS Cp1PhoneFull,
                    MAX(CASE WHEN x.rn = 2 THEN x.Id END)          AS Cp2Id,
                    MAX(CASE WHEN x.rn = 2 THEN x.UserId END)      AS Cp2UserId,
                    MAX(CASE WHEN x.rn = 2 THEN x.DisplayName END) AS Cp2Name,
                    MAX(CASE WHEN x.rn = 2 THEN x.AvatarUrl END)   AS Cp2Avatar,
                    MAX(CASE WHEN x.rn = 2 THEN x.AppTypeId END)     AS Cp2AppType,
-                   MAX(CASE WHEN x.rn = 2 THEN x.PhoneMasked END) AS Cp2Phone
+                   MAX(CASE WHEN x.rn = 2 THEN x.PhoneMasked END) AS Cp2Phone,
+                   MAX(CASE WHEN x.rn = 2 THEN x.Phone END)       AS Cp2PhoneFull
             FROM (
-                SELECT op.Id, op.UserId, op.DisplayName, op.AvatarUrl, op.AppTypeId, op.PhoneMasked,
+                SELECT op.Id, op.UserId, op.DisplayName, op.AvatarUrl, op.AppTypeId, op.PhoneMasked, op.Phone,
                        ROW_NUMBER() OVER (ORDER BY CASE WHEN op.AppTypeId = 4 THEN 1 ELSE 0 END, op.AppTypeId, op.Id) AS rn
                 FROM dbo.ConversationMembers om
                 JOIN dbo.ChatParticipants op ON op.Id = om.ParticipantId
@@ -153,6 +163,18 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
 
     public Task<Conversation?> FindByPairKeyAsync(string pairKey, CancellationToken ct) =>
         Db.Conversations.Include(c => c.Members).FirstOrDefaultAsync(c => c.PairKey == pairKey, ct);
+
+    public Task<Conversation?> FindDirectByPairAsync(long participantA, long participantB, CancellationToken ct)
+    {
+        var key = PairKey.CreateForPair(participantA, participantB).Value;
+        var prefix = PairKey.LegacyPrefix(participantA, participantB);
+        return Db.Conversations
+            .Include(c => c.Members)
+            .Where(c => c.TypeId == ConversationType.Direct && (c.PairKey == key || c.PairKey!.StartsWith(prefix)))
+            .OrderByDescending(c => c.PairKey == key)
+            .ThenByDescending(c => c.LastMessageAt ?? c.CreatedDate)
+            .FirstOrDefaultAsync(ct);
+    }
 
     public Task<Conversation?> FindOpenSupportAsync(long requesterParticipantId, CancellationToken ct) =>
         Db.Conversations
@@ -243,10 +265,10 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         }
 
         var rows = await QueryAsync<ConversationRow>(sql.ToString(), parameters, ct);
-        return rows.Select(r => ToDto(r, query.ParticipantId, admin)).ToList();
+        return rows.Select(r => ToDto(r, query.ParticipantId, admin, admin || query.FullPhone)).ToList();
     }
 
-    public async Task<ConversationListItemDto?> GetItemAsync(Guid conversationId, long viewerParticipantId, bool viewerIsAdmin, CancellationToken ct)
+    public async Task<ConversationListItemDto?> GetItemAsync(Guid conversationId, long viewerParticipantId, bool viewerIsAdmin, bool fullPhone, CancellationToken ct)
     {
         var sql = new StringBuilder("SELECT ").Append(ConversationColumns).Append(',');
         sql.Append("""
@@ -270,7 +292,7 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         parameters.Add("ViewerIsAdmin", viewerIsAdmin, DbType.Boolean);
 
         var rows = await QueryAsync<ConversationRow>(sql.ToString(), parameters, ct);
-        return rows.Count == 0 ? null : ToDto(rows[0], viewerParticipantId, viewerIsAdmin);
+        return rows.Count == 0 ? null : ToDto(rows[0], viewerParticipantId, viewerIsAdmin, viewerIsAdmin || fullPhone);
     }
 
     public async Task<IReadOnlyList<MemberReadStateDto>> GetReadStatesAsync(Guid conversationId, CancellationToken ct)
@@ -332,7 +354,7 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         sql.Append("\nORDER BY q.LastMessageAt DESC, q.Id DESC;");
 
         var rows = await QueryAsync<ConversationRow>(sql.ToString(), parameters, ct);
-        return rows.Select(r => ToDto(r, viewerParticipantId: 0, viewerIsAdmin: true)).ToList();
+        return rows.Select(r => ToDto(r, viewerParticipantId: 0, viewerIsAdmin: true, fullPhone: true)).ToList();
     }
 
     public async Task<MonitorCountsDto> GetAdminCountsAsync(long adminParticipantId, CancellationToken ct)
@@ -403,10 +425,12 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         return r.TypeId == ConversationType.Support ? "unassigned" : null;
     }
 
-    private static ConversationListItemDto ToDto(ConversationRow r, long viewerParticipantId, bool viewerIsAdmin)
+    private static ConversationListItemDto ToDto(ConversationRow r, long viewerParticipantId, bool viewerIsAdmin, bool fullPhone)
     {
-        var cp1 = ToCounterpart(r.Cp1Id, r.Cp1UserId, r.Cp1Name, r.Cp1Avatar, r.Cp1AppType, r.Cp1Phone);
-        var cp2 = ToCounterpart(r.Cp2Id, r.Cp2UserId, r.Cp2Name, r.Cp2Avatar, r.Cp2AppType, r.Cp2Phone);
+        // Số điện thoại đầy đủ cho admin / môi giới / chủ nhà; khách chỉ thấy số đã che.
+        // D-052: người không được xem số (người dùng, khi chưa mở gói) KHÔNG nhận số nào — kể cả số đã che.
+        var cp1 = ToCounterpart(r.Cp1Id, r.Cp1UserId, r.Cp1Name, r.Cp1Avatar, r.Cp1AppType, fullPhone ? r.Cp1Phone : null, fullPhone ? r.Cp1PhoneFull : null);
+        var cp2 = ToCounterpart(r.Cp2Id, r.Cp2UserId, r.Cp2Name, r.Cp2Avatar, r.Cp2AppType, fullPhone ? r.Cp2Phone : null, fullPhone ? r.Cp2PhoneFull : null);
 
         CounterpartDto counterpart;
         CounterpartDto? secondParty = null;
@@ -458,10 +482,10 @@ public sealed class ConversationRepositoryImpl(ChatDbContext db, SqlConnectionFa
         _ => r.LastMessagePreview,
     };
 
-    private static CounterpartDto? ToCounterpart(long? id, string? userId, string? name, string? avatar, AppType? appType, string? phone) =>
+    private static CounterpartDto? ToCounterpart(long? id, string? userId, string? name, string? avatar, AppType? appType, string? phone, string? phoneFull) =>
         id is null || appType is null
             ? null
-            : new CounterpartDto(id.Value, name ?? string.Empty, avatar, appType.Value, phone) { UserId = userId };
+            : new CounterpartDto(id.Value, name ?? string.Empty, avatar, appType.Value, phone) { UserId = userId, Phone = phoneFull };
 
     private static void AppendKeyset(StringBuilder sql, DateTime? cursorAt, Guid? cursorId)
     {

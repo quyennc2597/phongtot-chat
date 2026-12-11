@@ -165,12 +165,22 @@ export function toReplyQuote(r: MessageReplyDto): ReplyQuoteView {
   };
 }
 
+/** Tin cuộc gọi (D-052): server đặt nội dung "Cuộc gọi nhỡ từ <tên>"; tin cũ / tin đang gửi chưa có → "Cuộc gọi nhỡ". */
+export function missedCallText(content: string | null | undefined): string {
+  return content?.trim() || 'Cuộc gọi nhỡ';
+}
+
 /** Tên người gửi khi trích dẫn tin hệ thống (khớp server: MessageRepository.ToReply). */
 const SYSTEM_SENDER = 'Hệ thống';
 
 /** Tạo trích dẫn từ một tin trong store (khi bấm "Trả lời") — dùng cho ô soạn tin và tin gửi đi. */
 export function replyRefOf(m: ChatMessage): MessageReplyDto {
-  const preview = m.type === MessageType.Text || m.type === MessageType.System ? (m.content ?? '') : (TYPE_PREVIEW[m.type] ?? '[Tin nhắn]');
+  const preview =
+    m.type === MessageType.Text || m.type === MessageType.System
+      ? (m.content ?? '')
+      : m.type === MessageType.Call
+        ? `[${missedCallText(m.content)}]`
+        : (TYPE_PREVIEW[m.type] ?? '[Tin nhắn]');
   return {
     id: m.id,
     senderDisplayName:
@@ -189,6 +199,7 @@ const TYPE_PREVIEW: Partial<Record<MessageType, string>> = {
   [MessageType.RoomCard]: '[Thẻ phòng]',
   [MessageType.Appointment]: '[Lịch hẹn]',
   [MessageType.Deposit]: '[Phiếu đặt cọc]',
+  [MessageType.Call]: '[Cuộc gọi nhỡ]',
 };
 
 function imageTile(m: ChatMessage, signed: Readonly<Record<string, string>>, index: number): ImageTileView {
@@ -246,6 +257,8 @@ export function systemRoomOf(payload: string | null | undefined, pageUrl: string
       roomId: id,
       buildingId: str('buildingId'),
       title: roomTitle ? `${buildingName} · ${roomTitle}` : buildingName,
+      buildingName,
+      roomTitle,
       address: str('address') ?? '',
       price: formatPriceFrom(num('priceFrom')),
       availability: available ? `Còn ${available} phòng` : '',
@@ -312,6 +325,8 @@ export function toMessageView(m: ChatMessage, mine: boolean, opts: MessageRowOpt
               roomId: p.data.roomId,
               buildingId: p.data.buildingId ?? null,
               title: p.data.roomTitle ? `${p.data.buildingName} · ${p.data.roomTitle}` : p.data.buildingName,
+              buildingName: p.data.buildingName,
+              roomTitle: p.data.roomTitle ?? null,
               address: p.data.address ?? '',
               price: formatPriceFrom(p.data.priceFrom),
               availability: p.data.availableRooms ? `Còn ${p.data.availableRooms} phòng` : '',
@@ -335,6 +350,8 @@ export function toMessageView(m: ChatMessage, mine: boolean, opts: MessageRowOpt
           },
         };
       }
+    case MessageType.Call:
+      return { ...v, kind: 'call', text: missedCallText(m.content) };
     case MessageType.Deposit:
       return p.kind === 'deposit'
         ? {

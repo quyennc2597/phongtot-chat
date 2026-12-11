@@ -14,6 +14,7 @@ import {
   type FileErrorReason,
   type FileKind,
   type FileSavedTo,
+  type MediaCancelReason,
   type MediaKind,
   type MediaPickedMessage,
   type MessageOf,
@@ -77,8 +78,12 @@ export interface ChooseImageOptions {
 
 export type PickedMedia = Omit<MediaPickedMessage, 'type'>;
 
-/** Native đã tự upload (POST /api/files) và trả attachment; web nhận File để tự resize/upload. */
-export type ChooseImageResult = { source: 'native'; items: PickedMedia[] } | { source: 'web'; files: File[] };
+/**
+ * Native đã tự upload (POST /api/files) và trả attachment; web nhận File để tự resize/upload.
+ * `cancel` (chỉ native): native báo `media:cancel` — huỷ chọn / upload lỗi / thiếu quyền. `items` vẫn chứa các ảnh đã upload xong trước đó.
+ */
+export type ChooseImageResult =
+  { source: 'native'; items: PickedMedia[]; cancel?: { reason: MediaCancelReason; message?: string } } | { source: 'web'; files: File[] };
 
 export interface GeoPoint {
   lat: number;
@@ -137,6 +142,8 @@ export interface Pt {
   chooseImage(opts?: ChooseImageOptions): Promise<ChooseImageResult>;
   getLocation(): Promise<GeoPoint>;
   openRoom(roomId: string, buildingId?: string): boolean;
+  /** Trong WebView: `nav:building` (màn tòa nhà native). Web thường: trả false (container tự mở trang web). */
+  openBuilding(buildingId: string): boolean;
   openDeposit(depositId: string): boolean;
   downloadFile(req: DownloadRequest, opts?: DownloadOptions): Promise<DownloadResult>;
   openFile(file: LocalFileRef): boolean;
@@ -323,6 +330,11 @@ export function createPt(initial: Partial<PtConfig> = {}): Pt {
       return openWindow(ROOM_WEB_URL(roomId));
     },
 
+    openBuilding(buildingId) {
+      if (!buildingId || !isInWebView()) return false;
+      return postToNative({ type: 'nav:building', buildingId });
+    },
+
     openDeposit(depositId) {
       if (!depositId) return false;
       if (isInWebView()) return postToNative({ type: 'nav:deposit', depositId });
@@ -401,20 +413,30 @@ export function createPt(initial: Partial<PtConfig> = {}): Pt {
 
   // ---------------------------------------------------------------- đường native
 
+  /**
+   * `media:cancel` đến khi KHÔNG có lượt chọn nào đang chờ (vd native báo trễ sau khi web đã kết thúc theo `mediaIdleMs`)
+   * phải bị nuốt, nếu không bridge sẽ đệm lại và kết thúc nhầm lượt chọn kế tiếp.
+   */
+  let cancelSinkOff: (() => void) | null = null;
+  function ensureCancelSink(): void {
+    if (!cancelSinkOff) cancelSinkOff = onNativeMessage(() => undefined, ['media:cancel']);
+  }
+
   function chooseNative(kind: MediaKind, max: number, conversationId?: string): Promise<ChooseImageResult> {
+    ensureCancelSink();
     return new Promise((resolve) => {
       const items: PickedMedia[] = [];
       let idleTimer: ReturnType<typeof setTimeout> | undefined;
       let totalTimer: ReturnType<typeof setTimeout> | undefined;
       let settled = false;
       let stop: () => void = () => undefined;
-      const finish = (): void => {
+      const finish = (cancel?: { reason: MediaCancelReason; message?: string }): void => {
         if (settled) return;
         settled = true;
         clearTimeout(idleTimer);
         clearTimeout(totalTimer);
         stop();
-        resolve({ source: 'native', items });
+        resolve(cancel ? { source: 'native', items, cancel } : { source: 'native', items });
       };
       // Gửi yêu cầu TRƯỚC khi nghe để không nhận nhầm media:picked cũ còn trong buffer.
       const sent = postToNative({ type: 'media:pick', kind, max, ...(conversationId ? { conversationId } : {}) });
@@ -424,6 +446,11 @@ export function createPt(initial: Partial<PtConfig> = {}): Pt {
       }
       stop = listen(
         (m) => {
+          if (m.type === 'media:cancel') {
+            if (m.kind !== undefined && m.kind !== kind) return;
+            finish({ reason: m.reason ?? 'cancelled', ...(m.message ? { message: m.message } : {}) });
+            return;
+          }
           if (m.type !== 'media:picked' || m.kind !== kind) return;
           items.push({
             attachmentId: m.attachmentId,
@@ -433,12 +460,12 @@ export function createPt(initial: Partial<PtConfig> = {}): Pt {
           });
           clearTimeout(idleTimer);
           if (items.length >= max) finish();
-          else idleTimer = setTimeout(finish, cfg.mediaIdleMs);
+          else idleTimer = setTimeout(() => finish(), cfg.mediaIdleMs);
         },
-        ['media:picked'],
+        ['media:picked', 'media:cancel'],
       );
-      // Hợp đồng không có sự kiện "huỷ chọn" → hết giờ thì trả danh sách hiện có (có thể rỗng).
-      if (!settled) totalTimer = setTimeout(finish, cfg.mediaTimeoutMs);
+      // Native cũ (BRIDGE_VERSION < 4) không gửi `media:cancel` → hết giờ thì trả danh sách hiện có (có thể rỗng).
+      if (!settled) totalTimer = setTimeout(() => finish(), cfg.mediaTimeoutMs);
     });
   }
 

@@ -16,6 +16,12 @@ public interface IParticipantRepository
 
     Task<ChatParticipant?> FindByUserAsync(string userId, AppType appType, CancellationToken ct);
 
+    /// <summary>Theo tên đăng nhập pfr-api (UserName) + app — khi pfr-api không cho biết Id tài khoản.</summary>
+    Task<ChatParticipant?> FindByUserNameAsync(string userName, AppType appType, CancellationToken ct);
+
+    /// <summary>Theo số điện thoại đầy đủ (các dạng chữ số tương đương, vd. 09… / 849…) + app. Tối đa 2 bản ghi (để biết có trùng).</summary>
+    Task<IReadOnlyList<ChatParticipant>> FindByPhoneAsync(IReadOnlyCollection<string> phones, AppType appType, CancellationToken ct);
+
     void Add(ChatParticipant participant);
 
     /// <summary>Admin "Nhắn tin mới": tìm theo tên / SĐT đã che / UserId / UserName. Bỏ người bị Banned.</summary>
@@ -37,19 +43,35 @@ public sealed class ParticipantRepositoryImpl(ChatDbContext db, SqlConnectionFac
     public Task<ChatParticipant?> FindByUserAsync(string userId, AppType appType, CancellationToken ct) =>
         Db.Participants.FirstOrDefaultAsync(p => p.UserId == userId && p.AppTypeId == appType, ct);
 
+    public Task<ChatParticipant?> FindByUserNameAsync(string userName, AppType appType, CancellationToken ct)
+    {
+        var name = userName.Trim();
+        return Db.Participants
+            .Where(p => p.UserName == name && p.AppTypeId == appType)
+            .OrderBy(p => p.Id)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<ChatParticipant>> FindByPhoneAsync(IReadOnlyCollection<string> phones, AppType appType, CancellationToken ct) =>
+        await Db.Participants
+            .Where(p => p.Phone != null && phones.Contains(p.Phone) && p.AppTypeId == appType)
+            .OrderBy(p => p.Id)
+            .Take(2)
+            .ToListAsync(ct);
+
     public void Add(ChatParticipant participant) => Db.Participants.Add(participant);
 
     public async Task<IReadOnlyList<ParticipantDto>> SearchAsync(AppType? appType, string? keyword, int limit, CancellationToken ct)
     {
         var sql = new StringBuilder("""
-            SELECT TOP (@Limit) p.Id, p.UserId, p.UserName, p.AppTypeId, p.DisplayName, p.AvatarUrl, p.PhoneMasked, p.StatusId
+            SELECT TOP (@Limit) p.Id, p.UserId, p.UserName, p.AppTypeId, p.DisplayName, p.AvatarUrl, p.PhoneMasked, p.Phone, p.StatusId
             FROM dbo.ChatParticipants p
             WHERE p.StatusId <> 3
             """);
         sql.Append(appType is null ? " AND p.AppTypeId <> 4" : " AND p.AppTypeId = @AppType");
         if (!string.IsNullOrWhiteSpace(keyword))
         {
-            sql.Append(" AND (p.DisplayName LIKE @Kw ESCAPE '\\' OR p.PhoneMasked LIKE @Kw ESCAPE '\\' OR p.UserId = @KwExact OR p.UserName = @KwExact)");
+            sql.Append(" AND (p.DisplayName LIKE @Kw ESCAPE '\\' OR p.PhoneMasked LIKE @Kw ESCAPE '\\' OR p.Phone LIKE @Kw ESCAPE '\\' OR p.UserId = @KwExact OR p.UserName = @KwExact)");
         }
 
         sql.Append("\nORDER BY p.DisplayName, p.Id;");
@@ -72,6 +94,7 @@ public sealed class ParticipantRepositoryImpl(ChatDbContext db, SqlConnectionFac
             DisplayName = r.DisplayName,
             AvatarUrl = r.AvatarUrl,
             PhoneMasked = r.PhoneMasked,
+            Phone = r.Phone,
             StatusId = r.StatusId,
         }).ToList();
     }

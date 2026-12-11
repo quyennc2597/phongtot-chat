@@ -9,6 +9,7 @@ import {
   type ConversationPage,
   type ConversationRoomDto,
   type DownloadUrlDto,
+  type FileLimitsDto,
   type MessagePage,
   type MessageTemplateDto,
   type MyTemplatesDto,
@@ -127,6 +128,11 @@ export class ChatApiService {
   }
 
   // ---------------------------------------------------------------- tin soạn sẵn (ADR-0025)
+
+  /** Giới hạn upload (số ảnh mỗi lần chọn, dung lượng) từ appsettings "Files". */
+  getFileLimits(): Promise<FileLimitsDto> {
+    return this.http.get<FileLimitsDto>(`${this.base}/files/limits`);
+  }
 
   /** Câu hỏi gợi ý cho vai trò hiện tại + mẫu tin cá nhân (môi giới / chủ nhà). */
   getMyTemplates(): Promise<MyTemplatesDto> {

@@ -29,8 +29,11 @@ public interface IMessageRepository
 
     Task<MessageDto?> GetDtoAsync(long messageId, bool includeModeration, CancellationToken ct);
 
-    /// <summary>Tổng chưa đọc của participant (badge app native).</summary>
+    /// <summary>Tổng chưa đọc của participant (badge app native) — luồng cũ <c>/api/unread-count</c>, đếm đủ.</summary>
     Task<int> GetTotalUnreadAsync(long participantId, CancellationToken ct);
+
+    /// <summary>Tổng chưa đọc, dừng đếm khi đạt <paramref name="cap"/> — <c>/api/messages/unread-total</c>.</summary>
+    Task<int> GetTotalUnreadAsync(long participantId, int cap, CancellationToken ct);
 }
 
 public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory connections)
@@ -129,6 +132,22 @@ public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory
             """;
         var total = await ScalarAsync<long>(sql, new { P = participantId }, ct);
         return (int)Math.Min(total, int.MaxValue);
+    }
+
+    public async Task<int> GetTotalUnreadAsync(long participantId, int cap, CancellationToken ct)
+    {
+        // Chỉ đếm tới @Cap (99): đọc tối đa @Cap hội thoại còn chưa đọc (seek trên IX_Members_Participant),
+        // mỗi hội thoại góp tối đa @Cap → không cộng hết khi tài khoản có rất nhiều tin.
+        const string sql = """
+            SELECT ISNULL(SUM(t.N), 0)
+            FROM (
+                SELECT TOP (@Cap) CASE WHEN UnreadCount > @Cap THEN @Cap ELSE UnreadCount END AS N
+                FROM dbo.ConversationMembers
+                WHERE ParticipantId = @P AND UnreadCount > 0
+            ) t;
+            """;
+        var total = await ScalarAsync<int>(sql, new { P = participantId, Cap = cap }, ct);
+        return Math.Min(total, cap);
     }
 
     private static MessageDto ToDto(MessageRow r, bool includeModeration)

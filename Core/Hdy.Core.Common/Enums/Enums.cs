@@ -61,6 +61,9 @@ public enum MessageType : byte
     Appointment = 7,
     Deposit = 8,
     System = 9,
+
+    /// <summary>Cuộc gọi (D-052): bấm "Gọi" khi số điện thoại đang ẩn → ghi tin "Cuộc gọi nhỡ từ &lt;tên người gọi&gt;" (server đặt nội dung) vào hội thoại, báo người kia.</summary>
+    Call = 10,
 }
 
 public enum MessageStatus : byte

@@ -28,6 +28,24 @@ public readonly record struct PairKey
     }
 
     /// <summary>
+    /// D-050: khóa hội thoại 1-1 giữa hai người dùng = "{min}:{max}" — MỘT hội thoại cho mỗi cặp, mọi phòng / tòa nhà
+    /// (mở từ phòng khác chỉ đổi ngữ cảnh). Hội thoại cũ tạo trước D-050 vẫn mang khóa có ngữ cảnh, tìm qua <see cref="LegacyPrefix"/>.
+    /// </summary>
+    public static PairKey CreateForPair(long participantA, long participantB)
+    {
+        if (participantA <= 0 || participantB <= 0 || participantA == participantB)
+        {
+            throw new Exceptions.DomainException(Exceptions.DomainErrors.InvalidPairKey, "PairKey cần hai participant khác nhau.");
+        }
+
+        return new PairKey(string.Create(CultureInfo.InvariantCulture, $"{Math.Min(participantA, participantB)}:{Math.Max(participantA, participantB)}"));
+    }
+
+    /// <summary>Tiền tố khóa cũ (có ngữ cảnh) của cặp: "{min}:{max}:".</summary>
+    public static string LegacyPrefix(long participantA, long participantB) =>
+        string.Create(CultureInfo.InvariantCulture, $"{Math.Min(participantA, participantB)}:{Math.Max(participantA, participantB)}:");
+
+    /// <summary>
     /// Hội thoại 1-1 do admin mở là của chung đội hỗ trợ: "0:{targetParticipantId}:{ContextType}:{ContextId}"
     /// (0 = Phòng Tốt Hỗ trợ) → admin nào mở lại cùng người + cùng ngữ cảnh cũng dùng lại hội thoại cũ.
     /// </summary>

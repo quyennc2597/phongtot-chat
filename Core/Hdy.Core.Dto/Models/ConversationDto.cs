@@ -49,11 +49,15 @@ public sealed record ConversationListItemDto
 /// <summary>Người ở phía bên kia của hội thoại (theo góc nhìn người xem).</summary>
 public sealed record CounterpartDto(long ParticipantId, string DisplayName, string? AvatarUrl, AppType AppTypeId, string? PhoneMasked)
 {
-    public static readonly CounterpartDto Support = new(0, SupportIdentity.DisplayName, null, AppType.Admin, null);
+    /// <summary>Đội hỗ trợ (participantId 0) — số điện thoại là hotline cố định <see cref="SupportIdentity.Phone"/>.</summary>
+    public static CounterpartDto Support => new(0, SupportIdentity.DisplayName, null, AppType.Admin, SupportIdentity.Phone) { Phone = SupportIdentity.Phone };
 
     public bool IsOnline { get; init; }
 
     public string? UserId { get; init; }
+
+    /// <summary>Số điện thoại đầy đủ (chỉ chữ số) — chỉ trả cho admin (D-052; người dùng: cả Phone lẫn PhoneMasked đều null).</summary>
+    public string? Phone { get; init; }
 }
 
 public sealed record MemberReadStateDto(long ParticipantId, long LastReadMessageId);
@@ -90,6 +94,7 @@ public sealed record ConversationListQuery(
     DateTime? CursorLastMessageAt,
     Guid? CursorId,
     int Limit,
-    AdminAssignment Assignment = AdminAssignment.All);
+    AdminAssignment Assignment = AdminAssignment.All,
+    bool FullPhone = false);
 
 public sealed record ConversationPage(IReadOnlyList<ConversationListItemDto> Items, string? NextCursor);

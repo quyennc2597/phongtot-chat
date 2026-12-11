@@ -37,7 +37,7 @@ public static class DevTokenEndpoint
                 var seed = FakePhongTotData.Users.FirstOrDefault(u => string.Equals(u.UserId, userId, StringComparison.OrdinalIgnoreCase));
                 name ??= seed?.DisplayName;
                 userName ??= seed?.UserName;
-                var created = DevTokenFactory.Create(options.Value, devAuth.Value, clock, userId, userName, name, DevTokenFactory.RolesFor([appType]), hours ?? 12);
+                var created = DevTokenFactory.Create(options.Value, devAuth.Value, clock, userId, userName, name, DevTokenFactory.RolesFor([appType]), hours ?? 12, seed?.Phone);
                 return created is { } t
                     ? ApiResults.Ok(new DevTokenResponse(t.Token, t.ExpiresAt, userId, PhongTotApps.ToCode(appType)))
                     : ApiResults.Fail(StatusCodes.Status400BadRequest, "unsupported", "Dev token chỉ hỗ trợ HS256 với Jwt:SigningKey.");
@@ -73,7 +73,8 @@ public static class DevTokenFactory
         string? userName,
         string? name,
         string[] roles,
-        int hours)
+        int hours,
+        string? phone = null)
     {
         if (jwt.IsRs256 || string.IsNullOrWhiteSpace(jwt.SigningKey))
         {
@@ -94,6 +95,12 @@ public static class DevTokenFactory
         if (!string.IsNullOrWhiteSpace(name))
         {
             claims["given_name"] = name;
+        }
+
+        // Token SSO thật có phone_number (pfr-api TokenClaimHelper đọc claim này).
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            claims["phone_number"] = phone;
         }
 
         var expires = clock.UtcNow.AddHours(Math.Clamp(hours, 1, 72));

@@ -221,6 +221,48 @@ describe('trong WebView', () => {
     await expect(promise).resolves.toEqual({ source: 'native', items: [{ attachmentId: 9, key: 'k9', kind: 'video' }] });
   });
 
+  it('chooseImage kết thúc ngay khi native báo media:cancel (huỷ picker)', async () => {
+    const promise = createPt().chooseImage({ max: 5 });
+    receiveFromNative({ type: 'media:cancel', reason: 'cancelled' });
+    await expect(promise).resolves.toEqual({ source: 'native', items: [], cancel: { reason: 'cancelled' } });
+  });
+
+  it('chooseImage giữ ảnh đã upload khi native báo upload_failed', async () => {
+    const promise = createPt().chooseImage({ max: 3 });
+    receiveFromNative({ type: 'media:picked', attachmentId: 1, key: 'k1', kind: 'image' });
+    receiveFromNative({ type: 'media:cancel', kind: 'image', reason: 'upload_failed', message: 'Mạng yếu' });
+    await expect(promise).resolves.toEqual({
+      source: 'native',
+      items: [{ attachmentId: 1, key: 'k1', kind: 'image' }],
+      cancel: { reason: 'upload_failed', message: 'Mạng yếu' },
+    });
+  });
+
+  it('media:cancel thiếu reason → cancelled; media:cancel khác kind bị bỏ qua', async () => {
+    const promise = createPt().chooseImage({ kind: 'video' });
+    receiveFromNative({ type: 'media:cancel', kind: 'image', reason: 'upload_failed' });
+    receiveFromNative({ type: 'media:cancel' });
+    await expect(promise).resolves.toEqual({ source: 'native', items: [], cancel: { reason: 'cancelled' } });
+  });
+
+  it('media:cancel đến trễ (không có lượt chọn) không làm hỏng lượt chọn sau', async () => {
+    const p = createPt();
+    const first = p.chooseImage({ max: 1 });
+    receiveFromNative({ type: 'media:picked', attachmentId: 1, key: 'k1', kind: 'image' });
+    await first;
+    receiveFromNative({ type: 'media:cancel', reason: 'upload_failed' }); // trễ → bị nuốt
+    const second = p.chooseImage({ max: 1 });
+    receiveFromNative({ type: 'media:picked', attachmentId: 2, key: 'k2', kind: 'image' });
+    await expect(second).resolves.toEqual({ source: 'native', items: [{ attachmentId: 2, key: 'k2', kind: 'image' }] });
+  });
+
+  it('openBuilding gửi nav:building', () => {
+    const p = createPt();
+    expect(p.openBuilding('3512')).toBe(true);
+    expect(p.openBuilding('')).toBe(false);
+    expect(sent).toEqual([{ type: 'nav:building', buildingId: '3512' }]);
+  });
+
   it('getLocation gửi location:request và chờ location:result', async () => {
     const promise = createPt().getLocation();
     expect(sent).toEqual([{ type: 'location:request' }]);

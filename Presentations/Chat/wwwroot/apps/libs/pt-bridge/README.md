@@ -49,6 +49,7 @@ if (res.source === 'native') { pt.openFile({ id, localPath: res.localPath, mime 
 | `chooseImage({kind,max,conversationId})` | `media:pick` (kèm `conversationId`, v2) → gom `media:picked` (native đã upload) | `<input type=file>` → `File[]`                  |
 | `getLocation()`                          | `location:request` → `location:result` (timeout 20s)                            | `navigator.geolocation`                         |
 | `openRoom(roomId, buildingId?)`          | `nav:room`                                                                      | mở `https://phongtot.com/phong/{id}`            |
+| `openBuilding(buildingId)`               | `nav:building`                                                                  | `false` (container tự mở trang web)             |
 | `openDeposit(depositId)`                 | `nav:deposit`                                                                   | `depositWebUrl` nếu cấu hình, không thì `false` |
 | `downloadFile(req, opts)`                | `file:download` → `file:progress`/`file:done`/`file:error`                      | `<a download>`                                  |
 | `openFile(ref)` / `shareFile(ref)`       | `file:open` / `file:share`                                                      | `window.open` / Web Share API                   |
@@ -60,6 +61,8 @@ Quy tắc:
 - **Không** đọc token từ URL, **không** lưu token vào localStorage/sessionStorage.
 - Hợp đồng không có sự kiện "xin token": Tech Lead chốt dùng `auth:expired` làm yêu cầu xin token ("web chưa có/không còn token dùng được — native gửi `auth:token`").
 - `media:pick.conversationId?` thêm ở `BRIDGE_VERSION = 2` (tuỳ chọn, tương thích ngược) — web NÊN luôn truyền `conversationId` cho `chooseImage`.
+- `BRIDGE_VERSION = 5` (09/12/2026, tương thích ngược): `chat:open` thêm `targetPhone` — số điện thoại môi giới do app gửi; server tra pfr-api ra đúng một tài khoản môi giới, không thấy → Phòng Tốt Hỗ trợ. `targetUserName` / `targetUserId` vẫn được ưu tiên. Web cũ (v4) bỏ qua trường này → mở với môi giới của phòng.
+- `BRIDGE_VERSION = 4` (08/12/2026, tương thích ngược): native → web `media:cancel { kind?, reason?, message? }` kết thúc ngay lượt `chooseImage` (kết quả có `cancel`, vẫn giữ ảnh đã upload); web → native `nav:building { buildingId }` (`openBuilding`). Native cũ không gửi `media:cancel` → web vẫn kết thúc theo `mediaTimeoutMs` như trước.
 - Message đến trước khi có handler quan tâm được đệm (≤ 50, 60 giây) và giao 1 lần cho handler đầu tiên đăng ký loại đó.
 - Message không qua type guard hoặc `MessageEvent` từ origin lạ / iframe bị bỏ qua.
 

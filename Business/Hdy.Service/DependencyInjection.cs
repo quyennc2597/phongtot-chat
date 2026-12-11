@@ -107,6 +107,10 @@ public static class ChatServiceCollectionExtensions
             .Bind(configuration.GetSection(FileOptions.SectionName))
             .Validate(o => System.Text.Encoding.UTF8.GetByteCount(o.UrlSigningKey ?? string.Empty) >= HmacFileUrlSigner.MinKeyBytes, "Files:UrlSigningKey phải ≥ 32 byte.")
             .ValidateOnStart();
+        services.AddOptions<StorageOptions>()
+            .Validate(o => string.IsNullOrEmpty(o.PathKey) || o.PathKey.Length >= 16, "Storage:PathKey phải ≥ 16 ký tự (hoặc để trống).")
+            .ValidateOnStart();
+        services.AddSingleton<StoragePathCipher>();
         services.AddSingleton<LocalDiskStorage>();
         services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<LocalDiskStorage>());
         services.AddSingleton<IFileUrlSigner, HmacFileUrlSigner>();
@@ -201,6 +205,9 @@ public static class ChatServiceCollectionExtensions
             throw new InvalidOperationException("Thiếu PhongTot:ApiBaseUrl (hoặc đặt PhongTot:UseFake=true khi dev).");
         }
 
+        // Không có ServiceToken → chuyển tiếp token pfr-api của người đang chat (PfrCallerTokenForwarder).
+        services.AddHttpContextAccessor();
+        services.AddTransient<PfrCallerTokenForwarder>();
         services.AddHttpClient<PfrApiClient>((sp, http) =>
             {
                 var o = sp.GetRequiredService<IOptions<PhongTotOptions>>().Value;
@@ -210,6 +217,7 @@ public static class ChatServiceCollectionExtensions
                     http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", o.ServiceToken);
                 }
             })
+            .AddHttpMessageHandler<PfrCallerTokenForwarder>()
             .AddStandardResilienceHandler(r =>
             {
                 var seconds = Math.Clamp(options.TimeoutSeconds, 2, 60);

@@ -10,6 +10,8 @@ export interface ParticipantDto {
   displayName: string;
   avatarUrl?: string | null;
   phoneMasked?: string | null;
+  /** Số đầy đủ — chỉ server trả cho admin. */
+  phone?: string | null;
   description?: string | null;
   statusId: ParticipantStatus;
 }
@@ -115,6 +117,14 @@ export interface RestrictRequest {
 export interface ParticipantStateDto {
   participantId: number;
   statusId: ParticipantStatus;
+}
+
+/** `GET /api/files/limits` — giới hạn upload cấu hình ở appsettings "Files". */
+export interface FileLimitsDto {
+  maxImagesPerPick: number;
+  maxImageBytes: number;
+  maxVideoBytes: number;
+  maxFileBytes: number;
 }
 
 export interface UploadFileResult {

@@ -25,6 +25,8 @@ export const MessageType = {
   Appointment: 7,
   Deposit: 8,
   System: 9,
+  /** D-052: "Cuộc gọi nhỡ từ <tên>" — ghi nhận thao tác bấm Gọi khi số điện thoại đang ẩn; server tự đặt nội dung. */
+  Call: 10,
 } as const;
 export type MessageType = (typeof MessageType)[keyof typeof MessageType];
 

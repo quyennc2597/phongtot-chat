@@ -29,10 +29,81 @@ pt-inbox-page {
   }
 }
 
+.head-title {
+  display: flex;
+  gap: var(--pt-space-1);
+  align-items: center;
+  min-width: 0;
+}
+
+/* Nút ‹ (chỉ trong app) — cùng cỡ / kiểu với nút ‹ của header hội thoại. */
+.back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--pt-touch);
+  height: var(--pt-touch);
+  margin-left: calc(-1 * var(--pt-space-2));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--pt-ink);
+  background: none;
+}
+
 .head-actions {
   display: flex;
   gap: var(--pt-space-2);
   align-items: center;
+  margin-left: auto;
+}
+
+/* ---- Mobile (Figma "Phòngtốt for Renter" → Chat - Flows → "Tin nhắn") ----
+   Nằm trong khối gradient của <pt-conversation-list> (slot head): [‹] — "Tin nhắn" (giữa) — [nút phụ]. */
+.head.mobile {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: var(--pt-space-2);
+  align-items: center;
+  min-height: 40px;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--pt-space-2)) var(--pt-space-4) 0;
+
+  h1 {
+    font-family: var(--pt-font-body);
+    font-size: 18px;
+    font-weight: var(--pt-fw-bold);
+    line-height: 20px;
+    text-align: center;
+    color: var(--pt-on-accent);
+  }
+
+  .head-actions {
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+
+  .back {
+    width: 40px;
+    height: 40px;
+    margin-left: 0;
+    border-radius: var(--pt-radius-button-lg);
+    backdrop-filter: blur(2px);
+  }
+
+  .compose {
+    width: 40px;
+    height: 40px;
+    color: var(--pt-on-accent);
+    background: none;
+  }
+
+  .tpl-btn {
+    height: 32px;
+    border-color: var(--pt-on-accent);
+    color: var(--pt-on-accent);
+    background: none;
+  }
 }
 
 /* Nút có chữ "Mẫu tin" (môi giới / chủ nhà) — biểu tượng trơn trước đây khó nhận ra. */

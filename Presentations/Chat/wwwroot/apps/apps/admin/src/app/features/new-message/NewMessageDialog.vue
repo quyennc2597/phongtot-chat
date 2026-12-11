@@ -288,7 +288,7 @@ function search(appType: TargetType, q: string): void {
                 <strong>{{ p.displayName }}</strong>
                 <small v-if="p.description">{{ p.description }}</small>
               </span>
-              <span v-if="p.phoneMasked" class="phone">{{ p.phoneMasked }}</span>
+              <span v-if="p.phone || p.phoneMasked" class="phone">{{ p.phone ?? p.phoneMasked }}</span>
             </button>
           </li>
           <li v-if="results.length === 0" class="empty">{{ searching ? 'Đang tìm…' : 'Không tìm thấy người phù hợp.' }}</li>

@@ -340,7 +340,7 @@ input {
   padding: 0 var(--pt-space-3);
   border: 1px solid var(--pt-border);
   border-radius: var(--pt-radius-input);
-  font-size: var(--pt-fs-body);
+  font-size: var(--pt-fs-input);
   color: var(--pt-ink);
   background: var(--pt-surface);
 }

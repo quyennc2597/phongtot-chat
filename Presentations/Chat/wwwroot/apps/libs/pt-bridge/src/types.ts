@@ -20,6 +20,11 @@ export type MediaKind = 'image' | 'video';
 export type FileKind = 'image' | 'video' | 'document';
 export type FileSavedTo = 'gallery' | 'files';
 export type FileErrorReason = 'permission_denied' | 'network' | 'expired_url' | 'storage_full' | 'unknown';
+/**
+ * Lý do `media:cancel`: `cancelled` = người dùng đóng picker không chọn; `upload_failed` = chọn rồi nhưng upload lỗi;
+ * `permission_denied` = không có quyền camera / thư viện; `unknown` = lỗi khác.
+ */
+export type MediaCancelReason = 'cancelled' | 'upload_failed' | 'permission_denied' | 'unknown';
 
 // ---------------------------------------------------------------- Native → Web
 
@@ -36,6 +41,11 @@ export interface ChatOpenMessage {
   targetUserId?: string;
   /** UserName môi giới (khách nhắn môi giới — ADR-0029). Ưu tiên hơn môi giới của phòng; sai / không có → Phòng Tốt Hỗ trợ. */
   targetUserName?: string;
+  /**
+   * Số điện thoại môi giới (v5 — app gửi từ màn phòng / tòa nhà). Server tra pfr-api ra đúng một tài khoản môi giới;
+   * không thấy → Phòng Tốt Hỗ trợ. Dùng khi app không có UserName; có `targetUserName` / `targetUserId` thì hai trường đó được ưu tiên.
+   */
+  targetPhone?: string;
 }
 
 export interface MediaPickedMessage {
@@ -44,6 +54,22 @@ export interface MediaPickedMessage {
   key: string;
   kind: MediaKind;
   thumbKey?: string;
+}
+
+/**
+ * Kết thúc lượt `media:pick` mà KHÔNG còn ảnh nào gửi tiếp (bổ sung 08/12/2026, BRIDGE_VERSION 4, tương thích ngược):
+ *  - người dùng mở picker rồi huỷ (`reason: 'cancelled'`),
+ *  - upload lỗi (`upload_failed`) — có thể gửi SAU vài `media:picked` thành công (web giữ các ảnh đã upload),
+ *  - không có quyền (`permission_denied`).
+ * Native PHẢI gửi đúng một `media:cancel` khi lượt chọn kết thúc mà chưa đủ `max` ảnh vì một trong các lý do trên;
+ * nếu tất cả ảnh đã upload xong thì KHÔNG cần gửi (web tự kết thúc sau `mediaIdleMs`).
+ */
+export interface MediaCancelMessage {
+  type: 'media:cancel';
+  kind?: MediaKind;
+  reason?: MediaCancelReason;
+  /** Thông báo ngắn cho người dùng (tuỳ chọn, ≤ 200 ký tự). Web có câu mặc định theo `reason`. */
+  message?: string;
 }
 
 export interface LocationResultMessage {
@@ -84,6 +110,7 @@ export type NativeToWeb =
   | AuthTokenMessage
   | ChatOpenMessage
   | MediaPickedMessage
+  | MediaCancelMessage
   | LocationResultMessage
   | FileProgressMessage
   | FileDoneMessage
@@ -131,6 +158,15 @@ export interface NavRoomMessage {
   type: 'nav:room';
   roomId: string;
   buildingId?: string;
+}
+
+/**
+ * Mở màn Chi tiết tòa nhà NATIVE (bổ sung 08/12/2026, BRIDGE_VERSION 4).
+ * Web gửi khi người dùng bấm link tòa nhà (tin "Khách đang xem", thẻ tòa nhà) trong WebView — thay vì mở trang phongtot.com.
+ */
+export interface NavBuildingMessage {
+  type: 'nav:building';
+  buildingId: string;
 }
 
 /** Mở màn phiếu cọc / thanh toán NATIVE. */
@@ -184,6 +220,7 @@ export type WebToNative =
   | LocationRequestMessage
   | UnreadCountMessage
   | NavRoomMessage
+  | NavBuildingMessage
   | NavDepositMessage
   | NavCallMessage
   | NavBackMessage
@@ -205,6 +242,7 @@ export const NATIVE_TO_WEB_TYPES: readonly NativeToWebType[] = [
   'auth:token',
   'chat:open',
   'media:picked',
+  'media:cancel',
   'location:result',
   'file:progress',
   'file:done',
@@ -219,6 +257,7 @@ export const WEB_TO_NATIVE_TYPES: readonly WebToNativeType[] = [
   'location:request',
   'unread:count',
   'nav:room',
+  'nav:building',
   'nav:deposit',
   'nav:call',
   'nav:back',
@@ -227,6 +266,8 @@ export const WEB_TO_NATIVE_TYPES: readonly WebToNativeType[] = [
   'file:open',
   'file:share',
 ];
+
+export const MEDIA_CANCEL_REASONS: readonly MediaCancelReason[] = ['cancelled', 'upload_failed', 'permission_denied', 'unknown'];
 
 export const FILE_ERROR_REASONS: readonly FileErrorReason[] = ['permission_denied', 'network', 'expired_url', 'storage_full', 'unknown'];
 

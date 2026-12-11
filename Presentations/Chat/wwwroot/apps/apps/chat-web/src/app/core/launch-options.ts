@@ -71,7 +71,7 @@ export function readLaunchOptions(fallbackApp: string | null = null): LaunchOpti
   const buildingId = roomId === null && ID_PATTERN.test(building) ? building : null;
   // Chỉ khách nhắn môi giới mới dùng `broker`; chỉ lấy mã — tên / ảnh môi giới luôn lấy từ server.
   const broker = readParam('broker')?.trim() ?? '';
-  const brokerUserName = appKey === 'customer' && USERNAME_PATTERN.test(broker) ? broker : null;
-  const pageUrl = appKey === 'customer' ? readPageUrl(readParam('page')) : null;
+  const brokerUserName = (appKey === 'customer' || appKey === 'host') && USERNAME_PATTERN.test(broker) ? broker : null;
+  const pageUrl = readPageUrl(readParam('page'));
   return { appKey, embedded, roomId, buildingId, brokerUserName, pageUrl };
 }

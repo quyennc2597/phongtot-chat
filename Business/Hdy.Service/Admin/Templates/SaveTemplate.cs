@@ -13,11 +13,11 @@ public sealed class SaveTemplateValidator : AbstractValidator<SaveTemplateComman
     {
         RuleFor(x => x.Title).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Body).NotEmpty().MaximumLength(2000);
-        RuleFor(x => x.TargetAppTypeId).Must(t => t is null or AppType.Customer or AppType.Broker or AppType.Host)
+        RuleFor(x => x.TargetAppTypeId).Must(t => t is null || RoleProfiles.IsEndUser(t))
             .When(x => x.TypeId != TemplateKind.Greeting)
             .WithMessage("Loại người nhận không hợp lệ.");
         // Lời chào mặc định: bên CHÀO là Phòng Tốt Hỗ trợ (Admin), môi giới hoặc chủ nhà.
-        RuleFor(x => x.TargetAppTypeId).Must(t => t is AppType.Admin or AppType.Broker or AppType.Host)
+        RuleFor(x => x.TargetAppTypeId).Must(t => t == AppType.Admin || (t is { } a && RoleProfiles.Find(a)?.HasGreeting == true))
             .When(x => x.TypeId == TemplateKind.Greeting)
             .WithMessage("Chọn lời chào của Phòng Tốt Hỗ trợ, môi giới hoặc chủ nhà.");
         RuleFor(x => x.Body).MaximumLength(500).When(x => x.TypeId == TemplateKind.Greeting).WithMessage("Lời chào tối đa 500 ký tự.");

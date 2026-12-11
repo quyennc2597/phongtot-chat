@@ -42,10 +42,12 @@ public sealed class PfrUserDirectory(PfrApiClient client, IMemoryCache cache, IO
         if (!string.IsNullOrWhiteSpace(userName))
         {
             var data = await client.GetDataAsync($"/User/GetProfile?userName={Uri.EscapeDataString(userName)}", ct);
-            if (data is { ValueKind: JsonValueKind.Object } obj)
+            // Chỉ nhận đúng tài khoản được hỏi: có API (vd. api.phongtot.com) bỏ qua userName và trả hồ sơ của CHÍNH người gọi.
+            // pfr-api (pfr.phongtot.com) hiện KHÔNG trả Id trong GetProfile → UserId để rỗng, ParticipantResolver dùng UserName.
+            if (data is { ValueKind: JsonValueKind.Object } obj
+                && string.Equals(PfrJson.GetString(obj, "UserName"), userName.Trim(), StringComparison.OrdinalIgnoreCase))
             {
-                // Chỉ có UserName (#18): bắt buộc pfr-api trả Id để làm UserId (nameid).
-                profile = PfrJson.GetString(obj, "Id") is null && string.IsNullOrWhiteSpace(userId) ? null : Map(obj, userId ?? string.Empty, null);
+                profile = Map(obj, userId ?? string.Empty, null);
             }
         }
         else
@@ -69,7 +71,9 @@ public sealed class PfrUserDirectory(PfrApiClient client, IMemoryCache cache, IO
     {
         var take = Math.Clamp(limit, 1, 25);
         var cacheKey = string.Create(CultureInfo.InvariantCulture, $"pfr:search:{(byte)appType}:{take}:{keyword.ToUpperInvariant()}");
-        if (cache.TryGetValue(cacheKey, out IReadOnlyList<UserProfile>? cached) && cached is not null)
+        // Gọi bằng token người dùng (không có ServiceToken): pfr-api lọc SearchUser theo quyền người gọi → không dùng chung cache.
+        var shared = !string.IsNullOrWhiteSpace(options.Value.ServiceToken);
+        if (shared && cache.TryGetValue(cacheKey, out IReadOnlyList<UserProfile>? cached) && cached is not null)
         {
             return cached;
         }
@@ -85,7 +89,11 @@ public sealed class PfrUserDirectory(PfrApiClient client, IMemoryCache cache, IO
             .Where(p => p.Apps.Contains(appType))
             .Take(take)
             .ToList();
-        cache.Set(cacheKey, (IReadOnlyList<UserProfile>)result, TimeSpan.FromMinutes(1));
+        if (shared)
+        {
+            cache.Set(cacheKey, (IReadOnlyList<UserProfile>)result, TimeSpan.FromMinutes(1));
+        }
+
         return result;
     }
 

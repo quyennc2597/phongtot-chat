@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
- * Bong bóng tin (text, ảnh, video, tệp, vị trí, tin bị ẩn).
+ * Bong bóng tin (text, ảnh, video, tệp, vị trí, ghi nhận bấm gọi, tin bị ẩn).
  * - Người khác: nền trắng có viền, bo `16 16 16 4`; của mình: nền teal-50, căn phải, bo `16 16 4 16`.
  * - Lưới ảnh 2 cột (mobile) / 3 cột (web); ô cuối "+N" phủ nền tối 55%.
  * - Video: nút play, thời lượng, thanh tiến trình upload ở cạnh dưới ("Đang tải lên 68%").
  * - Trạng thái: "Đang gửi…", "Gửi lỗi – Thử lại", "16:41 · Đã xem".
  */
 import { computed } from 'vue';
+import tickDouble from '../assets/renter/tick-double.svg';
 import PtAvatar from '../avatar/PtAvatar.vue';
 import PtIcon from '../icon/PtIcon.vue';
 import type { ImageTileView, MessageView } from '../models/view-models';
@@ -43,14 +44,24 @@ const canReply = computed(() => {
   const m = props.message;
   return props.replyable && m.messageId > 0 && m.state === 'sent' && m.kind !== 'system' && m.kind !== 'hidden';
 });
-const visibleTiles = computed<ImageTileView[]>(() => props.message.images.slice(0, Math.max(1, props.gridColumns)));
-const overflow = computed(() => props.message.images.length - visibleTiles.value.length);
-const gridTemplate = computed(() => `repeat(${Math.min(visibleTiles.value.length, props.gridColumns)}, 1fr)`);
+/** Hiện TẤT CẢ ảnh (không gộp "+N"): lưới `gridColumns` cột, tự xuống hàng. */
+const visibleTiles = computed<ImageTileView[]>(() => props.message.images);
+/**
+ * Tin chữ đã gửi: giờ (+ tick đã xem) nằm TRONG bong bóng — chỉ hiện ở mobile (`.pt-mobile`, Figma "Chat tư vấn"),
+ * web / admin vẫn dùng dòng giờ bên dưới.
+ */
+const inlineMeta = computed(() => {
+  const k = props.message.kind;
+  return (
+    props.message.state === 'sent' && k !== 'images' && k !== 'video' && k !== 'file' && k !== 'location' && k !== 'call' && k !== 'hidden'
+  );
+});
+const gridTemplate = computed(() => `repeat(${Math.max(1, Math.min(visibleTiles.value.length, props.gridColumns))}, 1fr)`);
 </script>
 
 <template>
   <component :is="'pt-message-bubble'">
-    <div class="wrap" :class="{ mine: message.mine }">
+    <div class="wrap" :class="{ mine: message.mine, 'inline-meta': inlineMeta }">
       <p v-if="message.senderName" class="sender">
         <span>{{ message.senderName }}</span>
         <template v-if="message.senderRoleLabel">
@@ -93,7 +104,6 @@ const gridTemplate = computed(() => `repeat(${Math.min(visibleTiles.value.length
           >
             <img v-if="tile.url" :src="tile.url" alt="" loading="lazy" />
             <span v-else class="ph" aria-hidden="true">[{{ tile.alt }}]</span>
-            <span v-if="i === visibleTiles.length - 1 && overflow > 0" class="more">+{{ overflow }}</span>
           </button>
           <span
             v-if="message.uploadProgress !== null"
@@ -145,8 +155,18 @@ const gridTemplate = computed(() => `repeat(${Math.min(visibleTiles.value.length
           <PtIcon name="map-pin" :size="18" />
           <span>{{ message.location?.label }}</span>
         </button>
+        <div v-else-if="message.kind === 'call'" class="bubble call" role="note">
+          <span class="call-ic"><PtIcon name="phone" :size="18" /></span>
+          <span>{{ message.text }}</span>
+        </div>
         <div v-else-if="message.kind === 'hidden'" class="bubble hidden">{{ message.text }}</div>
-        <div v-else class="bubble">{{ message.text }}</div>
+        <div v-else class="bubble">
+          <span>{{ message.text }}</span>
+          <span v-if="inlineMeta" class="in-meta">
+            <span>{{ message.time }}</span>
+            <img v-if="message.mine && message.seen" :src="tickDouble" alt="Đã xem" width="15" height="15" />
+          </span>
+        </div>
         <button
           v-if="canReply"
           type="button"
@@ -319,6 +339,46 @@ pt-message-bubble {
   background: var(--pt-teal-50);
 }
 
+/* Giờ trong bong bóng: chỉ mobile (xem `inlineMeta`). */
+.in-meta {
+  display: none;
+}
+
+/* ---- mobile (Figma "Phòngtốt for Renter" → "Chat tư vấn - Chi tiết") ---- */
+.pt-mobile .line {
+  max-width: min(74%, 560px);
+}
+
+.pt-mobile .bubble {
+  padding: var(--pt-space-3);
+  border: 0;
+  border-radius: 0 var(--pt-space-2) var(--pt-space-2);
+  color: var(--pt-m-text);
+  background: var(--pt-surface);
+}
+
+.pt-mobile .mine .bubble {
+  border-radius: var(--pt-space-2) var(--pt-space-2) 0;
+  color: var(--pt-ink);
+  background: var(--pt-m-bubble-mine);
+}
+
+.pt-mobile .in-meta {
+  display: inline-flex;
+  float: right;
+  gap: var(--pt-space-1);
+  align-items: center;
+  margin: 6px 0 -4px var(--pt-space-2);
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--pt-m-text-extra);
+}
+
+.pt-mobile .inline-meta > .meta {
+  display: none;
+}
+
 .bubble.hidden {
   font-style: italic;
   color: var(--pt-muted);
@@ -352,18 +412,6 @@ pt-message-bubble {
 .ph {
   font-size: var(--pt-fs-time);
   color: var(--pt-muted);
-}
-
-.more {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-  font-weight: var(--pt-fw-bold);
-  color: var(--pt-on-accent);
-  background: var(--pt-overlay-55);
 }
 
 .video {
@@ -430,6 +478,16 @@ pt-message-bubble {
   gap: var(--pt-space-2);
   align-items: center;
   text-align: left;
+}
+
+.call {
+  display: flex;
+  gap: var(--pt-space-2);
+  align-items: center;
+}
+
+.call-ic {
+  display: inline-flex;
 }
 
 .fname {

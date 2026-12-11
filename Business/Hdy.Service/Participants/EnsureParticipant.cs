@@ -29,6 +29,17 @@ public sealed partial class ParticipantService
         }
 
         var participant = await participants.FindByUserAsync(command.UserId, command.AppTypeId, ct);
+        if (participant is null && !string.IsNullOrWhiteSpace(command.UserName))
+        {
+            // Đã có người nhắn tới tài khoản này khi chỉ biết UserName (UserId tạm "un:…") → gắn Id thật, giữ nguyên hội thoại.
+            var pending = await participants.FindByUserAsync(ChatParticipant.PendingUserId(command.UserName), command.AppTypeId, ct);
+            if (pending is not null && pending.LinkUserId(command.UserId))
+            {
+                await unitOfWork.SaveChangesAsync(ct);
+                participant = pending;
+            }
+        }
+
         var displayName = command.DisplayName;
         if (participant is null && string.IsNullOrWhiteSpace(displayName))
         {
@@ -61,6 +72,17 @@ public sealed partial class ParticipantService
             if (changed || participant.LastSeenAt is null || clock.UtcNow - participant.LastSeenAt.Value > TimeSpan.FromMinutes(5))
             {
                 participant.Touch(clock.UtcNow);
+                await unitOfWork.SaveChangesAsync(ct);
+            }
+        }
+
+        // Token không có số điện thoại (claim phone_number / mobile rỗng) và DB chưa có → lấy từ hồ sơ pfr-api
+        // để người chat cùng thấy số / bấm gọi được. Lỗi pfr-api không chặn đăng nhập chat.
+        if (participant.Phone is null && string.IsNullOrWhiteSpace(command.Phone) && !string.IsNullOrWhiteSpace(command.UserName))
+        {
+            var profile = await directory.GetProfileAsync(command.UserId, command.UserName, ct);
+            if (participant.UpdateProfile(null, null, null, profile?.Phone))
+            {
                 await unitOfWork.SaveChangesAsync(ct);
             }
         }

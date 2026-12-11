@@ -73,6 +73,7 @@ pt-conversation-page {
     border: 0;
     border-radius: var(--pt-radius-button);
     text-align: left;
+    color: var(--pt-ink); /* menu nằm trong header mobile chữ trắng: không kế thừa màu đó */
     background: none;
   }
 
@@ -91,9 +92,26 @@ pt-conversation-page {
 }
 
 .pinned {
-  flex: none;
-  padding: var(--pt-space-3) var(--pt-space-3) 0;
-  background: var(--pt-bg);
+  padding: var(--pt-space-4) var(--pt-space-4) 0;
+}
+
+/* ---- Mobile (Figma "Chat tư vấn - Chi tiết") ---- */
+.actions.on-head {
+  gap: 0;
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--pt-radius-button-lg);
+    color: var(--pt-on-accent);
+    backdrop-filter: blur(2px);
+  }
+}
+
+@media (width < 1024px) {
+  .chat {
+    background: var(--pt-m-bg);
+  }
 }
 
 .notice {
@@ -151,6 +169,28 @@ pt-conversation-page {
     top: var(--pt-space-2);
     right: var(--pt-space-2);
     z-index: 1;
+  }
+
+  .back {
+    position: absolute;
+    top: var(--pt-space-2);
+    left: var(--pt-space-2);
+    z-index: 1;
+  }
+}
+
+/* Mobile: thông tin cuộc trò chuyện là màn đầy đủ (như một màn mới), về bằng nút ‹. */
+.drawer--mobile {
+  left: 0;
+  width: 100vw;
+  padding-top: calc(env(safe-area-inset-top, 0px) + var(--pt-touch) + var(--pt-space-2));
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  box-shadow: none;
+
+  /* Trong app: chừa tai thỏ / thanh trạng thái giống header màn hội thoại. */
+  .back,
+  .close {
+    top: calc(env(safe-area-inset-top, 0px) + var(--pt-space-2));
   }
 }
 

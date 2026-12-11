@@ -5,6 +5,7 @@
  * Dữ liệu dựng bằng `toConversationHeaderView` (chat-core). Nút thao tác bên phải do trang đặt vào slot mặc định.
  */
 import { computed } from 'vue';
+import renterArrowLeft from '../assets/renter/arrow-left.svg';
 import PtAvatar from '../avatar/PtAvatar.vue';
 import PtIcon from '../icon/PtIcon.vue';
 import type { ConversationHeaderView } from '../models/view-models';
@@ -26,22 +27,32 @@ const props = withDefaults(
 const emit = defineEmits<{ back: [] }>();
 
 const admin = computed(() => props.variant === 'admin');
-const avatarSize = computed(() => (props.variant === 'web' ? 44 : 40));
+const mobile = computed(() => props.variant === 'mobile');
+const avatarSize = computed(() => (props.variant === 'web' ? 44 : mobile.value ? 36 : 40));
 </script>
 
 <template>
   <component :is="'pt-conversation-header'" :class="variant">
     <button v-if="showBack" type="button" class="back" :aria-label="backLabel" @click="emit('back')">
-      <PtIcon name="chevron-left" />
+      <img v-if="mobile" :src="renterArrowLeft" alt="" width="24" height="24" />
+      <PtIcon v-else name="chevron-left" />
     </button>
-    <PtAvatar :initials="view.initials" :url="view.avatarUrl" :size="avatarSize" :role="view.role" :admin="admin" />
+    <PtAvatar
+      :initials="view.initials"
+      :url="view.avatarUrl"
+      :size="avatarSize"
+      :role="view.role"
+      :admin="admin"
+      :online="mobile && view.online"
+      online-tone="teal"
+    />
     <div class="who">
       <h2 class="name-line">
         <span :id="titleId" class="name">{{ view.title }}</span>
         <PtRoleTag v-if="view.roleLabel" class="tag" :role="view.role" :label="view.roleLabel" :admin="admin" />
       </h2>
       <p v-if="view.subtitle" class="presence">
-        <span v-if="view.online" class="dot" aria-hidden="true"></span>
+        <span v-if="view.online && !mobile" class="dot" aria-hidden="true"></span>
         {{ view.subtitle }}
       </p>
     </div>
@@ -110,6 +121,36 @@ pt-conversation-header {
   margin-right: 6px;
   border-radius: 50%;
   background: var(--pt-online);
+}
+
+/* ---- mobile (Figma "Phòngtốt for Renter" → Chat - Flows → "Chat tư vấn - Chi tiết") ----
+   Nền gradient, chữ trắng; nút thao tác (gọi...) do trang đặt vào slot cũng màu trắng. */
+pt-conversation-header.mobile {
+  gap: 6px;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--pt-space-2)) var(--pt-space-4) var(--pt-space-3);
+  border-bottom: 0;
+  color: var(--pt-on-accent);
+  background: var(--pt-m-head-conv);
+}
+
+pt-conversation-header.mobile .back {
+  width: 40px;
+  height: 40px;
+  margin-right: -6px; /* Figma: nút ‹ sát avatar */
+  border-radius: var(--pt-radius-button-lg);
+  backdrop-filter: blur(2px);
+}
+
+pt-conversation-header.mobile .name-line {
+  font-size: 16px;
+  font-weight: var(--pt-fw-medium);
+  line-height: 1.5;
+}
+
+pt-conversation-header.mobile .presence {
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--pt-on-accent);
 }
 
 /* ---- web desktop (WebChat.png) ---- */

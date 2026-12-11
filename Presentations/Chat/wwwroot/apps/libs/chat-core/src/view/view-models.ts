@@ -53,6 +53,9 @@ export interface RoomCardView {
   roomId: string;
   buildingId: string | null;
   title: string;
+  /** Tên tòa nhà / tên phòng tách riêng (thẻ bố cục `detail` — Figma mobile). Không có → chỉ dùng `title`. */
+  buildingName?: string;
+  roomTitle?: string | null;
   address: string;
   price: string;
   availability: string;
@@ -87,7 +90,7 @@ export interface LocationView {
   lng: number;
 }
 
-export type MessageKind = 'text' | 'images' | 'video' | 'file' | 'location' | 'room' | 'appointment' | 'deposit' | 'system' | 'hidden';
+export type MessageKind = 'text' | 'images' | 'video' | 'file' | 'location' | 'room' | 'appointment' | 'deposit' | 'call' | 'system' | 'hidden';
 
 export interface MessageView {
   /** clientMsgId của tin đầu tiên trong nhóm. */

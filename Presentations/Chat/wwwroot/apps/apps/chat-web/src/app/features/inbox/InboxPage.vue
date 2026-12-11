@@ -9,8 +9,8 @@ import { computed } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import {
   AppType,
+  BridgeFacade,
   ContextType,
-  type ConversationFilterKey,
   ConversationStore,
   TemplateStore,
   inject,
@@ -18,21 +18,16 @@ import {
   toConversationItemView,
   webAccountView,
 } from '@phongtot/chat-core';
-import { type ConversationItemView, type ConversationListChip, PtAccountMenu, PtConversationList, PtIcon } from '@phongtot/chat-ui';
+import { type ConversationItemView, PtAccountMenu, PtConversationList, PtIcon, renterArrowLeft } from '@phongtot/chat-ui';
 import { LAUNCH_OPTIONS_TOKEN } from '../../core/launch-token';
 import { LayoutService } from '../../core/layout.service';
-
-const FILTERS: readonly { key: ConversationFilterKey; label: string }[] = [
-  { key: 'all', label: 'Tất cả' },
-  { key: 'unread', label: 'Chưa đọc' },
-  { key: 'support', label: 'Hỗ trợ' },
-];
 
 const store = inject(ConversationStore);
 const templateStore = inject(TemplateStore);
 const router = useRouter();
 const route = useRoute();
 const layout = inject(LayoutService);
+const bridge = inject(BridgeFacade);
 
 /** Đang mở hội thoại con (`#/c/:id`). */
 const hasChild = computed(() => route.matched.length > 1);
@@ -40,22 +35,16 @@ const isCustomer = inject(LAUNCH_OPTIONS_TOKEN).appKey === 'customer';
 /** Menu tài khoản (tên + Đăng xuất): chỉ khi đăng nhập bằng màn đăng nhập web (WebView / trang host tự quản lý phiên). */
 const account = webAccountView();
 const desktop = computed(() => layout.desktop());
+/** Trong app (WebView): nút ‹ ở Danh sách tin nhắn → `nav:back` để app rời màn chat. Web thường không có nút này. */
+const showBack = computed(() => bridge.inWebView());
 
 const items = computed<ConversationItemView[]>(() => {
   const now = new Date();
   return store.visible().map((c) => toConversationItemView(c, { now }));
 });
 
-const chips = computed<ConversationListChip[]>(() =>
-  FILTERS.map((f) => (f.key === 'unread' ? { ...f, badge: store.unreadConversations() } : f)),
-);
-
 function setKeyword(value: string): void {
   store.setKeyword(value);
-}
-
-function setFilter(key: string): void {
-  store.setFilter(key as ConversationFilterKey);
 }
 
 function reload(): void {
@@ -68,6 +57,10 @@ function loadMore(): void {
 
 function openTemplates(): void {
   void router.push({ name: 'my-templates' });
+}
+
+function back(): void {
+  bridge.back();
 }
 
 function logout(): void {
@@ -92,49 +85,55 @@ async function compose(): Promise<void> {
 <template>
   <component :is="'pt-inbox-page'">
     <section class="list" :aria-hidden="hasChild && !desktop ? 'true' : undefined" aria-labelledby="inbox-title">
-      <header class="head">
-        <h1 id="inbox-title">Tin nhắn</h1>
-        <div class="head-actions">
-          <button
-            v-if="templateStore.canManage()"
-            type="button"
-            class="tpl-btn"
-            title="Cài đặt mẫu tin trả lời nhanh"
-            @click="openTemplates()"
-          >
-            <PtIcon name="layers" :size="18" />
-            <span>Mẫu tin</span>
-          </button>
-          <button type="button" class="compose" aria-label="Nhắn Phòng Tốt Hỗ trợ" title="Nhắn Phòng Tốt Hỗ trợ" @click="compose()">
-            <PtIcon name="compose" :size="22" />
-          </button>
-          <PtAccountMenu
-            v-if="account && !desktop"
-            :compact="true"
-            :name="account.name"
-            :initials="account.initials"
-            :subtitle="account.subtitle"
-            @logout="logout()"
-          />
-        </div>
-      </header>
-
       <PtConversationList
         :items="items"
         :selected-id="store.selectedId()"
         :variant="desktop ? 'web' : 'mobile'"
         :keyword="store.keyword()"
-        :chips="desktop ? [] : chips"
-        :active-chip="store.filter()"
+        :search-placeholder="desktop ? undefined : 'Tìm kiếm...'"
         :loading="store.loading()"
         :error="store.error()"
         @keyword-change="setKeyword($event)"
         @search-settled="reload()"
-        @chip-change="setFilter($event)"
         @select-item="open($event)"
         @near-end="loadMore()"
         @retry="reload()"
       >
+        <!-- Mobile (Figma "Tin nhắn"): header cùng khối gradient với ô tìm kiếm -->
+        <template #head>
+          <header class="head" :class="{ mobile: !desktop }">
+            <div class="head-title">
+              <button v-if="showBack" type="button" class="back" aria-label="Quay lại" @click="back()">
+                <img v-if="!desktop" :src="renterArrowLeft" alt="" width="24" height="24" />
+                <PtIcon v-else name="chevron-left" />
+              </button>
+            </div>
+            <h1 id="inbox-title">Tin nhắn</h1>
+            <div class="head-actions">
+              <button
+                v-if="templateStore.canManage()"
+                type="button"
+                class="tpl-btn"
+                title="Cài đặt mẫu tin trả lời nhanh"
+                @click="openTemplates()"
+              >
+                <PtIcon name="layers" :size="18" />
+                <span>Mẫu tin</span>
+              </button>
+              <button type="button" class="compose" aria-label="Nhắn Phòng Tốt Hỗ trợ" title="Nhắn Phòng Tốt Hỗ trợ" @click="compose()">
+                <PtIcon name="compose" :size="22" />
+              </button>
+              <PtAccountMenu
+                v-if="account && !desktop"
+                :compact="true"
+                :name="account.name"
+                :initials="account.initials"
+                :subtitle="account.subtitle"
+                @logout="logout()"
+              />
+            </div>
+          </header>
+        </template>
         <template #listEmpty>
           <div class="empty-cta">
             <button type="button" class="pt-btn pt-btn--primary" @click="compose()">Nhắn Phòng Tốt Hỗ trợ</button>

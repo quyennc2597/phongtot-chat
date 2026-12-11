@@ -38,6 +38,13 @@ select {
   color: inherit;
 }
 
+/* Mọi ô nhập tối thiểu --pt-fs-input (16px trên mobile) để iOS không tự phóng to khi gõ. */
+input,
+textarea,
+select {
+  font-size: var(--pt-fs-input);
+}
+
 button {
   cursor: pointer;
 }

@@ -64,7 +64,7 @@ public sealed class MyTemplateService(
 
     public const int MaxGreetingLength = 500;
 
-    private static bool CanManage(Actor actor) => actor.AppTypeId is AppType.Broker or AppType.Host;
+    private static bool CanManage(Actor actor) => actor.Profile?.ManagesOwnTemplates == true;
 
     public async Task<Result<MyTemplatesDto>> GetAsync(Actor actor, CancellationToken ct)
     {

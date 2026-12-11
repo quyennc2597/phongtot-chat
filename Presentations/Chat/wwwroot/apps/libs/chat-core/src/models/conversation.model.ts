@@ -7,6 +7,8 @@ export interface CounterpartDto {
   avatarUrl?: string | null;
   appTypeId: AppType;
   phoneMasked?: string | null;
+  /** Số đầy đủ — chỉ server trả cho admin. */
+  phone?: string | null;
   isOnline: boolean;
   userId?: string | null;
 }
@@ -82,7 +84,11 @@ export interface StartConversationRequest {
   targetUserId?: string | null;
   /** UserName pfr-api của người nhận (vd. môi giới do trang phongtot.com gửi — ADR-0029); server tự tra UserId + kiểm tra vai trò. */
   targetUserName?: string | null;
+  /** Số điện thoại người nhận (môi giới do app gửi); server tra pfr-api, ưu tiên thấp hơn targetUserName / targetUserId. */
+  targetPhone?: string | null;
   targetAppTypeId?: AppType | null;
   contextTypeId: ContextType;
   contextId?: string | null;
+  /** D-051: đang chạy trong WebView app — server quyết định dự phòng (khách không có môi giới phù hợp → chủ nhà của phòng). */
+  inApp?: boolean;
 }

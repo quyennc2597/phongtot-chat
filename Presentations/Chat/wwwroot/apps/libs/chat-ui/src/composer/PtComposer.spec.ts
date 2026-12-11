@@ -49,13 +49,26 @@ describe('PtComposer', () => {
     expect(w.emitted('cancelReply')).toHaveLength(2);
   });
 
-  it('nativePicker: bấm ảnh phát requestImage; mobile có nút "+"', async () => {
+  it('mobile (Figma): nút "+" chọn ảnh, không có nút ảnh riêng / đính kèm', async () => {
     const w = mount(PtComposer, { props: { nativePicker: true } });
-    await w.get('button[aria-label="Gửi ảnh"]').trigger('click');
-    expect(w.emitted('requestImage')).toHaveLength(1);
     await w.get('button[aria-label="Thêm"]').trigger('click');
     expect(w.emitted('plus')).toHaveLength(1);
+    expect(w.find('button[aria-label="Gửi ảnh"]').exists()).toBe(false);
     expect(w.find('button[aria-label="Đính kèm tệp"]').exists()).toBe(false);
+  });
+
+  it('nativePicker không có nút "+" (hội thoại môi giới ↔ chủ nhà): bấm ảnh phát requestImage', async () => {
+    const w = mount(PtComposer, { props: { nativePicker: true, showPlus: false } });
+    await w.get('button[aria-label="Gửi ảnh"]').trigger('click');
+    expect(w.emitted('requestImage')).toHaveLength(1);
+  });
+
+  it('mobile: nút gửi chỉ hiện khi đã gõ', async () => {
+    const w = mount(PtComposer);
+    const hidden = (): boolean => (w.get('button[aria-label="Gửi"]').attributes('style') ?? '').includes('display: none');
+    expect(hidden()).toBe(true);
+    await w.get('textarea').setValue('Hi');
+    expect(hidden()).toBe(false);
   });
 
   it('disabled: không gửi', async () => {
