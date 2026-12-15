@@ -45,6 +45,28 @@ public sealed class PhongTotOptions
     /// </summary>
     public string[] PageHosts { get; set; } = ["phongtot.com", "www.phongtot.com"];
 
+    /// <summary>
+    /// true → push tin nhắn / thông báo hàng loạt qua pfr-api (<see cref="PushPath"/>): pfr giữ token FCM của từng app
+    /// (PFR/PFP/PFH) và gửi bằng project Firebase của app đó. false → chat tự gửi FCM (mục "Firebase").
+    /// </summary>
+    public bool UsePfrPush { get; set; }
+
+    /// <summary>Đường dẫn endpoint nội bộ của pfr-api nhận yêu cầu push.</summary>
+    public string PushPath { get; set; } = "/api/internal/chat-push";
+
+    /// <summary>
+    /// Endpoint nội bộ của pfr-api trả UserName chủ nhà theo roomId (<c>{ hostUserName }</c>), cần <see cref="InternalKey"/>.
+    /// Dùng khi phòng không có môi giới → mở chat với chủ nhà. Bỏ trống <see cref="InternalKey"/> → không gọi.
+    /// </summary>
+    public string RoomContactPath { get; set; } = "/api/internal/chat-room-contact";
+
+    /// <summary>
+    /// Khóa máy-với-máy gửi trong header <c>X-Internal-Key</c> khi gọi <see cref="PushPath"/> và <see cref="RoomContactPath"/>
+    /// (≥ 32 ký tự, trùng <c>ChatPush:InternalKey</c> của pfr-api). Push có thể dùng <see cref="ServiceToken"/> thay thế.
+    /// Đặt trong appsettings.Production.json trên server, không commit.
+    /// </summary>
+    public string InternalKey { get; set; } = string.Empty;
+
     public int TimeoutSeconds { get; set; } = 10;
 
     public int CacheMinutes { get; set; } = 5;
@@ -58,12 +80,25 @@ public sealed class PhongTotOptions
 public sealed partial class PfrApiClient(HttpClient http, ILogger<PfrApiClient> logger)
 {
     /// <summary>GET và trả phần <c>Data</c> (hoặc cả body nếu không phải ReturnResult, vd. mảng của Autocomplete).</summary>
-    public async Task<JsonElement?> GetDataAsync(string pathAndQuery, CancellationToken ct)
+    /// <param name="internalKey">Có → gửi header <c>X-Internal-Key</c> (endpoint nội bộ); chỉ gửi qua https hoặc localhost.</param>
+    public async Task<JsonElement?> GetDataAsync(string pathAndQuery, CancellationToken ct, string? internalKey = null)
     {
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, pathAndQuery);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            if (!string.IsNullOrWhiteSpace(internalKey))
+            {
+                if (http.BaseAddress is not { } baseUri
+                    || (!string.Equals(baseUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) && !baseUri.IsLoopback))
+                {
+                    LogKeyRefused(logger, Route(pathAndQuery));
+                    return null;
+                }
+
+                request.Headers.Add(PfrPushSender.KeyHeader, internalKey.Trim());
+            }
+
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!response.IsSuccessStatusCode)
             {
@@ -110,6 +145,9 @@ public sealed partial class PfrApiClient(HttpClient http, ILogger<PfrApiClient> 
 
     [LoggerMessage(EventId = 7002, Level = LogLevel.Warning, Message = "pfr-api {Route} lỗi")]
     private static partial void LogException(ILogger logger, Exception ex, string route);
+
+    [LoggerMessage(EventId = 7003, Level = LogLevel.Warning, Message = "Không gửi khóa nội bộ tới pfr-api {Route}: ApiBaseUrl không phải https")]
+    private static partial void LogKeyRefused(ILogger logger, string route);
 }
 
 /// <summary>Đọc JSON lỏng: tên thuộc tính không phân biệt hoa thường, số có thể là chuỗi.</summary>

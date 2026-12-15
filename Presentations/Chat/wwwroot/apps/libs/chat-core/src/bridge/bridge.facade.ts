@@ -3,6 +3,7 @@ import {
   onNativeMessage,
   postToNative,
   pt,
+  type ChatTargetAppType,
   type ChooseImageResult,
   type DownloadRequest,
   type DownloadResult,
@@ -23,6 +24,8 @@ export interface ChatOpenRequest {
   targetUserName?: string;
   /** Số điện thoại môi giới (chỉ từ native `chat:open`, KHÔNG đọc từ URL). */
   targetPhone?: string;
+  /** Vai trò người nhận do app chỉ định (chỉ từ native `chat:open`, v6). Không có → mặc định theo app. */
+  targetAppType?: ChatTargetAppType;
 }
 
 /** Tiến trình tải file phía native (theo id = attachmentId dạng chuỗi). */
@@ -57,6 +60,11 @@ export class BridgeFacade {
   readonly fileStates = signal<Readonly<Record<string, NativeFileState>>>({});
   /** App vừa quay lại foreground (để container gọi /sync). */
   readonly foregroundTick = signal(0);
+  /**
+   * App / tab đang hiện trên màn hình. Native báo `app:background` / `app:foreground`; web dùng `visibilitychange`.
+   * Dùng để server biết người dùng có đang thật sự xem chat không (quyết định có push hay không).
+   */
+  readonly appActive = signal(typeof document === 'undefined' || document.visibilityState !== 'hidden');
 
   constructor() {
     pt.configure({
@@ -65,15 +73,23 @@ export class BridgeFacade {
     });
     this.offNative = onNativeMessage(
       (msg) => this.handleNative(msg),
-      ['chat:open', 'file:progress', 'file:done', 'file:error', 'app:foreground'],
+      ['chat:open', 'file:progress', 'file:done', 'file:error', 'app:foreground', 'app:background'],
     );
+    if (typeof document !== 'undefined') {
+      const onVisibility = (): void => this.appActive.set(document.visibilityState !== 'hidden');
+      document.addEventListener('visibilitychange', onVisibility);
+      this.offVisibility = () => document.removeEventListener('visibilitychange', onVisibility);
+    }
   }
+
+  private offVisibility: () => void = () => undefined;
 
   private readonly offNative: () => void;
 
   /** Gỡ lắng nghe native (test / huỷ app). */
   dispose(): void {
     this.offNative();
+    this.offVisibility();
   }
 
   /** Token mới nhất (WebView: `auth:token`; web: phiên Phòng Tốt). */
@@ -165,6 +181,7 @@ export class BridgeFacade {
           targetUserId: msg.targetUserId,
           targetUserName: msg.targetUserName,
           targetPhone: msg.targetPhone,
+          targetAppType: msg.targetAppType,
         });
         break;
       case 'file:progress':
@@ -177,7 +194,11 @@ export class BridgeFacade {
         this.patchFile(msg.id, { error: msg.reason });
         break;
       case 'app:foreground':
+        this.appActive.set(true);
         this.foregroundTick.update((n) => n + 1);
+        break;
+      case 'app:background':
+        this.appActive.set(false);
         break;
       default:
         break;

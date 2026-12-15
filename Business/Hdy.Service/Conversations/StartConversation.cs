@@ -84,9 +84,14 @@ public sealed partial class ConversationService
         {
             // Vai trò có FallbackToSupport (khách): người nhận mặc định không có / không hợp lệ → dự phòng (chủ nhà trong app, rồi
             // Phòng Tốt Hỗ trợ) — không bị bỏ lại (ADR-0024, ADR-0029, D-051).
+            // Trong app, app chỉ định người nhận đúng vai trò InAppFallback (khách → chủ nhà theo targetUserName, D-055)
+            // → được mở trực tiếp như ngoại lệ D-051; tài khoản phải có vai trò đó (resolver kiểm tra).
+            var explicitInApp = command.InApp
+                && profile?.InAppFallback is { } inAppRole
+                && command.TargetAppTypeId == inAppRole;
             var canFallback = profile is { FallbackToSupport: true }
                 && command.TargetParticipantId is null
-                && (command.TargetAppTypeId is null || command.TargetAppTypeId == profile.DefaultTarget);
+                && (command.TargetAppTypeId is null || command.TargetAppTypeId == profile.DefaultTarget || explicitInApp);
 
             var targetRef = await BuildTargetAsync(actor, command, ct);
             Result<ChatParticipant> target = Error.NotFound("Phòng chưa có người phụ trách.");
@@ -101,7 +106,7 @@ public sealed partial class ConversationService
 
             if (target.IsSuccess)
             {
-                opened = await opener.OpenDirectAsync(sender, target.Value!, command.ContextTypeId, command.ContextId, inAppFallback: false, ct);
+                opened = await opener.OpenDirectAsync(sender, target.Value!, command.ContextTypeId, command.ContextId, inAppFallback: explicitInApp, ct);
                 if (!opened.IsSuccess && canFallback && string.Equals(opened.Error!.Code, "target_unavailable", StringComparison.Ordinal))
                 {
                     LogCustomerFallback(logger, TargetKind(command), opened.Error!.Code, opened.Error.Message);
@@ -154,22 +159,57 @@ public sealed partial class ConversationService
             }
         }
 
-        if (command.InApp && profile.InAppFallback is { } role && ContactOf(room, role) is { } contactRef)
+        if (profile.InAppFallback is { } role)
         {
-            var contact = await resolver.ResolveAsync(contactRef, ct);
-            if (contact.IsSuccess)
+            var skipped = await TryInAppFallbackAsync(sender, role, room, hasContext, command, ct);
+            if (skipped.Opened is { } opened)
             {
-                var opened = await opener.OpenDirectAsync(sender, contact.Value!, command.ContextTypeId, command.ContextId, inAppFallback: true, ct);
-                if (opened.IsSuccess)
-                {
-                    LogInAppFallback(logger, contact.Value!.AppTypeId);
-                    return opened;
-                }
+                LogInAppFallback(logger, role);
+                return opened;
             }
+
+            LogInAppFallbackSkipped(logger, role, skipped.Reason!);
         }
 
         return await opener.OpenSupportAsync(sender, command.ContextTypeId, command.ContextId, ct);
     }
+
+    /// <summary>Thử nhắn người phụ trách <paramref name="role"/> của phòng (D-051). Không được → lý do (không chứa dữ liệu cá nhân) để ghi log.</summary>
+    private async Task<(Result<Conversation>? Opened, string? Reason)> TryInAppFallbackAsync(
+        ChatParticipant sender, AppType role, RoomInfo? room, bool hasContext, StartConversationCommand command, CancellationToken ct)
+    {
+        if (!command.InApp)
+        {
+            return (null, "không chạy trong app (inApp=false)");
+        }
+
+        if (!hasContext)
+        {
+            return (null, "không có roomId / buildingId");
+        }
+
+        if (room is null)
+        {
+            return (null, "pfr-api không trả thông tin phòng");
+        }
+
+        if (ContactOf(room, role) is not { } contactRef)
+        {
+            return (null, "phòng không có người phụ trách vai trò này");
+        }
+
+        var contact = await resolver.ResolveAsync(contactRef, ct);
+        if (!contact.IsSuccess)
+        {
+            return (null, $"không tra được tài khoản ({contact.Error!.Code}: {contact.Error.Message})");
+        }
+
+        var opened = await opener.OpenDirectAsync(sender, contact.Value!, command.ContextTypeId, command.ContextId, inAppFallback: true, ct);
+        return opened.IsSuccess ? (opened, null) : (null, $"không mở được hội thoại ({opened.Error!.Code}: {opened.Error.Message})");
+    }
+
+    [LoggerMessage(EventId = 3103, Level = LogLevel.Warning, Message = "Không chuyển được sang người phụ trách vai trò {Role} của phòng: {Reason} → Phòng Tốt Hỗ trợ")]
+    private static partial void LogInAppFallbackSkipped(ILogger logger, AppType role, string reason);
 
     private async Task<RoomInfo?> GetContextRoomAsync(StartConversationCommand command, CancellationToken ct) =>
         command.ContextTypeId == ContextType.Building

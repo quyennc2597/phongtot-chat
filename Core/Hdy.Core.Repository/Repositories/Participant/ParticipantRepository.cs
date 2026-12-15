@@ -30,6 +30,9 @@ public interface IParticipantRepository
     /// <summary>Duyệt participant theo keyset (Id tăng dần) để gửi thông báo hàng loạt.</summary>
     Task<IReadOnlyList<long>> GetIdsByAppTypesAsync(IReadOnlyCollection<AppType> appTypes, long afterId, int take, CancellationToken ct);
 
+    /// <summary>Người nhận push qua pfr-api: UserName + app của các participant (bỏ người thiếu UserName / bị cấm).</summary>
+    Task<IReadOnlyList<PushTarget>> GetPushTargetsAsync(IReadOnlyCollection<long> ids, CancellationToken ct);
+
     /// <summary>Nhân viên hỗ trợ: admin (AppType 4) chưa bị cấm, kèm số hội thoại Hỗ trợ đang mở được giao (D-047).</summary>
     Task<IReadOnlyList<SupportStaffDto>> GetSupportStaffAsync(CancellationToken ct);
 }
@@ -114,6 +117,19 @@ public sealed class ParticipantRepositoryImpl(ChatDbContext db, SqlConnectionFac
         return rows.Select(r => new SupportStaffDto(r.Id, r.DisplayName, r.AvatarUrl, r.OpenAssigned)).ToList();
     }
 
+    public async Task<IReadOnlyList<PushTarget>> GetPushTargetsAsync(IReadOnlyCollection<long> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        return await Db.Participants.AsNoTracking()
+            .Where(p => ids.Contains(p.Id) && p.UserName != null && p.UserName != "" && p.StatusId != ParticipantStatus.Banned)
+            .Select(p => new PushTarget(p.UserName!, p.AppTypeId))
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<long>> GetIdsByAppTypesAsync(IReadOnlyCollection<AppType> appTypes, long afterId, int take, CancellationToken ct)
     {
         if (appTypes.Count == 0)
@@ -134,3 +150,6 @@ public sealed class ParticipantRepositoryImpl(ChatDbContext db, SqlConnectionFac
         return await QueryAsync<long>(sql, new { Take = Math.Clamp(take, 1, 5000), Types = types, After = afterId }, ct);
     }
 }
+
+/// <summary>Một người nhận push: tên đăng nhập pfr-api + app.</summary>
+public sealed record PushTarget(string UserName, AppType AppTypeId);

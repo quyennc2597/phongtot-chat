@@ -37,6 +37,12 @@ export class ChatSession {
       this.bridge.setUnreadBadge(this.conversationsStore.totalUnread());
     });
 
+    // Hội thoại đang mở + app đang hiện → báo server (đang xem thì không push; ẩn / chạy nền / ở màn khác thì push).
+    effect(() => {
+      const selected = this.conversationsStore.selectedId();
+      this.hub.setViewing(this.bridge.appActive() ? selected : null);
+    });
+
     // App quay lại foreground → lấy tin bị lỡ.
     effect(() => {
       if (this.bridge.foregroundTick() > 0) {

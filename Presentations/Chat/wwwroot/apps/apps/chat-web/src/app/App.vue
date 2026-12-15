@@ -201,8 +201,16 @@ async function handleChatOpen(req: ChatOpenRequest): Promise<void> {
     return;
   }
   chatOpenRequested = true;
-  // Khách nhắn môi giới; môi giới nhắn chủ nhà; chủ nhà nhắn môi giới.
-  const targetAppType = launch.appKey === 'broker' ? AppType.Host : AppType.Broker;
+  // App chỉ định vai trò người nhận (`targetAppType`: broker → môi giới, host → chủ nhà; người nhận theo targetUserName).
+  // Không chỉ định → mặc định: khách nhắn môi giới; môi giới nhắn chủ nhà; chủ nhà nhắn môi giới.
+  const targetAppType =
+    req.targetAppType === 'host'
+      ? AppType.Host
+      : req.targetAppType === 'broker'
+        ? AppType.Broker
+        : launch.appKey === 'broker'
+          ? AppType.Host
+          : AppType.Broker;
   try {
     const conv = await conversations.open({
       targetUserId: targetUserId ?? null,

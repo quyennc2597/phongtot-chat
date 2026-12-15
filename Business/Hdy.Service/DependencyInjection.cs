@@ -118,6 +118,7 @@ public static class ChatServiceCollectionExtensions
 
     private static void AddPush(IServiceCollection services, IConfiguration configuration)
     {
+        AddPfrPush(services, configuration);
         var firebase = configuration.GetSection(FirebaseOptions.SectionName).Get<FirebaseOptions>() ?? new FirebaseOptions();
         if (!firebase.IsConfigured)
         {
@@ -133,6 +134,42 @@ public static class ChatServiceCollectionExtensions
             ProjectId = firebase.ProjectId,
         }));
         services.AddSingleton<IPushSender, FcmPushSender>();
+    }
+
+    /// <summary>
+    /// <c>PhongTot:UsePfrPush</c> = true → PushDispatcher nhờ pfr-api gửi push (pfr giữ token FCM theo app).
+    /// Bắt buộc https (trừ localhost) và InternalKey ≥ 32 ký tự hoặc ServiceToken vì khóa đi trong header. Không retry tự động
+    /// (POST gửi lại có thể làm người nhận nhận trùng) — job Hangfire thử lại khi không lô nào thành công.
+    /// </summary>
+    private static void AddPfrPush(IServiceCollection services, IConfiguration configuration)
+    {
+        var options = configuration.GetSection(PhongTotOptions.SectionName).Get<PhongTotOptions>() ?? new PhongTotOptions();
+        if (!options.UsePfrPush)
+        {
+            return;
+        }
+
+        if (!Uri.TryCreate(options.ApiBaseUrl, UriKind.Absolute, out var baseUri))
+        {
+            throw new InvalidOperationException("PhongTot:UsePfrPush = true nhưng thiếu PhongTot:ApiBaseUrl.");
+        }
+
+        if (!string.Equals(baseUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) && !baseUri.IsLoopback)
+        {
+            throw new InvalidOperationException("PhongTot:ApiBaseUrl phải là https khi bật UsePfrPush (khóa nội bộ đi trong header).");
+        }
+
+        var hasKey = !string.IsNullOrWhiteSpace(options.InternalKey);
+        if (hasKey ? options.InternalKey.Trim().Length < 32 : string.IsNullOrWhiteSpace(options.ServiceToken))
+        {
+            throw new InvalidOperationException("PhongTot:UsePfrPush = true cần PhongTot:InternalKey ≥ 32 ký tự hoặc PhongTot:ServiceToken (đặt bằng biến môi trường).");
+        }
+
+        services.AddHttpClient<IUserPushSender, PfrPushSender>(http =>
+        {
+            http.BaseAddress = baseUri;
+            http.Timeout = TimeSpan.FromSeconds(Math.Clamp(options.TimeoutSeconds, 2, 30));
+        });
     }
 
     private static void AddPhongTot(IServiceCollection services, IConfiguration configuration)

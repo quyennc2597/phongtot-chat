@@ -33,6 +33,16 @@ public interface IPushSender
 
 public sealed record PushMessage(string Title, string Body, IReadOnlyDictionary<string, string> Data);
 
+/// <summary>
+/// Gửi push theo tài khoản (UserName) thay vì token: pfr-api giữ token FCM của từng app (PFR/PFP/PFH) và gửi bằng
+/// đúng project Firebase của app đó. Bật bằng <c>PhongTot:UsePfrPush</c>.
+/// </summary>
+public interface IUserPushSender
+{
+    /// <summary>Gửi cho các <paramref name="userNames"/> cùng một app. Trả về số thiết bị pfr-api báo đã gửi.</summary>
+    Task<int> SendAsync(AppType appType, IReadOnlyCollection<string> userNames, PushMessage message, CancellationToken ct);
+}
+
 /// <summary>Phát sự kiện realtime (SignalR). Gọi SAU khi đã commit DB.</summary>
 public interface IRealtimeNotifier
 {
@@ -66,6 +76,18 @@ public interface IPresenceTracker
     bool Disconnected(long participantId, string connectionId);
 
     bool IsOnline(long participantId);
+
+    /// <summary>
+    /// Kết nối đang hiện trên màn hình và mở hội thoại <paramref name="conversationId"/> (null = không xem hội thoại nào,
+    /// app chạy nền, tab ẩn). Client báo qua Hub <c>SetViewing</c>. Bỏ khi kết nối ngắt.
+    /// </summary>
+    void SetViewing(long participantId, string connectionId, Guid? conversationId);
+
+    /// <summary>
+    /// Có kết nối nào của người này đang xem hội thoại không. Dùng để bỏ push: đang xem thì đã thấy tin, không cần thông báo.
+    /// Chỉ "online" (còn kết nối) KHÔNG đủ — WebView chạy nền / ở tab khác vẫn giữ kết nối.
+    /// </summary>
+    bool IsViewing(long participantId, Guid conversationId);
 
     /// <summary>Throttle typing: trả true nếu được phát (mỗi 3 giây một lần / người / hội thoại).</summary>
     bool TryRegisterTyping(long participantId, Guid conversationId, DateTime utcNow);

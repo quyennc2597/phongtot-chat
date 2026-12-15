@@ -22,12 +22,18 @@ public sealed class PfrRoomCatalog(PfrApiClient client, IMemoryCache cache, IOpt
     private TimeSpan CacheTtl => TimeSpan.FromMinutes(Math.Max(1, options.Value.CacheMinutes));
 
     public Task<RoomInfo?> GetRoomAsync(string roomId, CancellationToken ct) =>
-        GetCachedAsync($"pfr:room:{roomId}", $"/Apartment/Detail?id={Uri.EscapeDataString(roomId)}", data => MapRoom(roomId, data), ct);
+        GetCachedAsync($"pfr:room:{roomId}", $"/Apartment/Detail?id={Uri.EscapeDataString(roomId)}", data => MapRoom(roomId, data), ct,
+            (info, token) => WithHostAsync(roomId, info, token));
 
     public Task<RoomInfo?> GetBuildingAsync(string buildingId, CancellationToken ct) =>
         GetCachedAsync($"pfr:building:{buildingId}", $"/Building/Detail?id={Uri.EscapeDataString(buildingId)}", data => MapBuilding(buildingId, data), ct);
 
-    private async Task<RoomInfo?> GetCachedAsync(string cacheKey, string path, Func<JsonElement, RoomInfo?> map, CancellationToken ct)
+    private async Task<RoomInfo?> GetCachedAsync(
+        string cacheKey,
+        string path,
+        Func<JsonElement, RoomInfo?> map,
+        CancellationToken ct,
+        Func<RoomInfo, CancellationToken, Task<(RoomInfo Info, bool Complete)>>? enrich = null)
     {
         if (cache.TryGetValue(cacheKey, out RoomInfo? cached))
         {
@@ -36,12 +42,48 @@ public sealed class PfrRoomCatalog(PfrApiClient client, IMemoryCache cache, IOpt
 
         var data = await client.GetDataAsync(path, ct);
         var info = data is { ValueKind: JsonValueKind.Object } obj ? map(obj) : null;
-        if (info is not null)
+        if (info is null)
+        {
+            return null;
+        }
+
+        var complete = true;
+        if (enrich is not null)
+        {
+            (info, complete) = await enrich(info, ct);
+        }
+
+        // Tra bổ sung lỗi tạm thời → không cache, lần sau tra lại (tránh 5 phút liền khách bị chuyển Hỗ trợ).
+        if (complete)
         {
             cache.Set(cacheKey, info, CacheTtl);
         }
 
         return info;
+    }
+
+    /// <summary>
+    /// /Apartment/Detail không trả chủ nhà → hỏi endpoint nội bộ <see cref="PhongTotOptions.RoomContactPath"/> (chỉ trả UserName chủ nhà).
+    /// Không có <see cref="PhongTotOptions.InternalKey"/> hoặc roomId không phải số → giữ nguyên.
+    /// </summary>
+    private async Task<(RoomInfo Info, bool Complete)> WithHostAsync(string roomId, RoomInfo info, CancellationToken ct)
+    {
+        var o = options.Value;
+        if (info.HostUserName is not null || string.IsNullOrWhiteSpace(o.InternalKey) || string.IsNullOrWhiteSpace(o.RoomContactPath)
+            || !int.TryParse(roomId, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) || id <= 0)
+        {
+            return (info, true);
+        }
+
+        var path = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{o.RoomContactPath}?roomId={id}");
+        var data = await client.GetDataAsync(path, ct, o.InternalKey);
+        if (data is not { ValueKind: JsonValueKind.Object } contact)
+        {
+            return (info, false);
+        }
+
+        var host = PfrJson.GetString(contact, "HostUserName");
+        return (host is null ? info : info with { HostUserName = host }, true);
     }
 
     /// <summary>

@@ -14,6 +14,9 @@ public sealed class InMemoryPresenceTracker : IPresenceTracker
 
     private readonly Dictionary<long, HashSet<string>> _connections = [];
     private readonly ConcurrentDictionary<(long ParticipantId, Guid ConversationId), DateTime> _typing = new();
+
+    /// <summary>connectionId → (participant, hội thoại đang xem). Khóa chung <see cref="_gate"/> với <see cref="_connections"/>.</summary>
+    private readonly Dictionary<string, (long ParticipantId, Guid ConversationId)> _viewing = new(StringComparer.Ordinal);
     private readonly object _gate = new();
     private int _connectionCount;
 
@@ -42,6 +45,7 @@ public sealed class InMemoryPresenceTracker : IPresenceTracker
     {
         lock (_gate)
         {
+            _viewing.Remove(connectionId);
             if (!_connections.TryGetValue(participantId, out var set) || !set.Remove(connectionId))
             {
                 return false;
@@ -63,6 +67,42 @@ public sealed class InMemoryPresenceTracker : IPresenceTracker
         lock (_gate)
         {
             return _connections.ContainsKey(participantId);
+        }
+    }
+
+    public void SetViewing(long participantId, string connectionId, Guid? conversationId)
+    {
+        lock (_gate)
+        {
+            // Chỉ nhận cho kết nối còn sống của chính người đó (tránh rò bộ nhớ nếu gọi sau khi ngắt).
+            if (conversationId is not { } id || !_connections.TryGetValue(participantId, out var set) || !set.Contains(connectionId))
+            {
+                _viewing.Remove(connectionId);
+                return;
+            }
+
+            _viewing[connectionId] = (participantId, id);
+        }
+    }
+
+    public bool IsViewing(long participantId, Guid conversationId)
+    {
+        lock (_gate)
+        {
+            if (!_connections.TryGetValue(participantId, out var set))
+            {
+                return false;
+            }
+
+            foreach (var connectionId in set)
+            {
+                if (_viewing.TryGetValue(connectionId, out var v) && v.ParticipantId == participantId && v.ConversationId == conversationId)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 

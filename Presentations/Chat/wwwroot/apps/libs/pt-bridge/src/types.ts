@@ -46,7 +46,16 @@ export interface ChatOpenMessage {
    * không thấy → Phòng Tốt Hỗ trợ. Dùng khi app không có UserName; có `targetUserName` / `targetUserId` thì hai trường đó được ưu tiên.
    */
   targetPhone?: string;
+  /**
+   * Vai trò của người nhận (v6): `broker` → nhắn môi giới, `host` → nhắn chủ nhà; người nhận lấy theo `targetUserName`
+   * (hoặc `targetUserId` / `targetPhone`). Server kiểm tra tài khoản có đúng vai trò đó. Không gửi → mặc định theo app
+   * (khách → môi giới, môi giới → chủ nhà, chủ nhà → môi giới).
+   */
+  targetAppType?: ChatTargetAppType;
 }
+
+/** Vai trò người nhận app chỉ định trong `chat:open` (v6). */
+export type ChatTargetAppType = 'broker' | 'host';
 
 export interface MediaPickedMessage {
   type: 'media:picked';

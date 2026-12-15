@@ -27,6 +27,7 @@ const optStr = (v: unknown): boolean => v === undefined || isStr(v);
 /** SĐT: chỉ chữ số, khoảng trắng, dấu chấm, gạch, ngoặc và '+' đầu; tối đa 20 ký tự (server chuẩn hoá + kiểm tra lại). */
 const optPhone = (v: unknown): boolean => v === undefined || (isStr(v) && /^\+?[\d\s.()-]{7,20}$/.test(v));
 const optNum = (v: unknown): boolean => v === undefined || isNum(v);
+const optTargetAppType = (v: unknown): boolean => v === undefined || v === 'broker' || v === 'host';
 
 export const isAppType = (v: unknown): v is AppType => APP_TYPES.includes(v as AppType);
 const isMediaKind = (v: unknown): v is MediaKind => v === 'image' || v === 'video';
@@ -41,7 +42,14 @@ export function isNativeToWeb(v: unknown): v is NativeToWeb {
     case 'auth:token':
       return isNonEmptyStr(v['token']) && isAppType(v['appType']);
     case 'chat:open':
-      return optStr(v['conversationId']) && optStr(v['roomId']) && optStr(v['targetUserId']) && optStr(v['targetUserName']) && optPhone(v['targetPhone']);
+      return (
+        optStr(v['conversationId']) &&
+        optStr(v['roomId']) &&
+        optStr(v['targetUserId']) &&
+        optStr(v['targetUserName']) &&
+        optPhone(v['targetPhone']) &&
+        optTargetAppType(v['targetAppType'])
+      );
     case 'media:picked':
       return isNum(v['attachmentId']) && isNonEmptyStr(v['key']) && isMediaKind(v['kind']) && optStr(v['thumbKey']);
     case 'media:cancel':

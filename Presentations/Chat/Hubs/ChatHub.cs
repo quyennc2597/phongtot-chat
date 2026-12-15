@@ -140,6 +140,17 @@ public sealed partial class ChatHub(
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, ChatGroups.Conversation(conversationId), Context.ConnectionAborted);
     }
 
+    /// <summary>
+    /// Client báo hội thoại đang mở trên màn hình (null = không xem hội thoại nào / app chạy nền / tab ẩn).
+    /// Chỉ ảnh hưởng push của chính người gọi (đang xem thì không push), nên không cần kiểm tra thành viên.
+    /// </summary>
+    [HubMethodName("SetViewing")]
+    public async Task SetViewingAsync(Guid? conversationId)
+    {
+        var actor = await EnsureActiveAsync(HubSendRateLimiter.Bucket.Other);
+        presence.SetViewing(actor.ParticipantId, Context.ConnectionId, conversationId);
+    }
+
     private async Task<Actor> EnsureActiveAsync(HubSendRateLimiter.Bucket bucket)
     {
         if (Context.Items.TryGetValue(ExpKey, out var exp) && exp is long expUnix

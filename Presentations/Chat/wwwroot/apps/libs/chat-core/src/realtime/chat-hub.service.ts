@@ -60,6 +60,8 @@ export class ChatHubService {
   private lastMessageId = 0;
   private readonly typingSentAt = new Map<string, number>();
   private readonly listeners = new Set<(e: HubEvent) => void>();
+  /** Hội thoại đang xem (null = không xem / app nền) — gửi lại sau mỗi lần kết nối (server giữ theo kết nối). */
+  private viewing: string | null = null;
   readonly connectionState = signal<ConnectionState>('disconnected');
 
   /** Đăng ký nhận sự kiện realtime. Trả hàm huỷ đăng ký. */
@@ -106,6 +108,7 @@ export class ChatHubService {
       await conn.start();
       this.retryAttempt = 0;
       this.connectionState.set('connected');
+      this.sendViewing();
       this.emit({ type: 'connected', reconnected: false });
       if (this.lastMessageId > 0) {
         await this.syncMissed();
@@ -183,6 +186,25 @@ export class ChatHubService {
     this.connection.send('Typing', conversationId).catch((err: unknown) => console.warn('[chat] typing', err));
   }
 
+  /**
+   * Báo server hội thoại đang mở trên màn hình (null = không xem hội thoại nào / app chạy nền).
+   * Server không push tin của hội thoại người dùng đang xem; còn lại (kể cả khi còn kết nối) đều push.
+   */
+  setViewing(conversationId: string | null): void {
+    if (this.viewing === conversationId) {
+      return;
+    }
+    this.viewing = conversationId;
+    this.sendViewing();
+  }
+
+  private sendViewing(): void {
+    if (!this.isConnected() || !this.connection) {
+      return; // gửi khi kết nối (lại)
+    }
+    this.connection.send('SetViewing', this.viewing).catch((err: unknown) => console.warn('[chat] SetViewing', err));
+  }
+
   /** Admin giám sát: tham gia group hội thoại (chỉ đọc). */
   async joinConversation(conversationId: string): Promise<void> {
     await this.requireConnected().invoke('JoinConversation', conversationId);
@@ -244,6 +266,7 @@ export class ChatHubService {
     conn.onreconnecting(() => this.connectionState.set('reconnecting'));
     conn.onreconnected(() => {
       this.connectionState.set('connected');
+      this.sendViewing();
       this.emit({ type: 'connected', reconnected: true });
       void this.syncMissed();
     });

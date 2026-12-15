@@ -23,8 +23,9 @@ export * from './types';
  *  3: thêm appType `admin` (app Phòng Tốt for Work, WebView mở /admin/) (08/12/2026).
  *  4: thêm `media:cancel` (native → web: huỷ chọn / upload lỗi) và `nav:building` (web → native: mở màn tòa nhà) (08/12/2026).
  *  5: thêm `chat:open.targetPhone?` (app gửi số điện thoại môi giới; server tra ra đúng một môi giới) (09/12/2026).
+ *  6: thêm `chat:open.targetAppType?` (`broker` | `host`: app chỉ định vai trò người nhận theo `targetUserName`) (15/12/2026).
  */
-export const BRIDGE_VERSION = 5;
+export const BRIDGE_VERSION = 6;
 
 /**
  * Parse `event.nativeEvent.data` của `onMessage`. Trả `null` nếu không đúng hợp đồng
