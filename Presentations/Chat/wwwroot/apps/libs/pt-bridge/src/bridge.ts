@@ -61,6 +61,32 @@ let listening = false;
 let options: BridgeOptions = {};
 let detachDomListeners: (() => void) | null = null;
 
+/**
+ * Chế độ "trang cha" (D-056): chat-web nằm trong iframe của website khác (`?auth=parent`), trang cha đưa token như app mobile.
+ * Chỉ nhận từ ĐÚNG `window.parent` các loại dưới đây; chỉ gửi ra trang cha `auth:expired` (không chứa dữ liệu).
+ * Site nào được nhúng do server quyết định (CSP `frame-ancestors`).
+ */
+const PARENT_IN_TYPES: ReadonlySet<NativeToWebType> = new Set<NativeToWebType>(['auth:token', 'chat:open']);
+const PARENT_OUT_TYPES: ReadonlySet<WebToNative['type']> = new Set<WebToNative['type']>(['auth:expired']);
+let parentHost = false;
+/** Origin của trang cha, biết sau message hợp lệ đầu tiên; trước đó gửi '*' (message không chứa dữ liệu). */
+let parentOrigin: string | null = null;
+
+/**
+ * Bật chế độ trang cha. Chỉ bật khi trang thật sự nằm trong iframe. Trả `true` nếu đã bật.
+ * Gọi MỘT lần lúc khởi động, trước khi cần token.
+ */
+export function enableParentHost(): boolean {
+  const win = getWindow();
+  parentHost = Boolean(win && win.parent && win.parent !== win && !getReactNativeWebView());
+  return parentHost;
+}
+
+/** true khi token do trang cha (iframe) cung cấp qua postMessage. */
+export function isParentHost(): boolean {
+  return parentHost;
+}
+
 function getWindow(): Window | undefined {
   return typeof window === 'undefined' ? undefined : window;
 }
@@ -91,12 +117,20 @@ export function getEmbedInfo(): PtEmbedInfo | null {
  */
 export function postToNative(msg: WebToNative): boolean {
   const rn = getReactNativeWebView();
-  if (!rn) return false;
+  if (!rn) return postToParent(msg);
   if (!isWebToNative(msg)) {
     warn('postToNative: message sai hợp đồng, không gửi', msg);
     return false;
   }
   rn.postMessage(JSON.stringify(msg));
+  return true;
+}
+
+/** Chế độ trang cha: chỉ gửi các loại trong PARENT_OUT_TYPES; loại khác trả false để web dùng cách web thường. */
+function postToParent(msg: WebToNative): boolean {
+  const win = getWindow();
+  if (!parentHost || !win || !PARENT_OUT_TYPES.has(msg.type) || !isWebToNative(msg)) return false;
+  win.parent.postMessage({ ...msg }, parentOrigin ?? '*');
   return true;
 }
 
@@ -191,6 +225,10 @@ function ensureListening(): void {
   // 2) Kênh tương thích: MessageEvent (iOS bắn trên window, Android bắn trên document).
   const onMessage = (ev: Event) => {
     const me = ev as MessageEvent;
+    if (parentHost && me.source === win.parent && me.source !== win) {
+      receiveFromParent(me);
+      return;
+    }
     if (!isTrustedMessageEvent(me, win)) {
       warn('Bỏ qua message từ origin không tin cậy', me.origin);
       return;
@@ -204,6 +242,22 @@ function ensureListening(): void {
     win.removeEventListener('message', onMessage);
     doc?.removeEventListener('message', onMessage);
   };
+}
+
+/** Message từ trang cha (chế độ iframe): chỉ nhận `auth:token`, `chat:open`; nhớ origin để trả lời đúng trang cha. */
+function receiveFromParent(me: MessageEvent): void {
+  const origin = me.origin ?? '';
+  if (!origin || origin === 'null' || (parentOrigin !== null && origin !== parentOrigin)) {
+    warn('Bỏ qua message trang cha: origin không hợp lệ', origin);
+    return;
+  }
+  const msg = parseMessage(me.data, isNativeToWeb);
+  if (!msg || !PARENT_IN_TYPES.has(msg.type)) {
+    warn('Bỏ qua message trang cha không được phép', msg?.type);
+    return;
+  }
+  parentOrigin = origin;
+  receiveFromNative(msg);
 }
 
 function safeCall(h: NativeMessageHandler, m: NativeToWeb): void {
@@ -229,6 +283,8 @@ export function __resetBridgeForTests(): void {
   detachDomListeners?.();
   detachDomListeners = null;
   listening = false;
+  parentHost = false;
+  parentOrigin = null;
   const win = getWindow();
   if (win) {
     delete win.__ptBridgeReceive;

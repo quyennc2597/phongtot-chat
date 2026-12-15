@@ -78,15 +78,18 @@ let chatOpenRequested = false;
  * Đang mở thẳng một hội thoại (nút chat ở phongtot.com) → che danh sách tin nhắn cho tới khi vào hội thoại,
  * tránh màn "Tin nhắn" nháy lên rồi nhảy sang hội thoại. Tối đa 8 giây (lỗi mạng → vẫn hiện danh sách).
  */
-const opening = ref(Boolean(launch.roomId || launch.buildingId || launch.brokerUserName || launch.appKey === 'customer'));
+const opening = ref(
+  Boolean(launch.roomId || launch.buildingId || launch.brokerUserName || launch.targetUserName || launch.appKey === 'customer'),
+);
 setTimeout(() => (opening.value = false), 8000);
 const hideList = computed(() => opening.value && router.currentRoute.value.name !== 'conversation');
 
-if (launch.roomId || launch.buildingId || launch.brokerUserName) {
+if (launch.roomId || launch.buildingId || launch.brokerUserName || launch.targetUserName) {
   void handleChatOpen({
     roomId: launch.roomId ?? undefined,
     buildingId: launch.buildingId ?? undefined,
-    targetUserName: launch.brokerUserName ?? undefined,
+    targetUserName: launch.targetUserName ?? launch.brokerUserName ?? undefined,
+    targetAppType: launch.targetUserName ? (launch.targetAppType ?? undefined) : undefined,
   }).finally(() => (opening.value = false));
 } else if (launch.appKey === 'customer') {
   void openSupportForNewCustomer().finally(() => (opening.value = false));

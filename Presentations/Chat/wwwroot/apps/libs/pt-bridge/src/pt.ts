@@ -5,7 +5,7 @@
  *
  * Bảo mật token: token CHỈ giữ trong bộ nhớ (closure). KHÔNG đọc từ URL, KHÔNG localStorage/sessionStorage.
  */
-import { isInWebView, onNativeMessage, postToNative } from './bridge';
+import { isInWebView, isParentHost, onNativeMessage, postToNative } from './bridge';
 import {
   APP_TYPE_HEADER,
   PFR_APP_CODE,
@@ -211,7 +211,7 @@ export function createPt(initial: Partial<PtConfig> = {}): Pt {
   let lastBadge: number | null = null;
 
   function ensureTokenSubscription(): void {
-    if (tokenSubscribed || !isInWebView()) return;
+    if (tokenSubscribed || !(isInWebView() || isParentHost())) return;
     tokenSubscribed = true;
     onNativeMessage(
       (m) => {
@@ -263,7 +263,8 @@ export function createPt(initial: Partial<PtConfig> = {}): Pt {
     },
 
     async getToken(opts) {
-      if (!isInWebView()) {
+      // WebView (app) và iframe có trang cha đưa token (D-056) dùng chung hợp đồng auth:expired → auth:token.
+      if (!isInWebView() && !isParentHost()) {
         if (!cfg.webTokenProvider) throw new BridgeError('not_supported', 'Chưa cấu hình webTokenProvider');
         return cfg.webTokenProvider();
       }

@@ -36,6 +36,10 @@ public static partial class FrontendHosting
             return app;
         }
 
+        // D-056: chỉ các site trong Cors:AllowedOrigins được nhúng trang chat bằng iframe (trang cha có thể đưa token qua postMessage).
+        var allowedOrigins = app.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        var frameAncestors = FrameAncestors(allowedOrigins);
+
         var root = app.Environment.ContentRootPath;
         var adminDir = FirstExisting(root, options.AdminPath, "wwwroot/admin");
         var chatDir = FirstExisting(root, options.ChatWebPath, "wwwroot");
@@ -44,10 +48,10 @@ public static partial class FrontendHosting
         {
             var admin = new PhysicalFileProvider(adminDir);
             app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = admin, RequestPath = AdminRequestPath });
-            var adminStatic = StaticOptions(admin, AdminRequestPath);
+            var adminStatic = StaticOptions(admin, AdminRequestPath, frameAncestors);
             app.UseStaticFiles(adminStatic);
             // Deep link /admin/inbox/{id} → index.html. ":nonfile" để file thiếu (vd .js cũ) trả 404 thay vì HTML.
-            app.MapFallbackToFile($"{AdminRequestPath.TrimStart('/')}/{{*path:nonfile}}", "index.html", StaticOptions(admin, string.Empty));
+            app.MapFallbackToFile($"{AdminRequestPath.TrimStart('/')}/{{*path:nonfile}}", "index.html", StaticOptions(admin, string.Empty, frameAncestors));
         }
         else
         {
@@ -58,7 +62,7 @@ public static partial class FrontendHosting
         {
             var chat = new PhysicalFileProvider(chatDir);
             app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = chat });
-            app.UseStaticFiles(StaticOptions(chat, string.Empty));
+            app.UseStaticFiles(StaticOptions(chat, string.Empty, frameAncestors));
         }
         else
         {
@@ -73,7 +77,7 @@ public static partial class FrontendHosting
             .Select(c => Path.GetFullPath(Path.Combine(contentRoot, c)))
             .FirstOrDefault(p => File.Exists(Path.Combine(p, "index.html")));
 
-    private static StaticFileOptions StaticOptions(IFileProvider provider, string requestPath) => new()
+    private static StaticFileOptions StaticOptions(IFileProvider provider, string requestPath, string frameAncestors) => new()
     {
         FileProvider = provider,
         RequestPath = requestPath,
@@ -85,6 +89,7 @@ public static partial class FrontendHosting
             if (ctx.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
             {
                 headers.CacheControl = "no-cache";
+                headers.ContentSecurityPolicy = frameAncestors;
             }
             else if (HashedAsset().IsMatch(ctx.File.Name))
             {
@@ -92,6 +97,21 @@ public static partial class FrontendHosting
             }
         },
     };
+
+    /// <summary>
+    /// <c>frame-ancestors 'self' &lt;origin…&gt;</c>: trình duyệt chỉ cho các site này nhúng trang chat bằng iframe (D-056).
+    /// Chỉ nhận origin dạng <c>scheme://host[:port]</c> (bỏ giá trị lạ để không chèn được chỉ thị CSP khác).
+    /// </summary>
+    public static string FrameAncestors(IEnumerable<string> allowedOrigins)
+    {
+        var origins = allowedOrigins
+            .Select(o => o.Trim().TrimEnd('/'))
+            .Where(o => Uri.TryCreate(o, UriKind.Absolute, out var u)
+                && (string.Equals(u.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) || string.Equals(u.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal))
+                && u.GetLeftPart(UriPartial.Authority).Equals(o, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        return string.Join(' ', origins.Prepend("frame-ancestors 'self'"));
+    }
 
     /// <summary>Tên file Angular có hash: <c>main-IPDUFQMJ.js</c>, <c>chunk-3XK7QAYV.js</c>, <c>styles-CADW3SUC.css</c>.</summary>
     [GeneratedRegex(@"-[A-Z0-9]{8}\.(js|css)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]

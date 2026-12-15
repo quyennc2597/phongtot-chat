@@ -6,9 +6,11 @@ export * from './types';
 export { isAppType, isNativeToWeb, isWebToNative, parseMessage } from './guards';
 export {
   configureBridge,
+  enableParentHost,
   getEmbedInfo,
   getReactNativeWebView,
   isInWebView,
+  isParentHost,
   isTrustedMessageEvent,
   onNativeMessage,
   postToNative,
