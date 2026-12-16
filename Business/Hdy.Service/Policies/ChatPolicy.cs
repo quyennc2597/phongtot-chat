@@ -106,11 +106,7 @@ public static class ChatPolicy
         var allowedFallback = inAppFallback && RoleProfiles.Find(sender.AppTypeId)?.InAppFallback == target.AppTypeId;
         if (!allowedFallback && !CanStartDirect(sender.AppTypeId, target.AppTypeId))
         {
-            return Error.Forbidden(
-                "policy_denied",
-                sender.AppTypeId == AppType.Customer && target.AppTypeId == AppType.Host
-                    ? "Khách thuê không nhắn trực tiếp cho chủ nhà. Vui lòng liên hệ môi giới hoặc Phòng Tốt Hỗ trợ."
-                    : "Bạn không được phép nhắn tin cho người này.");
+            return Error.Forbidden("policy_denied", "Bạn không được phép nhắn tin cho người này.");
         }
 
         if (sender.StatusId != ParticipantStatus.Active)

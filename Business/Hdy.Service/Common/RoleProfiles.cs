@@ -42,7 +42,9 @@ public static class RoleProfiles
         AppType.Customer,
         "customer",
         "Khách thuê",
-        CanMessage: new HashSet<AppType> { AppType.Broker },
+        // D-058: khách thuê được nhắn trực tiếp chủ nhà (web, iframe, app) khi chỉ định rõ người nhận (targetAppType=host).
+        // Chủ nhà KHÔNG tự mở hội thoại với khách (chỉ trả lời trong hội thoại khách đã mở).
+        CanMessage: new HashSet<AppType> { AppType.Broker, AppType.Host },
         DefaultTarget: AppType.Broker,
         RoomContact: AppType.Broker,
         FallbackToSupport: true,

@@ -6,6 +6,8 @@ namespace Hdy.Service.Common;
 /// Ánh xạ app/role giữa pfr-api và chat.
 /// pfr-api: PFR (khách thuê) · PFP (Pro/môi giới) · PFH (chủ nhà) · PFW (Work/nội bộ).
 /// Suy từ role giống <c>Hdy.Core.Common.AppTypes.FromRoles</c>: Agent→PFP, Owner→PFH, Admin|Manager|…→PFW, còn lại→PFR.
+/// D-059: phía "chủ nhà" (PFH) gồm cả <c>F1</c> (chủ đầu tư) và <c>Management</c> (quản lý tòa nhà) — pfr-api <c>RoleUser</c>;
+/// tòa nhà của các role này vẫn trả <c>HostUserName</c>.
 /// </summary>
 public static class PhongTotApps
 {
@@ -14,7 +16,10 @@ public static class PhongTotApps
     public const string Host = "PFH";
     public const string Work = "PFW";
 
-    private static readonly string[] _workRoles = ["Admin", "Manager", "Management", "Salesman", "Leader", "Digman"];
+    private static readonly string[] _workRoles = ["Admin", "Manager", "Salesman", "Leader", "Digman"];
+
+    /// <summary>Role pfr-api được dùng app chủ nhà: chủ nhà, chủ đầu tư, quản lý tòa nhà (pfr-api <c>RoleUser</c> 2–4).</summary>
+    private static readonly string[] _hostRoles = ["Owner", "F1", "Management"];
 
     /// <summary>Đọc "PFR|PFP|PFH|PFW" hoặc "customer|broker|host|admin|work" (không phân biệt hoa thường).</summary>
     public static AppType? Parse(string? value)
@@ -50,7 +55,7 @@ public static class PhongTotApps
             return AppType.Broker;
         }
 
-        if (Has(roles, "Owner"))
+        if (Array.Exists(_hostRoles, h => Has(roles, h)))
         {
             return AppType.Host;
         }
@@ -67,7 +72,7 @@ public static class PhongTotApps
             apps.Add(AppType.Broker);
         }
 
-        if (Has(roles, "Owner"))
+        if (Array.Exists(_hostRoles, h => Has(roles, h)))
         {
             apps.Add(AppType.Host);
         }

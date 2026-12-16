@@ -61,7 +61,13 @@ public sealed class PhongTotOptions
     public string RoomContactPath { get; set; } = "/api/internal/chat-room-contact";
 
     /// <summary>
-    /// Khóa máy-với-máy gửi trong header <c>X-Internal-Key</c> khi gọi <see cref="PushPath"/> và <see cref="RoomContactPath"/>
+    /// D-060: endpoint nội bộ của pfr-api trả hồ sơ + Roles theo UserName (<c>?userName=</c>), cần <see cref="InternalKey"/>.
+    /// Dùng khi tra người nhận chưa có trong DB chat (vd. chủ nhà / quản lý tòa nhà), không phụ thuộc token người đang chat.
+    /// </summary>
+    public string UserProfilePath { get; set; } = "/api/internal/chat-user-profile";
+
+    /// <summary>
+    /// Khóa máy-với-máy gửi trong header <c>X-Internal-Key</c> khi gọi <see cref="PushPath"/>, <see cref="RoomContactPath"/>, <see cref="UserProfilePath"/>
     /// (≥ 32 ký tự, trùng <c>ChatPush:InternalKey</c> của pfr-api). Push có thể dùng <see cref="ServiceToken"/> thay thế.
     /// Đặt trong appsettings.Production.json trên server, không commit.
     /// </summary>

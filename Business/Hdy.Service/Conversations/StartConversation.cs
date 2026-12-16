@@ -84,14 +84,13 @@ public sealed partial class ConversationService
         {
             // Vai trò có FallbackToSupport (khách): người nhận mặc định không có / không hợp lệ → dự phòng (chủ nhà trong app, rồi
             // Phòng Tốt Hỗ trợ) — không bị bỏ lại (ADR-0024, ADR-0029, D-051).
-            // Trong app, app chỉ định người nhận đúng vai trò InAppFallback (khách → chủ nhà theo targetUserName, D-055)
-            // → được mở trực tiếp như ngoại lệ D-051; tài khoản phải có vai trò đó (resolver kiểm tra).
-            var explicitInApp = command.InApp
-                && profile?.InAppFallback is { } inAppRole
-                && command.TargetAppTypeId == inAppRole;
+            // Client chỉ định người nhận đúng vai trò InAppFallback (khách → chủ nhà theo targetUserName, D-055) — từ D-058 ở cả web
+            // lẫn app: chủ nhà đó sai / không nhắn được thì cũng chuyển Hỗ trợ như môi giới; tài khoản phải có vai trò đó (resolver kiểm tra).
+            var explicitFallbackRole = profile?.InAppFallback is { } fallbackRole
+                && command.TargetAppTypeId == fallbackRole;
             var canFallback = profile is { FallbackToSupport: true }
                 && command.TargetParticipantId is null
-                && (command.TargetAppTypeId is null || command.TargetAppTypeId == profile.DefaultTarget || explicitInApp);
+                && (command.TargetAppTypeId is null || command.TargetAppTypeId == profile.DefaultTarget || explicitFallbackRole);
 
             var targetRef = await BuildTargetAsync(actor, command, ct);
             Result<ChatParticipant> target = Error.NotFound("Phòng chưa có người phụ trách.");
@@ -106,7 +105,7 @@ public sealed partial class ConversationService
 
             if (target.IsSuccess)
             {
-                opened = await opener.OpenDirectAsync(sender, target.Value!, command.ContextTypeId, command.ContextId, inAppFallback: explicitInApp, ct);
+                opened = await opener.OpenDirectAsync(sender, target.Value!, command.ContextTypeId, command.ContextId, inAppFallback: explicitFallbackRole, ct);
                 if (!opened.IsSuccess && canFallback && string.Equals(opened.Error!.Code, "target_unavailable", StringComparison.Ordinal))
                 {
                     LogCustomerFallback(logger, TargetKind(command), opened.Error!.Code, opened.Error.Message);

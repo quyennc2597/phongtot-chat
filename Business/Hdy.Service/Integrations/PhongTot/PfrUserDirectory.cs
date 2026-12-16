@@ -39,7 +39,11 @@ public sealed class PfrUserDirectory(PfrApiClient client, IMemoryCache cache, IO
         }
 
         UserProfile? profile = null;
-        if (!string.IsNullOrWhiteSpace(userName))
+        if (!string.IsNullOrWhiteSpace(userName) && await GetInternalProfileAsync(userName, ct) is { } viaKey)
+        {
+            profile = viaKey;
+        }
+        else if (!string.IsNullOrWhiteSpace(userName))
         {
             var data = await client.GetDataAsync($"/User/GetProfile?userName={Uri.EscapeDataString(userName)}", ct);
             // Chỉ nhận đúng tài khoản được hỏi: có API (vd. api.phongtot.com) bỏ qua userName và trả hồ sơ của CHÍNH người gọi.
@@ -65,6 +69,36 @@ public sealed class PfrUserDirectory(PfrApiClient client, IMemoryCache cache, IO
         }
 
         return profile;
+    }
+
+    /// <summary>
+    /// D-060: tra hồ sơ + Roles qua endpoint nội bộ pfr-api (<see cref="PhongTotOptions.UserProfilePath"/>, header <c>X-Internal-Key</c>) —
+    /// không phụ thuộc token người đang chat (token chat tự cấp khi đăng nhập web / khách vãng lai pfr-api không nhận).
+    /// Chưa cấu hình <see cref="PhongTotOptions.InternalKey"/>, endpoint chưa có (404) hoặc lỗi → null: dùng <c>/User/GetProfile</c> như cũ.
+    /// </summary>
+    private async Task<UserProfile?> GetInternalProfileAsync(string userName, CancellationToken ct)
+    {
+        var o = options.Value;
+        if (string.IsNullOrWhiteSpace(o.InternalKey) || string.IsNullOrWhiteSpace(o.UserProfilePath))
+        {
+            return null;
+        }
+
+        var data = await client.GetDataAsync($"{o.UserProfilePath}?userName={Uri.EscapeDataString(userName.Trim())}", ct, o.InternalKey);
+        if (data is not { ValueKind: JsonValueKind.Object } obj
+            || !string.Equals(PfrJson.GetString(obj, "UserName"), userName.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        // Tài khoản bị khoá trên pfr-api → coi như không có vai trò nào ngoài khách (không mở chat với vai trò chủ nhà / môi giới).
+        if (PfrJson.TryGet(obj, "IsActive", out var active) && active.ValueKind == JsonValueKind.False)
+        {
+            var locked = Map(obj, string.Empty, null);
+            return locked with { Apps = [AppType.Customer] };
+        }
+
+        return Map(obj, string.Empty, null);
     }
 
     public async Task<IReadOnlyList<UserProfile>> SearchAsync(AppType appType, string keyword, int limit, CancellationToken ct)
