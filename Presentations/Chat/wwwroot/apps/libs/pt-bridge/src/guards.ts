@@ -45,6 +45,7 @@ export function isNativeToWeb(v: unknown): v is NativeToWeb {
       return (
         optStr(v['conversationId']) &&
         optStr(v['roomId']) &&
+        optStr(v['buildingId']) &&
         optStr(v['targetUserId']) &&
         optStr(v['targetUserName']) &&
         optPhone(v['targetPhone']) &&

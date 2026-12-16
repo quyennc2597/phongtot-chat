@@ -82,9 +82,37 @@ public static partial class GuestIdentity
         return name.Length == 0 ? null : name;
     }
 
-    /// <summary>Tên hiển thị cho môi giới / hỗ trợ: tên khách nhập, không có thì "Khách 0912 345 678".</summary>
-    public static string DisplayName(string phone, string? name) =>
-        name ?? $"Khách {phone[..4]} {phone[4..7]} {phone[7..]}";
+    /// <summary>
+    /// UserName khách do trang tích hợp gửi kèm (D-057) — KHÔNG được kiểm chứng: chỉ để hiển thị, KHÔNG gán vào UserName của
+    /// người tham gia (tra cứu theo UserName sẽ nhận nhầm tin của tài khoản thật). Cùng mẫu với UserName pfr-api; sai → null.
+    /// </summary>
+    public static string? CleanUserName(string? input)
+    {
+        var value = input?.Trim();
+        return string.IsNullOrEmpty(value) || !UserNamePattern().IsMatch(value) ? null : value;
+    }
+
+    /// <summary>
+    /// Tên hiển thị cho môi giới / hỗ trợ: tên khách nhập, không có thì "Khách 0912 345 678".
+    /// Có UserName khách tự khai (D-057) → thêm "(UserName)" phía sau, tổng tối đa <see cref="MaxNameLength"/> ký tự.
+    /// </summary>
+    public static string DisplayName(string phone, string? name, string? claimedUserName = null)
+    {
+        var baseName = name ?? $"Khách {phone[..4]} {phone[4..7]} {phone[7..]}";
+        if (claimedUserName is null)
+        {
+            return baseName;
+        }
+
+        var suffix = $" ({claimedUserName})";
+        var room = MaxNameLength - suffix.Length;
+        if (room < 1)
+        {
+            return baseName;
+        }
+
+        return (baseName.Length > room ? baseName[..room].TrimEnd() : baseName) + suffix;
+    }
 
     public static string NewUserId() => UserIdPrefix + Guid.NewGuid().ToString("N");
 
@@ -96,4 +124,7 @@ public static partial class GuestIdentity
 
     [GeneratedRegex(@"\s{2,}", RegexOptions.None, matchTimeoutMilliseconds: 100)]
     private static partial Regex Spaces();
+
+    [GeneratedRegex(@"^[A-Za-z0-9_.@+\-]{1,64}$", RegexOptions.None, matchTimeoutMilliseconds: 100)]
+    private static partial Regex UserNamePattern();
 }

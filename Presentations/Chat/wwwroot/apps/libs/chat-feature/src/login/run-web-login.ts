@@ -8,9 +8,10 @@ import {
   parseAppKey,
   rememberWebApp,
   restoreWebToken,
+  startGuestChat,
 } from '@phongtot/chat-core';
 import PtLoginPage from './PtLoginPage.vue';
-import type { WebLoginOutcome } from './types';
+import type { GuestHint, WebLoginOutcome } from './types';
 
 const CUSTOMER_ONLY: readonly AppKey[] = ['customer'];
 
@@ -25,6 +26,8 @@ export interface StartWebSessionOptions {
   webUrl?: string;
   adminUrl?: string;
   devAccounts?: readonly string[];
+  /** Khách chưa đăng nhập do trang / app truyền sang (D-057). Chỉ dùng khi không có phiên. */
+  guest?: GuestHint | null;
 }
 
 /**
@@ -47,6 +50,17 @@ export async function startWebSession(options: StartWebSessionOptions): Promise<
       return finish(options, await showLogin(options, { token: restored.token, session }));
     } catch {
       // cookie cũ / token không còn hợp lệ → đăng nhập lại
+    }
+  }
+  // Không có phiên (luồng token / phiên luôn được ưu tiên ở trên) → khách vãng lai theo thông tin trang / app truyền sang.
+  const guest = options.here === 'web' ? (options.guest ?? null) : null;
+  if (guest?.phone) {
+    try {
+      const token = await startGuestChat(api, guest.phone, guest.fullName, guest.userName);
+      const session = await fetchWebSession(api, token);
+      return finish(options, { token, app: 'customer', session });
+    } catch {
+      // SĐT sai / server từ chối → hiện form khách đã điền sẵn để khách sửa
     }
   }
   return finish(options, await showLogin(options, null));
@@ -101,6 +115,7 @@ async function showLogin(
           preferApp: options.here === 'admin' ? 'admin' : null,
           // ADR-0027: web chat cho khách nhập số điện thoại là chat ngay (admin thì không).
           allowGuest: options.here === 'web',
+          guestPrefill: options.here === 'web' ? (options.guest ?? null) : null,
           onDone: (o: WebLoginOutcome) => {
             app.unmount();
             resolve(o);

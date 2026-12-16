@@ -38,6 +38,11 @@ export interface ChatOpenMessage {
   type: 'chat:open';
   conversationId?: string;
   roomId?: string;
+  /**
+   * Mã tòa nhà (v7) — ngữ cảnh khi app mở chat từ màn TÒA NHÀ (không có phòng cụ thể). Có `roomId` thì `roomId` được ưu tiên.
+   * Không có người nhận → server tự tìm người phụ trách tòa nhà (khách → môi giới, môi giới → chủ nhà).
+   */
+  buildingId?: string;
   targetUserId?: string;
   /** UserName môi giới (khách nhắn môi giới — ADR-0029). Ưu tiên hơn môi giới của phòng; sai / không có → Phòng Tốt Hỗ trợ. */
   targetUserName?: string;

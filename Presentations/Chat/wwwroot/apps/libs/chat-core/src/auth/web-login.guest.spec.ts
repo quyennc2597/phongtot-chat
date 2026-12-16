@@ -30,6 +30,15 @@ describe('startGuestChat', () => {
     expect(JSON.parse(init.body as string)).toEqual({ phone: '0912 345 678', name: 'Lan' });
   });
 
+  it('có UserName khách do trang / app truyền (D-057) → gửi kèm userName', async () => {
+    fetchMock.mockResolvedValueOnce(res(200, { isSuccess: true, statusCode: 200, message: '', data: { accessToken: 'tk' } }));
+
+    await startGuestChat('', '0912345678', 'Nguyễn Văn A', 'khach.a');
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ phone: '0912345678', name: 'Nguyễn Văn A', userName: 'khach.a' });
+  });
+
   it('số sai → lỗi có thông báo của server', async () => {
     fetchMock.mockResolvedValueOnce(
       res(400, { isSuccess: false, statusCode: 400, message: 'Số điện thoại không hợp lệ.', errorCode: 'invalid_phone', data: null }),

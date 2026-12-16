@@ -15,7 +15,11 @@ public sealed record LoginRequest(string? UserName, string? Password);
 public sealed record LoginResponse(string AccessToken);
 
 /// <summary>Khách chưa có tài khoản: số điện thoại (bắt buộc) + tên (không bắt buộc) — ADR-0027.</summary>
-public sealed record GuestLoginRequest(string? Phone, string? Name);
+/// <summary>
+/// Khách chưa đăng nhập (ADR-0027). <c>UserName</c> (D-057): UserName khách do trang tích hợp gửi kèm — chưa kiểm chứng, chỉ ghép
+/// vào tên hiển thị "Tên (UserName)", không phải danh tính.
+/// </summary>
+public sealed record GuestLoginRequest(string? Phone, string? Name, string? UserName = null);
 
 /// <summary><c>App</c>: vai trò đã chọn lần trước (customer|broker|host|admin) hoặc null.</summary>
 public sealed record SessionTokenResponse(string Token, DateTime ExpiresAt, string? App);
@@ -116,7 +120,7 @@ public static class AuthEndpoints
                     return Error.Validation("invalid_phone", "Số điện thoại không hợp lệ. Ví dụ: 0912 345 678.").ToProblem();
                 }
 
-                var displayName = GuestIdentity.DisplayName(phone, GuestIdentity.CleanName(body.Name));
+                var displayName = GuestIdentity.DisplayName(phone, GuestIdentity.CleanName(body.Name), GuestIdentity.CleanUserName(body.UserName));
                 var lifetime = guest.Value.SessionLifetime();
                 // Cùng trình duyệt + đúng số đã nhập lần trước → dùng lại khách cũ (hội thoại cũ); khác → khách mới (ADR-0027, bổ sung).
                 var remember = guest.Value.RememberLifetime();

@@ -15,7 +15,7 @@ import {
   loginWithPhongTot,
   startGuestChat,
 } from '@phongtot/chat-core';
-import type { WebLoginOutcome } from './types';
+import type { GuestHint, WebLoginOutcome } from './types';
 
 interface RoleOption {
   app: AppKey;
@@ -45,6 +45,8 @@ const props = withDefaults(
     devAccounts?: readonly string[];
     /** Cho khách chưa có tài khoản nhập số điện thoại để chat ngay (web chat; admin thì không). */
     allowGuest?: boolean;
+    /** Điền sẵn form khách (D-057) — SĐT / tên / UserName do trang / app truyền sang. */
+    guestPrefill?: GuestHint | null;
   }>(),
   {
     apiBaseUrl: '',
@@ -53,6 +55,7 @@ const props = withDefaults(
     preferApp: null,
     devAccounts: () => [],
     allowGuest: false,
+    guestPrefill: null,
   },
 );
 
@@ -60,8 +63,8 @@ const emit = defineEmits<{ done: [outcome: WebLoginOutcome] }>();
 
 const firstStep = (): 'guest' | 'form' => (props.allowGuest ? 'guest' : 'form');
 const step = ref<'guest' | 'form' | 'role'>(firstStep());
-const guestPhone = ref('');
-const guestName = ref('');
+const guestPhone = ref(props.guestPrefill?.phone ?? '');
+const guestName = ref(props.guestPrefill?.fullName ?? '');
 const userName = ref('');
 const password = ref('');
 const showPass = ref(false);
@@ -128,7 +131,7 @@ async function submitGuest(e: Event): Promise<void> {
   busy.value = true;
   error.value = null;
   try {
-    const t = await startGuestChat(props.apiBaseUrl, phone, guestName.value.trim() || null);
+    const t = await startGuestChat(props.apiBaseUrl, phone, guestName.value.trim() || null, props.guestPrefill?.userName ?? null);
     const s = await fetchWebSession(props.apiBaseUrl, t);
     token = t;
     session.value = s;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetBridgeForTests, receiveFromNative } from './bridge';
+import { __resetBridgeForTests, enableWebSessionAuth, receiveFromNative } from './bridge';
 import { BridgeError, createPt, readJwtExp, sanitizePhone } from './pt';
 import type { WebToNative } from './types';
 
@@ -131,6 +131,23 @@ describe('fallback khi KHÔNG trong WebView', () => {
 });
 
 // ------------------------------------------------------------------ trong WebView
+
+describe('khách chưa đăng nhập trong app (D-057)', () => {
+  it('enableWebSessionAuth → token lấy theo phiên web, KHÔNG xin auth:token của native', async () => {
+    const sent = installWebView();
+    enableWebSessionAuth();
+    const p = createPt({ webTokenProvider: () => Promise.resolve('guest-session') });
+    await expect(p.getToken()).resolves.toBe('guest-session');
+    expect(sent.filter((m) => m.type === 'auth:expired')).toEqual([]);
+  });
+
+  it('không bật → vẫn theo luồng token của native (ưu tiên token)', () => {
+    const sent = installWebView();
+    const p = createPt({ webTokenProvider: () => Promise.resolve('guest-session'), tokenTimeoutMs: 50 });
+    void p.getToken().catch(() => undefined);
+    expect(sent.some((m) => m.type === 'auth:expired')).toBe(true);
+  });
+});
 
 describe('trong WebView', () => {
   let sent: WebToNative[];

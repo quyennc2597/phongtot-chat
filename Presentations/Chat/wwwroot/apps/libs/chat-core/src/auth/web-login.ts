@@ -89,14 +89,20 @@ export async function loginWithPhongTot(apiBaseUrl: string, userName: string, pa
  * ADR-0027 — khách chưa có tài khoản: chỉ nhập số điện thoại (tên không bắt buộc) là chat được.
  * Server cấp danh tính khách MỚI (không phải tài khoản Phòng Tốt của số đó) và đặt cùng cookie phiên `pt_chat_session`.
  */
-export async function startGuestChat(apiBaseUrl: string, phone: string, name: string | null): Promise<string> {
+export async function startGuestChat(
+  apiBaseUrl: string,
+  phone: string,
+  name: string | null,
+  /** UserName khách do trang / app tích hợp gửi kèm (D-057) — chưa kiểm chứng, server chỉ ghép vào tên hiển thị. */
+  userName: string | null = null,
+): Promise<string> {
   let res: Response;
   try {
     res = await fetch(`${apiBaseUrl}/api/auth/guest`, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { ...scopeHeaders(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, name }),
+      body: JSON.stringify(userName ? { phone, name, userName } : { phone, name }),
     });
   } catch {
     throw new WebLoginError('Không kết nối được máy chủ. Kiểm tra mạng và thử lại.', 'network');

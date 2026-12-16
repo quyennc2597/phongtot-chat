@@ -18,7 +18,7 @@ import { signal } from '../reactivity';
 export interface ChatOpenRequest {
   conversationId?: string;
   roomId?: string;
-  /** Mã tòa nhà (chỉ từ URL web `?building=`; native chưa gửi). Dùng khi không có `roomId`. */
+  /** Mã tòa nhà (URL web `?building=` hoặc native `chat:open.buildingId`, v7). Dùng khi không có `roomId`. */
   buildingId?: string;
   targetUserId?: string;
   targetUserName?: string;
@@ -178,6 +178,7 @@ export class BridgeFacade {
         this.chatOpenRequest.set({
           conversationId: msg.conversationId,
           roomId: msg.roomId,
+          buildingId: msg.buildingId,
           targetUserId: msg.targetUserId,
           targetUserName: msg.targetUserName,
           targetPhone: msg.targetPhone,

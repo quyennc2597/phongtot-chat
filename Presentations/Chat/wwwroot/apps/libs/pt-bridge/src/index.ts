@@ -7,10 +7,12 @@ export { isAppType, isNativeToWeb, isWebToNative, parseMessage } from './guards'
 export {
   configureBridge,
   enableParentHost,
+  enableWebSessionAuth,
   getEmbedInfo,
   getReactNativeWebView,
   isInWebView,
   isParentHost,
+  isWebSessionAuth,
   isTrustedMessageEvent,
   onNativeMessage,
   postToNative,

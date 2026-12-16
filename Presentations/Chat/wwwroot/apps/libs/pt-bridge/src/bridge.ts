@@ -87,6 +87,22 @@ export function isParentHost(): boolean {
   return parentHost;
 }
 
+/**
+ * Khách CHƯA đăng nhập trong app (D-057): app mở WebView với `?guest=1` và không có token → token lấy từ phiên web
+ * (khách vãng lai, cookie) thay vì `auth:token` của native. Các tính năng native khác (chọn ảnh, mở màn phòng…) giữ nguyên.
+ */
+let webSessionAuth = false;
+
+/** Bật lấy token theo phiên web dù đang trong WebView. Chỉ gọi khi app không có token. */
+export function enableWebSessionAuth(): void {
+  webSessionAuth = true;
+}
+
+/** Đang lấy token theo phiên web (khách vãng lai trong app). */
+export function isWebSessionAuth(): boolean {
+  return webSessionAuth;
+}
+
 function getWindow(): Window | undefined {
   return typeof window === 'undefined' ? undefined : window;
 }
@@ -285,6 +301,7 @@ export function __resetBridgeForTests(): void {
   listening = false;
   parentHost = false;
   parentOrigin = null;
+  webSessionAuth = false;
   const win = getWindow();
   if (win) {
     delete win.__ptBridgeReceive;
