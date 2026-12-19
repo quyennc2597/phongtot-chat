@@ -1,3 +1,4 @@
+using System.Globalization;
 using Hdy.Common.Enums;
 using Hdy.Domain.Exceptions;
 
@@ -109,6 +110,48 @@ public sealed class Message : AuditableEntity
             _ => string.Empty,
         };
         return preview.Length <= 200 ? preview : preview[..200];
+    }
+
+    /// <summary>Độ dài tối đa của nội dung push (gồm cả dấu "…").</summary>
+    public const int MaxPushLength = 200;
+
+    /// <summary>
+    /// Nội dung push. Khác <see cref="BuildPreview"/>: viết thành câu, và không nhắc tên người gửi vì tên đã ở tiêu đề.
+    /// </summary>
+    public string BuildPushBody() => TypeId switch
+    {
+        MessageType.Image => "Đã gửi một ảnh",
+        MessageType.Video => "Đã gửi một video",
+        MessageType.File => "Đã gửi một tệp",
+        MessageType.Location => "Đã chia sẻ vị trí",
+        MessageType.RoomCard => "Đã gửi thông tin phòng",
+        MessageType.Appointment => "Đã gửi lịch hẹn xem phòng",
+        MessageType.Deposit => "Đã gửi phiếu đặt cọc",
+        MessageType.Call => "Cuộc gọi nhỡ",
+        _ => Shorten(Content ?? string.Empty, MaxPushLength),
+    };
+
+    /// <summary>Cắt kèm "…", không cắt giữa một ký tự hiển thị (emoji, chữ có dấu tổ hợp).</summary>
+    private static string Shorten(string text, int max)
+    {
+        if (text.Length <= max)
+        {
+            return text;
+        }
+
+        var end = 0;
+        while (true)
+        {
+            var next = end + StringInfo.GetNextTextElementLength(text, end);
+            if (next > max - 1)
+            {
+                break;
+            }
+
+            end = next;
+        }
+
+        return text[..end].TrimEnd() + "…";
     }
 
     /// <summary>Tin hệ thống (không có người gửi). <paramref name="payload"/>: JSON kèm theo, vd. <c>{"pageUrl":"..."}</c> của tin "Khách đang xem".</summary>

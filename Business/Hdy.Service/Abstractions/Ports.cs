@@ -31,7 +31,13 @@ public interface IPushSender
     Task<IReadOnlyList<string>> SendAsync(IReadOnlyCollection<string> tokens, PushMessage message, CancellationToken ct);
 }
 
-public sealed record PushMessage(string Title, string Body, IReadOnlyDictionary<string, string> Data);
+/// <param name="Title">Tiêu đề thông báo.</param>
+/// <param name="Body">Nội dung thông báo.</param>
+/// <param name="Data">Dữ liệu điều hướng cho app.</param>
+/// <param name="Badge">
+/// Tổng tin chưa đọc của người nhận (0–99): iOS <c>aps.badge</c>, Android <c>notification_count</c>. null = không đổi badge.
+/// </param>
+public sealed record PushMessage(string Title, string Body, IReadOnlyDictionary<string, string> Data, int? Badge = null);
 
 /// <summary>
 /// Gửi push theo tài khoản (UserName) thay vì token: pfr-api giữ token FCM của từng app (PFR/PFP/PFH) và gửi bằng

@@ -126,7 +126,7 @@ public sealed class ParticipantRepositoryImpl(ChatDbContext db, SqlConnectionFac
 
         return await Db.Participants.AsNoTracking()
             .Where(p => ids.Contains(p.Id) && p.UserName != null && p.UserName != "" && p.StatusId != ParticipantStatus.Banned)
-            .Select(p => new PushTarget(p.UserName!, p.AppTypeId))
+            .Select(p => new PushTarget(p.UserName!, p.AppTypeId, p.Id))
             .ToListAsync(ct);
     }
 
@@ -152,4 +152,4 @@ public sealed class ParticipantRepositoryImpl(ChatDbContext db, SqlConnectionFac
 }
 
 /// <summary>Một người nhận push: tên đăng nhập pfr-api + app.</summary>
-public sealed record PushTarget(string UserName, AppType AppTypeId);
+public sealed record PushTarget(string UserName, AppType AppTypeId, long ParticipantId = 0);

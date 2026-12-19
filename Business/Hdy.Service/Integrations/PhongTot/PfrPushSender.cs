@@ -8,7 +8,7 @@ namespace Hdy.Service.Integrations.PhongTot;
 
 /// <summary>
 /// Nhờ pfr-api gửi push Firebase: <c>POST {PushPath}</c> với header <c>X-Internal-Key</c> và/hoặc <c>Authorization: Bearer {ServiceToken}</c>.
-/// Body: <c>{ appType: "PFR"|"PFP"|"PFH", userNames, title, body, data }</c>. pfr-api tra token trong UserDevice theo
+/// Body: <c>{ appType: "PFR"|"PFP"|"PFH", userNames, title, body, data, badge }</c> (<c>badge</c>: số chưa đọc 0–99, null = không đổi). pfr-api tra token trong UserDevice theo
 /// UserName + AppType và đưa vào hàng đợi thông báo sẵn có (NotificationService → RabbitMQ → FirebasePushService của app đó).
 /// Lỗi HTTP / timeout → ném lỗi (PushDispatcher quyết định có cho Hangfire thử lại hay không).
 /// </summary>
@@ -42,6 +42,7 @@ public sealed partial class PfrPushSender(HttpClient http, IOptions<PhongTotOpti
                 title = message.Title,
                 body = message.Body,
                 data = message.Data,
+                badge = message.Badge,
             }),
         };
         // pfr-api chọn một trong hai: khóa nội bộ, hoặc JWT tài khoản dịch vụ (ServiceToken) có quyền gửi.

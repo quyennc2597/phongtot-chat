@@ -34,6 +34,11 @@ public interface IMessageRepository
 
     /// <summary>Tổng chưa đọc, dừng đếm khi đạt <paramref name="cap"/> — <c>/api/messages/unread-total</c>.</summary>
     Task<int> GetTotalUnreadAsync(long participantId, int cap, CancellationToken ct);
+
+    /// <summary>
+    /// Như trên cho NHIỀU participant trong một truy vấn (badge của push). Người không có tin chưa đọc không có trong kết quả.
+    /// </summary>
+    Task<IReadOnlyDictionary<long, int>> GetTotalUnreadAsync(IReadOnlyCollection<long> participantIds, int cap, CancellationToken ct);
 }
 
 public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory connections)
@@ -148,6 +153,32 @@ public sealed class MessageRepositoryImpl(ChatDbContext db, SqlConnectionFactory
             """;
         var total = await ScalarAsync<int>(sql, new { P = participantId, Cap = cap }, ct);
         return Math.Min(total, cap);
+    }
+
+    public async Task<IReadOnlyDictionary<long, int>> GetTotalUnreadAsync(IReadOnlyCollection<long> participantIds, int cap, CancellationToken ct)
+    {
+        if (participantIds.Count == 0)
+        {
+            return new Dictionary<long, int>();
+        }
+
+        // Dùng bộ đếm có sẵn UnreadCount, không đếm bảng Messages. Mỗi người: seek trên IX_Members_Participant (index phủ),
+        // dừng sau @Cap hội thoại còn chưa đọc, mỗi hội thoại góp tối đa @Cap.
+        const string sql = """
+            SELECT p.Id AS ParticipantId, u.Total
+            FROM dbo.ChatParticipants p
+            CROSS APPLY (
+                SELECT SUM(t.N) AS Total
+                FROM (
+                    SELECT TOP (@Cap) CASE WHEN m.UnreadCount > @Cap THEN @Cap ELSE m.UnreadCount END AS N
+                    FROM dbo.ConversationMembers m
+                    WHERE m.ParticipantId = p.Id AND m.UnreadCount > 0
+                ) t
+            ) u
+            WHERE p.Id IN @Ids AND u.Total > 0;
+            """;
+        var rows = await QueryAsync<(long ParticipantId, int Total)>(sql, new { Ids = participantIds.Distinct().ToArray(), Cap = cap }, ct);
+        return rows.ToDictionary(r => r.ParticipantId, r => Math.Min(r.Total, cap));
     }
 
     private static MessageDto ToDto(MessageRow r, bool includeModeration)

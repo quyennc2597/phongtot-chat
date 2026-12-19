@@ -24,6 +24,9 @@ public sealed class FirebaseOptions
 /// <summary>Gửi push qua FCM (multicast ≤ 500 token). Trả về token chết (Unregistered / InvalidArgument) để xoá.</summary>
 public sealed partial class FcmPushSender(FirebaseApp app, ILogger<FcmPushSender> logger) : IPushSender
 {
+    /// <summary>Channel có âm thanh + rung do app tạo (pfr-app <c>utils/notificationChannel.ts</c>), cùng tên với pfr-api.</summary>
+    public const string AndroidChannelId = "alerts";
+
     private readonly FirebaseMessaging _messaging = FirebaseMessaging.GetMessaging(app);
 
     public async Task<IReadOnlyList<string>> SendAsync(IReadOnlyCollection<string> tokens, PushMessage message, CancellationToken ct)
@@ -34,14 +37,7 @@ public sealed partial class FcmPushSender(FirebaseApp app, ILogger<FcmPushSender
         }
 
         var tokenList = tokens.ToList();
-        var multicast = new MulticastMessage
-        {
-            Tokens = tokenList,
-            Notification = new Notification { Title = message.Title, Body = message.Body },
-            Data = message.Data,
-            Android = new AndroidConfig { Priority = Priority.High },
-            Apns = new ApnsConfig { Aps = new Aps { Sound = "default" } },
-        };
+        var multicast = BuildMulticast(tokenList, message);
 
         try
         {
@@ -65,6 +61,26 @@ public sealed partial class FcmPushSender(FirebaseApp app, ILogger<FcmPushSender
             return [];
         }
     }
+
+    /// <summary>Badge: iOS <c>aps.badge</c>, Android <c>notification_count</c>; null → không gửi hai trường này. Luôn có âm thanh + rung.</summary>
+    public static MulticastMessage BuildMulticast(IReadOnlyList<string> tokens, PushMessage message) => new()
+    {
+        Tokens = tokens,
+        Notification = new Notification { Title = message.Title, Body = message.Body },
+        Data = message.Data,
+        Android = new AndroidConfig
+        {
+            Priority = Priority.High,
+            Notification = new AndroidNotification
+            {
+                ChannelId = AndroidChannelId,
+                DefaultSound = true,
+                DefaultVibrateTimings = true,
+                NotificationCount = message.Badge,
+            },
+        },
+        Apns = new ApnsConfig { Aps = new Aps { Sound = "default", Badge = message.Badge } },
+    };
 
     [LoggerMessage(EventId = 6001, Level = LogLevel.Debug, Message = "FCM: {Success} thành công, {Failure} lỗi, {Dead} token chết")]
     private static partial void LogSent(ILogger logger, int success, int failure, int dead);

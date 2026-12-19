@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hdy.Service.Abstractions;
+using Hdy.Service.Messages;
 using Microsoft.Extensions.Logging;
 
 namespace Hdy.Service.Notifications;
@@ -49,7 +50,11 @@ public sealed partial class NotificationService
             ["messageId"] = message.Id.ToString(CultureInfo.InvariantCulture),
         };
 
-        var sent = await dispatcher.SendToParticipantsAsync(recipients, new PushMessage(title, message.BuildPreview(), data), ct);
+        // Badge = tổng chưa đọc (≤ 99), cùng cách tính với /api/messages/unread-total mà app dùng khi mở lên.
+        var unread = await messages.GetTotalUnreadAsync(recipients, UnreadTotalDto.Cap, ct);
+        var badges = recipients.ToDictionary(id => id, id => unread.GetValueOrDefault(id));
+
+        var sent = await dispatcher.SendToParticipantsAsync(recipients, new PushMessage(title, message.BuildPushBody(), data), ct, badges);
         LogPushed(logger, message.Id, recipients.Count, sent, muted, viewing);
         return sent;
     }
@@ -92,7 +97,12 @@ public sealed partial class PushDispatcher(
     /// <summary>App có push qua pfr-api. Admin dùng web nên không gửi.</summary>
     private static readonly AppType[] _pfrPushApps = [AppType.Customer, AppType.Broker, AppType.Host];
 
-    public async Task<int> SendToParticipantsAsync(IReadOnlyCollection<long> participantIds, PushMessage message, CancellationToken ct)
+    /// <param name="participantIds">Người nhận.</param>
+    /// <param name="message">Nội dung chung.</param>
+    /// <param name="ct">Token huỷ.</param>
+    /// <param name="badges">Số chưa đọc theo participant. null (thông báo hàng loạt) → không đổi badge trên máy.</param>
+    public async Task<int> SendToParticipantsAsync(
+        IReadOnlyCollection<long> participantIds, PushMessage message, CancellationToken ct, IReadOnlyDictionary<long, int>? badges = null)
     {
         if (participantIds.Count == 0)
         {
@@ -100,34 +110,42 @@ public sealed partial class PushDispatcher(
         }
 
         return userPush is null
-            ? await SendByTokensAsync(participantIds, message, ct)
-            : await SendViaPfrAsync(userPush, participantIds, message, ct);
+            ? await SendByTokensAsync(participantIds, message, badges, ct)
+            : await SendViaPfrAsync(userPush, participantIds, message, badges, ct);
     }
 
     /// <summary>
-    /// Một lần gọi cho mỗi (app, lô 100 người). Lỗi một lô không chặn lô khác; chỉ ném lỗi (để Hangfire thử lại)
+    /// Một lần gọi cho mỗi (app, badge, lô 100 người) — mọi người trong một lần gọi nhận cùng số badge. Lỗi một lô không chặn lô khác; chỉ ném lỗi (để Hangfire thử lại)
     /// khi KHÔNG lô nào thành công — tránh gửi trùng cho người đã nhận.
     /// </summary>
-    private async Task<int> SendViaPfrAsync(IUserPushSender pfr, IReadOnlyCollection<long> participantIds, PushMessage message, CancellationToken ct)
+    private async Task<int> SendViaPfrAsync(
+        IUserPushSender pfr, IReadOnlyCollection<long> participantIds, PushMessage message, IReadOnlyDictionary<long, int>? badges, CancellationToken ct)
     {
         var targets = await participants.GetPushTargetsAsync(participantIds, ct);
         var sent = 0;
         var succeeded = 0;
         Exception? firstError = null;
-        foreach (var group in targets.Where(t => _pfrPushApps.Contains(t.AppTypeId)).GroupBy(t => t.AppTypeId))
+        // Bỏ trùng tên TRƯỚC khi chia theo badge: một tài khoản không bị gửi hai lần.
+        var groups = targets
+            .Where(t => _pfrPushApps.Contains(t.AppTypeId))
+            .GroupBy(t => (t.AppTypeId, UserName: t.UserName.Trim().ToUpperInvariant()))
+            .Select(g => (App: g.Key.AppTypeId, UserName: g.First().UserName.Trim(), Badge: g.Max(t => BadgeOf(badges, t.ParticipantId))))
+            .GroupBy(t => (t.App, t.Badge));
+        foreach (var group in groups)
         {
-            var userNames = group.Select(t => t.UserName.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var userNames = group.Select(t => t.UserName).ToList();
+            var withBadge = message with { Badge = group.Key.Badge };
             foreach (var chunk in userNames.Chunk(MaxUsersPerCall))
             {
                 try
                 {
-                    sent += await pfr.SendAsync(group.Key, chunk, message, ct);
+                    sent += await pfr.SendAsync(group.Key.App, chunk, withBadge, ct);
                     succeeded++;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
                     firstError ??= ex;
-                    LogPfrPushFailed(logger, ex, group.Key, chunk.Length);
+                    LogPfrPushFailed(logger, ex, group.Key.App, chunk.Length);
                 }
             }
         }
@@ -140,14 +158,21 @@ public sealed partial class PushDispatcher(
         return sent;
     }
 
-    private async Task<int> SendByTokensAsync(IReadOnlyCollection<long> participantIds, PushMessage message, CancellationToken ct)
+    private static int? BadgeOf(IReadOnlyDictionary<long, int>? badges, long participantId) =>
+        badges is not null && badges.TryGetValue(participantId, out var count) ? count : null;
+
+    private async Task<int> SendByTokensAsync(
+        IReadOnlyCollection<long> participantIds, PushMessage message, IReadOnlyDictionary<long, int>? badges, CancellationToken ct)
     {
         var tokens = await devices.GetByParticipantsAsync(participantIds, ct);
         var sent = 0;
         var removed = false;
-        foreach (var chunk in tokens.Chunk(MaxTokensPerCall))
+        var batches = tokens
+            .GroupBy(d => BadgeOf(badges, d.ParticipantId))
+            .SelectMany(g => g.Chunk(MaxTokensPerCall).Select(chunk => (Message: message with { Badge = g.Key }, Chunk: chunk)));
+        foreach (var (withBadge, chunk) in batches)
         {
-            var dead = await sender.SendAsync(chunk.Select(d => d.Token).ToList(), message, ct);
+            var dead = await sender.SendAsync(chunk.Select(d => d.Token).ToList(), withBadge, ct);
             var deadSet = new HashSet<string>(dead, StringComparer.Ordinal);
             sent += chunk.Length - deadSet.Count;
             foreach (var device in chunk.Where(d => deadSet.Contains(d.Token)))
