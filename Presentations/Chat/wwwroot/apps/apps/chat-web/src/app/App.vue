@@ -16,12 +16,17 @@ import {
   ConversationStore,
   inject,
   logoutWebSession,
+  type StartConversationRequest,
   webAccountView,
 } from '@phongtot/chat-core';
-import { PtAccountMenu, PtIcon, type PtIconName } from '@phongtot/chat-ui/shell';
+import { PtAccountMenu, PtIcon, PtModal, type PtIconName } from '@phongtot/chat-ui/shell';
 import { isInWebView } from '@phongtot/pt-bridge';
 import { LAUNCH_OPTIONS_TOKEN } from './core/launch-token';
 import { LayoutService } from './core/layout.service';
+import { describeOpenChatError, type OpenChatError } from './core/open-chat-error';
+
+/** Phòng / tòa nhà đang xem, gửi kèm khi chuyển sang Hỗ trợ để admin biết người dùng hỏi về đâu. */
+type SupportContext = Pick<StartConversationRequest, 'contextTypeId' | 'contextId'>;
 
 interface TabItem {
   label: string;
@@ -73,6 +78,11 @@ const tabs: readonly TabItem[] = [
 
 /** Đã có lệnh mở chat cụ thể (URL / native) → không tự mở Hỗ trợ nữa. */
 let chatOpenRequested = false;
+
+/** Mở chat thất bại → hộp thoại báo lý do (trước đây chỉ ghi console nên người dùng bấm vào không thấy gì). */
+const openError = ref<(OpenChatError & { retry: () => Promise<void>; context: SupportContext }) | null>(null);
+/** Số thứ tự lần mở chat: yêu cầu cũ lỗi trễ không được báo đè lên yêu cầu mới. */
+let openSeq = 0;
 
 /**
  * Đang mở thẳng một hội thoại (nút chat ở phongtot.com) → che danh sách tin nhắn cho tới khi vào hội thoại,
@@ -166,9 +176,14 @@ function notePageViewOnce(conversationId: string): void {
   void conversations.notePageView(conversationId, launch.pageUrl);
 }
 
-async function openSupport(stillWanted: () => boolean = () => true): Promise<void> {
+async function openSupport(
+  stillWanted: () => boolean = () => true,
+  context: SupportContext = { contextTypeId: ContextType.None },
+): Promise<void> {
+  const seq = ++openSeq;
+  openError.value = null;
   try {
-    const conv = await conversations.open({ targetAppTypeId: AppType.Admin, contextTypeId: ContextType.None });
+    const conv = await conversations.open({ targetAppTypeId: AppType.Admin, ...context });
     if (!stillWanted()) {
       return;
     }
@@ -176,6 +191,11 @@ async function openSupport(stillWanted: () => boolean = () => true): Promise<voi
     await router.push({ name: 'conversation', params: { id: conv.id } });
   } catch (err: unknown) {
     console.warn('[chat] mở hội thoại hỗ trợ lỗi', err);
+    if (seq === openSeq && stillWanted()) {
+      // Chính Hỗ trợ không mở được → không mời bấm Hỗ trợ lần nữa.
+      const info = describeOpenChatError(err, null);
+      openError.value = { ...info, canContactSupport: false, context, retry: () => openSupport(stillWanted, context) };
+    }
   }
 }
 
@@ -189,6 +209,9 @@ async function handleChatOpen(req: ChatOpenRequest): Promise<void> {
   const roomId = req.roomId || undefined;
   const buildingId = roomId ? undefined : req.buildingId || undefined;
   const contextId = roomId ?? buildingId;
+  const contextTypeId = roomId ? ContextType.Room : buildingId ? ContextType.Building : ContextType.None;
+  const seq = ++openSeq;
+  openError.value = null;
   if (conversationId) {
     chatOpenRequested = true;
     await router.push({ name: 'conversation', params: { id: conversationId } });
@@ -220,7 +243,7 @@ async function handleChatOpen(req: ChatOpenRequest): Promise<void> {
       targetUserName: targetUserName ?? null,
       targetPhone: targetPhone ?? null,
       targetAppTypeId: hasTarget ? targetAppType : null,
-      contextTypeId: roomId ? ContextType.Room : buildingId ? ContextType.Building : ContextType.None,
+      contextTypeId,
       contextId: contextId ?? null,
       inApp: isInWebView(),
     });
@@ -228,6 +251,13 @@ async function handleChatOpen(req: ChatOpenRequest): Promise<void> {
     await router.push({ name: 'conversation', params: { id: conv.id } });
   } catch (err: unknown) {
     console.warn('[chat] chat:open lỗi', err);
+    if (seq === openSeq) {
+      openError.value = {
+        ...describeOpenChatError(err, hasTarget ? targetAppType : null),
+        context: { contextTypeId, contextId: contextId ?? null },
+        retry: () => handleChatOpen(req),
+      };
+    }
   }
 }
 </script>
@@ -275,6 +305,25 @@ async function handleChatOpen(req: ChatOpenRequest): Promise<void> {
         </a>
       </template>
     </nav>
+    <PtModal :open="openError !== null" title="Chưa mở được cuộc trò chuyện" width="420px" @close="openError = null">
+      <template v-if="openError">
+        <p role="alert">{{ openError.message }}</p>
+        <p class="error-code">Mã lỗi: {{ openError.code }}</p>
+      </template>
+      <template v-if="openError" #footer>
+        <button type="button" class="pt-btn" @click="openError = null">Đóng</button>
+        <button v-if="openError.canRetry" type="button" class="pt-btn pt-btn--primary" @click="openError.retry()">Thử lại</button>
+        <button
+          v-if="openError.canContactSupport"
+          type="button"
+          class="pt-btn"
+          :class="{ 'pt-btn--primary': !openError.canRetry }"
+          @click="openSupport(undefined, openError.context)"
+        >
+          Nhắn Phòng Tốt Hỗ trợ
+        </button>
+      </template>
+    </PtModal>
   </component>
 </template>
 

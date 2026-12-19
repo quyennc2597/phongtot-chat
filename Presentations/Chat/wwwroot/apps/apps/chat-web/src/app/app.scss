@@ -116,6 +116,11 @@
   background: var(--pt-pending-bg);
 }
 
+.error-code {
+  font-size: var(--pt-fs-caption);
+  color: var(--pt-muted);
+}
+
 .main {
   display: flex;
   flex: 1;
