@@ -94,3 +94,4 @@ Claim dùng: `sub`/`nameid` → UserId, `given_name`/`name` → tên, `unique_na
 
 ## Tài liệu
 [ARCHITECTURE](docs/ARCHITECTURE.md) · [DECISIONS](docs/DECISIONS.md) & [ADR](docs/adr/) · [DATA_MODEL](docs/DATA_MODEL.md) · [BACKLOG](docs/BACKLOG.md) · [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md) · [TEST_PLAN](docs/TEST_PLAN.md) · [OPERATIONS](docs/OPERATIONS.md) · [MOBILE_INTEGRATION](docs/MOBILE_INTEGRATION.md) · [AI_TOOLING](docs/AI_TOOLING.md) · [TEAM](docs/TEAM.md) · [RELEASE_NOTES](docs/RELEASE_NOTES.md)
+"# pt-chat" 
